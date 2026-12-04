@@ -42,39 +42,93 @@ KX, KZ = PW / (PX1 - PX0), PH_ / (PZ1 - PZ0)
 def a_px (x, z):
     return int(round((x - PX0) * KX)), int(round((z - PZ0) * KZ))
 Z_FAROLAS = [float(z) for z in np.arange(6.0, -62.0, -13.0)]
+Z_PUESTOS = (2.0, -6.0, -14.5, -23.0, -58.0, -66.0, -74.0)
 
 def tex_pista ():
-    """El paseo: losas oscuras, mojadas. De noche lo que se ve es la LUZ: el oro de
-    Hongyadong que entra desde el fondo estirado en reflejos, y el charco blanco
-    de cada farola."""
+    """El paseo: losas grandes de granito gris, mojadas. De noche lo que se ve es la
+    LUZ: el oro de Hongyadong que el suelo mojado estira en reflejos, el charco
+    blanco de cada farola y el rojo de los farolillos de los puestos.
+    (04/12, lavado: era la foto de unos adoquines pequeños repetida, «textura
+    cutre», que de cerca parecía una pared de ladrillo azul; ahora son losas de
+    granito de 90 cm a matajunta, cada una de su gris, con la cenefa de granito
+    oscuro a los lados, bandas de arenisca roja de Sichuan con la greca china
+    cada doce metros, y encima el agua: reflejos dorados a rayas, charcos con la
+    farola dentro, una tapa de registro y papelitos rojos de petardo.)"""
     tejar = lambda t: np.tile(t, (PH_ // t.shape[0] + 1, PW // t.shape[1] + 1, 1))[:PH_, :PW].copy()
-    a = tejar(foto('stone_pavers', 256, 0x8a8890, 0.5))
-    lz, lx = 0.7 * KZ, 1.4 * KX
-    f, fila = 0.0, 0
+    a = tejar(foto('concrete_floor_worn_001', 256, 0x9c9ca4, 0.55))
+    rng = np.random.default_rng(3322)
+    a *= (0.93 + 0.14 * rng.random((PH_, PW, 1), dtype=np.float32))                  # el grano del granito, a puntitos
+    tonos = [np.array(c, np.float32) for c in ((1.0, 1.0, 1.02), (1.03, 1.0, 0.97), (0.93, 0.94, 0.98), (0.97, 0.97, 0.97), (1.05, 1.03, 1.0))]
+    junta = np.array((0.16, 0.16, 0.18), np.float32)
+    alto_h = 0.9
+    f = 0.0
     while f < PH_:
-        f0, f1 = int(f), int(min(PH_, f + lz))
-        c = -(fila % 2) * lx / 2
+        f0, f1 = int(f), int(min(PH_, f + alto_h * KZ))
+        c = -random.uniform(0, 0.9) * KX
         while c < PW:
-            c0, c1 = int(max(0, c)), int(min(PW, c + lx))
+            largo = random.choice((0.9, 0.9, 1.8)) * KX
+            c0, c1 = int(max(0, c)), int(min(PW, c + largo))
             if c1 > c0:
-                a[f0:f1, c0:c1] *= random.uniform(0.88, 1.08)
-                a[f0:f1, c0:c0 + 1] *= 0.6
-            c += lx
-        a[f0:f0 + 1] *= 0.6
-        fila += 1; f += lz
-    a *= (0.85 + 0.25 * nube(PH_, PW, 16, 4))[..., None]
+                losa = a[f0:f1, c0:c1]
+                losa *= tonos[random.randrange(len(tonos))] * random.uniform(0.9, 1.08)
+                losa[:, :1] = losa[:, :1] * 0.3 + junta * 0.7
+                losa[:1] = losa[:1] * 0.3 + junta * 0.7
+                losa[1:2, 1:] *= 1.1                                         # el canto de arriba, algo más claro
+            c += largo
+        f += alto_h * KZ
+    # La cenefa de granito oscuro de los lados y las bandas de arenisca roja con la greca.
+    oscuro = np.array((0.2, 0.2, 0.23), np.float32)
+    cen = int(0.5 * KX)
+    for c0, c1 in ((0, cen), (PW - cen, PW)):
+        a[:, c0:c1] = a[:, c0:c1] * 0.35 + oscuro * 0.65
+        for f_ in range(0, PH_, int(0.9 * KZ)):
+            a[f_:f_ + 1, c0:c1] *= 0.5
+    arenisca, greca = np.array((0.5, 0.25, 0.18), np.float32), np.array((0.27, 0.11, 0.08), np.float32)
+    paso = int(0.45 * KZ)                                                    # cada «回» de la greca mide 45 cm
+    for z in np.arange(PZ1 - 6.0, PZ0, -12.0):
+        _, fb = a_px(0, float(z))
+        fb0, fb1 = max(0, fb - paso), min(PH_, fb + paso)
+        if fb1 - fb0 < 8:
+            continue
+        a[fb0:fb1, cen:PW - cen] = a[fb0:fb1, cen:PW - cen] * 0.3 + arenisca * 0.7 * (0.9 + 0.2 * rng.random((fb1 - fb0, PW - 2 * cen, 1), dtype=np.float32))
+        a[fb0:fb0 + 2, cen:PW - cen] = greca; a[fb1 - 2:fb1, cen:PW - cen] = greca
+        alto = fb1 - fb0
+        for c in range(cen + 4, PW - cen - paso, paso):                      # la greca: un cuadro con su espiral dentro, uno tras otro
+            m0, m1 = fb0 + alto // 5, fb1 - alto // 5
+            n0, n1 = c + 2, c + paso - 2
+            a[m0:m0 + 2, n0:n1] = greca; a[m1 - 2:m1, n0:n1] = greca
+            a[m0:m1, n0:n0 + 2] = greca; a[m0 + (m1 - m0) // 3:m1, n1 - 2:n1] = greca
+            q0, q1 = m0 + (m1 - m0) // 3, m1 - (m1 - m0) // 3
+            a[q0:q0 + 2, n0 + 4:n1 - 4] = greca; a[q0:q1, n0 + 4:n0 + 6] = greca
+    a *= (0.86 + 0.22 * nube(PH_, PW, 16, 4))[..., None]                   # suciedad y desgaste a manchas grandes
     yy, xx = np.mgrid[0:PH_, 0:PW].astype(np.float32)
-    zs = PZ0 + yy / KZ                                                   # la z de cada fila
-    # El oro que viene del fondo: más fuerte cuanto más cerca, y a rayas largas (el suelo está mojado).
-    cerca = np.clip((10.0 - zs) / 72.0, 0, 1) ** 1.6
-    rayas = 0.55 + 0.45 * nube(4, PW, 1, 40)[0][None, :] * (0.7 + 0.3 * nube(PH_, PW, 50, 3))
-    a = a * (0.46 + 0.5 * cerca[..., None]) + (cerca * rayas)[..., None] * np.array((0.5, 0.3, 0.08), np.float32) * 1.0
-    luz = np.zeros((PH_, PW), np.float32)
-    for z in Z_FAROLAS:                                                  # las farolas del pretil y las de los puestos
-        for x, k in ((-8.9, 1.0), (8.9, 0.8)):
-            c, f_ = a_px(x, z)
-            luz += k * np.exp(-(((xx - c) / (3.2 * KX)) ** 2 + ((yy - f_) / (3.2 * KZ)) ** 2))
-    a += np.clip(luz, 0, 1)[..., None] * np.array((0.34, 0.33, 0.3), np.float32) * tejar(foto('stone_pavers', 256, 0xd0d0d0, 0.5))
+    zs = PZ0 + yy / KZ
+    # De noche: el paseo, en penumbra azulada; lo que alumbra es lo que brilla.
+    a *= np.array((0.47, 0.47, 0.52), np.float32)
+    # El oro de Hongyadong, que el suelo mojado estira hacia nosotros en rayas: más
+    # fuerte cuanto más cerca del edificio, pero llegando hasta abajo.
+    cerca = np.clip((10.0 - zs) / 72.0, 0, 1) ** 1.3
+    mojado = np.clip((nube(PH_, PW, 10, 3) - 0.3) * 2.2, 0, 1)
+    rayas = np.zeros(PW, np.float32)
+    for _ in range(46):
+        c, w = random.uniform(0, PW), random.uniform(0.12, 0.5) * KX
+        rayas += random.uniform(0.4, 1.0) * np.exp(-((np.arange(PW) - c) / w) ** 2)
+    rayas = np.clip(rayas, 0, 1)[None, :] * (0.6 + 0.4 * nube(PH_, PW, 60, 2))
+    a += ((0.22 + 0.78 * cerca) * (0.25 + 0.75 * mojado) * rayas)[..., None] * np.array((0.62, 0.38, 0.1), np.float32)
+    a += (0.25 * cerca)[..., None] * np.array((0.3, 0.17, 0.05), np.float32)            # y el resplandor general, cálido
+    # Los charcos de luz: farolas blancas a la izquierda; a la derecha, el rojo de
+    # los farolillos de los puestos.
+    blanca, roja = np.zeros((PH_, PW), np.float32), np.zeros((PH_, PW), np.float32)
+    for z in Z_FAROLAS:
+        c, f_ = a_px(-8.6, z)
+        blanca += np.exp(-(((xx - c) / (3.0 * KX)) ** 2 + ((yy - f_) / (3.4 * KZ)) ** 2))
+        if abs(z - BASE[1]) > 8.0:
+            c, f_ = a_px(8.6, z)
+            blanca += 0.8 * np.exp(-(((xx - c) / (2.8 * KX)) ** 2 + ((yy - f_) / (3.0 * KZ)) ** 2))
+    for z in Z_PUESTOS:
+        c, f_ = a_px(10.2, z)
+        roja += np.exp(-(((xx - c) / (2.2 * KX)) ** 2 + ((yy - f_) / (3.2 * KZ)) ** 2))
+    a = a * (1 + 1.3 * np.clip(blanca, 0, 1)[..., None] * np.array((0.9, 0.92, 1.0), np.float32) + 1.5 * np.clip(roja, 0, 1)[..., None] * np.array((1.0, 0.28, 0.12), np.float32))
     def mancha (x, z, r_, k, forma=1.0):
         c, f_ = a_px(x, z)
         rc, rf = int(r_ * KX * forma) + 2, int(r_ * KZ) + 2
@@ -87,6 +141,26 @@ def tex_pista ():
     for x, z, r_ in ((-4.0, -16.0, 1.5), (4.6, -35.0, 1.6), (-1.4, -53.0, 1.4)):      # la guerra
         mancha(x, z, r_ * 1.5, 0.8, 1.1)
         mancha(x, z, r_, 0.4)
+    # Charcos: más oscuros, con la farola (o el farolillo) de al lado dentro.
+    for x, z, rx, rz, color in ((-6.4, 1.0, 1.4, 0.8, (0.9, 0.92, 1.0)), (6.6, -6.5, 1.2, 0.7, (1.0, 0.3, 0.12)), (-6.9, -21.0, 1.6, 0.9, (0.9, 0.92, 1.0)),
+                                (2.4, -28.0, 1.1, 0.6, (1.0, 0.65, 0.2)), (-5.8, -46.5, 1.3, 0.8, (0.9, 0.92, 1.0)), (6.8, -57.5, 1.2, 0.7, (1.0, 0.3, 0.12))):
+        c, f_ = a_px(x, z)
+        d = np.hypot((xx - c) / (rx * KX), (yy - f_) / (rz * KZ)) * (0.9 + 0.2 * nube(PH_, PW, 30, 8))
+        dentro = d < 1
+        a[dentro] = a[dentro] * 0.74 + np.array((0.02, 0.025, 0.04), np.float32)      # (a 0,55 parecían agujeros negros)
+        brillo = np.exp(-(((xx - (c + math.copysign(0.4, x) * rx * KX)) / (0.4 * KX)) ** 2 + ((yy - f_) / (0.6 * KZ)) ** 2)) * dentro
+        a += brillo[..., None] * np.array(color, np.float32) * 1.2
+    # La tapa de registro, de hierro, con su dibujo en anillos.
+    c, f_ = a_px(3.2, -18.0)
+    d = np.hypot((xx - c) / KX, (yy - f_) / KZ)
+    tapa = d < 0.38
+    a[tapa] = np.array((0.08, 0.08, 0.09), np.float32) * (1.0 + 0.6 * ((d[tapa] * 40).astype(int) % 2))[:, None]
+    # Papelitos rojos de los petardos, más hacia los puestos.
+    for _ in range(320):
+        x = random.uniform(2.0, 9.0) if random.random() < 0.7 else random.uniform(-9.0, 9.0)
+        c, f_ = a_px(x, random.uniform(PZ0, PZ1))
+        if 2 <= c < PW - 6 and 2 <= f_ < PH_ - 3:
+            a[f_:f_ + 2, c:c + random.randint(2, 4)] = np.array(random.choice(((0.5, 0.06, 0.04), (0.62, 0.1, 0.05), (0.42, 0.05, 0.05))), np.float32)
     return guardar('pista', np.clip(a, 0, 1), 88)
 
 def tex_piso ():
@@ -203,7 +277,7 @@ def puesto (x, z, largo=5.0):
     cara('EP', ROTULOS, [P(x - 1.62, z + largo / 2, 2.8), P(x - 1.62, z - largo / 2, 2.8), P(x - 1.62, z - largo / 2, 3.7), P(x - 1.62, z + largo / 2, 3.7)], uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], hacia=V((-1, 0, 0)))
     for dz in np.arange(-largo / 2 + 0.5, largo / 2, 1.0):
         farolillo(x - 1.6, z + float(dz), 2.2, 0.2)
-for z in (2.0, -6.0, -14.5, -23.0, -58.0, -66.0, -74.0):
+for z in Z_PUESTOS:
     puesto(12.2 + random.uniform(-0.2, 0.3), z)
 for z in Z_FAROLAS:
     if abs(z - BASE[1]) > 8.0:
@@ -216,7 +290,73 @@ for i in range(28):
     a0, a1 = 2 * math.pi * i / 28, 2 * math.pi * (i + 1) / 28
     cara('EP', VERDE, [P(BASE[0] + r * math.cos(a_), BASE[1] + r * math.sin(a_), 0.07) for r, a_ in ((4.6, a0), (4.6, a1), (4.4, a1), (4.4, a0))], hacia=ARRIBA)
 for z in (-30.0, -84.0, 10.0):                                                       # algún árbol entre puestos
-    arbol('EV', TRONCO, HOJAS, 15.5, z, 1.3)
+    arbol('EV', TRONCO, HOJAS, 15.5, z, 1.1, fino=True)                               # (fino: con 1 subdivisión era un bloque verde)
+
+# 04/12, lavado: lo que se ve a los lados jugando (z -40 a -64, |x| de 9 a 14)
+# estaba vacío. Ahora: ristras de farolillos rojos entre farolas, mesas de hotpot
+# con sus taburetes de plástico y, al fondo a la derecha, la puerta china de la
+# calle de los puestos, con su letrero encendido.
+def ristra (x, z0, z1, y0=4.3, cae=0.6):
+    pasos = max(2, int(abs(z1 - z0) / 1.3))
+    prev = None
+    for i in range(pasos + 1):
+        t = i / pasos
+        y = y0 - cae * 4 * t * (1 - t)
+        p = P(x, z0 + (z1 - z0) * t, y)
+        if prev is not None:
+            barra('EV', HIERRO, prev, p, 0.02)
+        if 0 < i < pasos:
+            farolillo(x, z0 + (z1 - z0) * t, y - 0.42, 0.19)
+        prev = p
+for a_, b_ in zip(Z_FAROLAS, Z_FAROLAS[1:]):
+    ristra(-PRETIL + 0.25, a_, b_)
+    if abs(a_ - BASE[1]) > 8.0 and abs(b_ - BASE[1]) > 8.0:
+        ristra(9.9, a_, b_)
+LACA = material('brillo-laca', color=(0.72, 0.07, 0.04), emite=0.5)
+TABURETES = [material('brillo-taburete-rojo', color=(0.62, 0.05, 0.04), emite=0.4), material('brillo-taburete-azul', color=(0.06, 0.16, 0.5), emite=0.4)]
+CALDO = material('brillo-caldo', color=(1.0, 0.24, 0.04), emite=1.8)
+def hotpot (x, z):
+    """La mesa redonda del hotpot: la olla de caldo rojo encendida en medio y los taburetes de plástico."""
+    torno('EV', MADERA, en(x, z), [(0.08, 0.0), (0.08, 0.72)], lados=6, tapas=(False, False))
+    torno('EV', MADERA, en(x, z, 0.72), [(0.0, 0.0), (0.62, 0.0), (0.62, -0.06)], lados=12, tapas=(False, False))
+    torno('EV', HIERRO, en(x, z, 0.72), [(0.22, 0.0), (0.27, 0.15)], lados=12, tapas=(False, False))
+    torno('EP', CALDO, en(x, z, 0.85), [(0.0, 0.0), (0.25, 0.0)], lados=12, tapas=(False, False))
+    for k in range(4):
+        t = k * math.pi / 2 + 0.4
+        cubo('EP', TABURETES[(k + int(x)) % 2], P(x + 0.95 * math.cos(t), z + 0.95 * math.sin(t), 0.22), (0.3, 0.3, 0.44))
+hotpot(10.9, -52.2)
+hotpot(13.5, -52.6)
+def tex_letrero ():
+    """El letrero de la puerta: azul oscuro con el marco y tres caracteres de oro."""
+    a = lienzo(64, 192, (0.03, 0.05, 0.16))
+    oro = np.array((1.0, 0.76, 0.3), np.float32)
+    a[:3] = oro; a[-3:] = oro; a[:, :3] = oro; a[:, -3:] = oro
+    for k in range(3):
+        x0 = 20 + k * 56
+        for _ in range(random.randint(2, 3)):                                     # trazos horizontales
+            y = random.randint(14, 48); a[y:y + 4, x0 + random.randint(0, 8):x0 + random.randint(28, 40)] = oro
+        for _ in range(random.randint(1, 2)):                                     # y verticales
+            c = x0 + random.randint(4, 34); a[random.randint(10, 20):random.randint(42, 54), c:c + 4] = oro
+        c = x0 + random.randint(2, 30); a[random.randint(30, 40):54, c:c + 3] = oro    # un trazo que cae
+    return guardar('letrero', np.clip(a, 0, 1), 90)
+LETRERO = material('letrero', tex_letrero(), rug=0.8)
+ZG, XG0, XG1 = -62.6, 10.2, 14.4
+CG = (XG0 + XG1) / 2
+for x in (XG0 + 0.3, XG1 - 0.3):
+    bloque('EV', PIEDRA, en(x, ZG, 0.0), (0.6, 0.6, 0.5), mella=0.01)
+    torno('EP', LACA, en(x, ZG), [(0.2, 0.0), (0.2, 4.5)], lados=10, tapas=(False, False))
+cubo('EP', LACA, P(CG, ZG, 3.7), (XG1 - XG0, 0.3, 0.28))
+cubo('EP', LACA, P(CG, ZG, 4.6), (XG1 - XG0 + 0.7, 0.32, 0.26))
+cara('EP', LETRERO, [P(CG - 1.15, ZG + 0.17, 3.86), P(CG + 1.15, ZG + 0.17, 3.86), P(CG + 1.15, ZG + 0.17, 4.46), P(CG - 1.15, ZG + 0.17, 4.46)], uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], hacia=V((0, -1, 0)))
+for s_ in (1, -1):                                                                   # el tejadillo, a dos aguas, con las puntas levantadas
+    a0, a1, am = P(XG0 - 0.5, ZG, 5.45), P(XG1 + 0.5, ZG, 5.45), P(CG, ZG, 5.45)
+    b0, b1, bm = P(XG0 - 1.1, ZG + s_ * 1.0, 5.25), P(XG1 + 1.1, ZG + s_ * 1.0, 5.25), P(CG, ZG + s_ * 1.0, 4.85)
+    for tri in ((a0, b0, bm), (a0, bm, am), (am, bm, b1), (am, b1, a1)):
+        cara('P', TEJA, list(tri), hacia=V((0, -s_, 1.5)), baldosa=1.6)
+    for p0, p1 in ((b0, bm), (bm, b1)):                                              # el filo encendido, en dos tramos
+        cara('EP', ORO_L, [p0 + V((0, 0, -0.1)), p1 + V((0, 0, -0.1)), p1, p0], hacia=V((0, -s_, 0)))
+for dx in (-1.05, 1.05):
+    farolillo(CG + dx, ZG + 0.1, 2.75, 0.34)
 
 # ==================================================================================
 # 4. HONGYADONG
