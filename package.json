@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@breezystack/lamejs": "^1.2.7",
+    "gltfpack": "^0.25.0",
     "sharp": "^0.35.4",
     "vite": "^7.1.0",
     "vite-plugin-pwa": "^1.0.0"

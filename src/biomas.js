@@ -19,6 +19,7 @@
 import * as THREE from 'three'
 import { brilla, apagarEmision } from './systems/resplandor.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import * as ESPANA from './monumentos/espana.js'
 import * as FRANCIA from './monumentos/francia.js'
 import * as ITALIA from './monumentos/italia.js'
@@ -1978,7 +1979,7 @@ function campoDeMarte () {
   return g
 }
 
-const cargadorMonumentos = new GLTFLoader()
+const cargadorMonumentos = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 function conModelo (nombre, respaldo, { altura, x, z, giro = 0 }) {
   const g = new THREE.Group()
   g.position.set(x, 0, z)

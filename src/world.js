@@ -6,6 +6,7 @@ import { texturasDelSuelo } from './systems/texturas.js'
 import { bake } from './assets.js'
 import { BIOMAS, FLORA, HITOS, RESTOS, baseAlien } from './biomas.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { apagarEmision, brilla } from './systems/resplandor.js'
 import { crearRelieve } from './relieve.js'
@@ -1662,7 +1663,7 @@ export function createWorld (canvas) {
   // cargan la primera vez que hacen falta y luego solo se enseñan o esconden.
   // Por nombre, el juego encuentra lo que tiene que moverse: el público
   // (publico_0…2, cada grupo con su ritmo) y los platillos (platillo_0…).
-  const cargadorArenas = new GLTFLoader().setDRACOLoader(
+  const cargadorArenas = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setDRACOLoader(
     new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`).setDecoderConfig({ type: 'wasm' })
   )
   const arenas = new Map()
@@ -1882,6 +1883,25 @@ float olaAgua (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   let escenarioTapa = false
   function ponerEscenario (nombre, fondo = null) {
     for (const [n, g] of escenariosHechos) g.visible = n === nombre
+    hacerEscenario(nombre, fondo)
+    escenarioVisto = nombre ? escenariosHechos.get(nombre) ?? null : null
+    seguirPoniendo()
+  }
+
+  // Ir montando el lugar ANTES de jugarlo (04/12/2026, Isidro: «hazlo más
+  // ligero para que cargue más rápido»): mientras se lee el parte de
+  // operaciones ya bajan los .glb del sitio y sus mapas de luz, se
+  // descomprimen y se suben a la tarjeta, y al pulsar «Jugar» la cortina de
+  // «Cargando…» casi no sale. Queda escondido hasta que `ponerEscenario` lo
+  // enseñe; si al final no se juega, solo ha costado memoria.
+  function prepararEscenario (nombre, fondo = null) {
+    if (!nombre || escenariosHechos.has(nombre) || !ESCENARIOS[nombre]) return
+    hacerEscenario(nombre, fondo)
+    const g = escenariosHechos.get(nombre)
+    if (g && g !== escenarioVisto) g.visible = false
+  }
+
+  function hacerEscenario (nombre, fondo = null) {
     if (nombre && !escenariosHechos.has(nombre) && ESCENARIOS[nombre]) {
       const crudo = ESCENARIOS[nombre]()
       // Fundido: el estadio son casi cuatro mil piezas entre peldanos y butacas,
@@ -1982,14 +2002,22 @@ float olaAgua (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
                 for (const t of [m.map, m.lightMap, m.emissiveMap]) if (t) renderer.initTexture(t)
               }
             })
+            // Si se está preparando de antemano (escondido), se enciende solo
+            // para compilar: `compileAsync` se salta lo que no se ve. Detrás
+            // está el parte, que es opaco: no se llega a ver.
+            const escondido = !g.visible
+            if (escondido) g.visible = true
             if (renderer.compileAsync) await renderer.compileAsync(g, camera, scene)
+            if (escondido && escenarioVisto !== g) g.visible = false
             if (ciudad?.isObject3D) ciudad.visible = !!g.userData.ciudadPedida
           })
           .catch(e => console.warn('Sin modelo del lugar:', e))
           .then(() => { g.userData.listo = true })
       }
     }
-    escenarioVisto = nombre ? escenariosHechos.get(nombre) ?? null : null
+  }
+
+  function seguirPoniendo () {
     // Al cambiar de escenario la ciudad se apaga siempre: solo la enciende el
     // vuelo de llegada, y solo en la historia.
     for (const [, e] of escenariosHechos) {
@@ -2537,6 +2565,8 @@ float olaAgua (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     // La ciudad de alrededor del estadio: encendida durante el plano de llegada
     // y apagada el resto del tiempo (jugando estás dentro y no se ve ni una
     // ventana). Devuelve si había ciudad que encender.
+    // Montar de antemano el lugar del tramo que se va a jugar (ver arriba).
+    prepararEscenario,
     verCiudad (encendida) {
       const e = escenarioVisto
       if (!e || !(e.userData.ciudad || e.userData.modeloCiudad)) return false

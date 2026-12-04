@@ -4086,6 +4086,8 @@ function abrirParte (indice) {
 
   pintarMarcador(indice)
   elParteCapa.classList.remove('hidden')
+  // Mientras se lee, el sitio ya va bajando (`prepararEscenario` en world.js).
+  try { world.prepararEscenario(n.escenario, n.fondo) } catch (e) { console.warn('No se pudo preparar el lugar:', e) }
 }
 
 // La tabla del tramo, debajo del parte. Se pide cada vez que se abre, pero solo
