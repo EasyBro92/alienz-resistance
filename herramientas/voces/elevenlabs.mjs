@@ -16,8 +16,9 @@ import { fileURLToPath } from 'node:url'
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const API = 'https://api.elevenlabs.io/v1'
-// El modelo que mejor habla castellano; el «flash» gasta la mitad pero se nota.
-const MODELO = 'eleven_multilingual_v2'
+// El modelo. Con multilingual_v2 Isidro dijo «me gustan, pero parece que las
+// estén leyendo, las quiero más naturales» (04/12): v3 actúa, no lee.
+export const MODELO = 'eleven_v3'
 
 export function claveElevenLabs () {
   const ruta = path.join(raiz, '.env.local')
@@ -48,7 +49,11 @@ async function pedir (clave, ruta, opciones = {}) {
 // biblioteca, se usa antes que las de serie, que son inglesas hablando español).
 export async function vocesElevenLabs (clave) {
   const r = await pedir(clave, '/voices')
-  const { voices } = await r.json()
+  // El plan gratis solo deja usar por la API las voces de serie («premade»): las
+  // de la biblioteca dan 402 (lo probé el 04/12 con José, de España). Con un plan
+  // de pago, `ELEVENLABS_DE_PAGO=1` en .env.local las deja entrar.
+  const dePago = /^s*ELEVENLABS_DE_PAGOs*=s*1/m.test(fs.readFileSync(path.join(raiz, '.env.local'), 'utf8'))
+  const voices = (await r.json()).voices.filter(v => dePago || v.category === 'premade')
   const hablaEspanol = v => /spanish|español|castil|mexic|latin/i.test(JSON.stringify(v.labels || {}) + ' ' + (v.name || '') + ' ' + (v.description || ''))
   const genero = v => (v.labels?.gender || '').toLowerCase()
   const orden = (a, b) => (hablaEspanol(b) - hablaEspanol(a)) || a.name.localeCompare(b.name)
@@ -84,8 +89,11 @@ export async function decirElevenLabs (clave, vozId, texto, ritmo, salida) {
     body: JSON.stringify({
       text: texto,
       model_id: MODELO,
-      // Poco estable = más actuado (son frases de soldado gritando por radio).
-      voice_settings: { stability: 0.38, similarity_boost: 0.8, style: 0.35, use_speaker_boost: true, speed: velocidad }
+      // v3 solo entiende tres estabilidades: 0 «creativa», 0,5 «natural», 1 «robusta».
+      // Con «natural» Isidro: «siguen siendo como si fueran falsas, les falta energía,
+      // como si estuvieran en el campo de batalla». Creativa: la que más actúa. El ritmo, en v3,
+      // lo pone él según lo que dice; `speed` no lo usa.
+      voice_settings: MODELO === 'eleven_v3' ? { stability: 0 } : { stability: 0.38, similarity_boost: 0.8, style: 0.35, use_speaker_boost: true, speed: velocidad }
     })
   })
   const pcm = Buffer.from(await r.arrayBuffer())
@@ -95,4 +103,19 @@ export async function decirElevenLabs (clave, vozId, texto, ritmo, salida) {
   cabeza.writeUInt32LE(16000, 24); cabeza.writeUInt32LE(32000, 28); cabeza.writeUInt16LE(2, 32); cabeza.writeUInt16LE(16, 34)
   cabeza.write('data', 36); cabeza.writeUInt32LE(pcm.length, 40)
   fs.writeFileSync(salida, Buffer.concat([cabeza, pcm]))
+}
+
+// Cómo se dice cada frase: v3 entiende acotaciones entre corchetes (en inglés,
+// que es como mejor las coge) y no las pronuncia. Cuentan como letras, así que
+// una palabra y basta. Ada va a su aire: fría y chulesca, nunca gritando.
+const COMO = {
+  sale: '[shouting]', baja: '[excited]', herido: '[panicked]', mejora: '[excited]',
+  inicio: '[commanding]', oleada: '[shouting]', ultima: '[shouting]', jefe: '[panicked]', grande: '[shouting]',
+  nuevo: '[surprised]', base: '[panicked]', apurada: '[panicked]', caido: '[urgent]', asalto: '[shouting]',
+  victoria: '[cheering]', derrota: '[urgent]'
+}
+export function actuar (quien, momento, texto) {
+  if (quien === 'ada') return '[smug] ' + texto
+  if (quien === 'apoyo') return '[shouting] ' + texto
+  return (COMO[momento] ? COMO[momento] + ' ' : '') + texto
 }

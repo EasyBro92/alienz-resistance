@@ -36,7 +36,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { reparto, VOCES_PIPER } from './frases.mjs'
 import { EJECUTABLE, modeloDe, entornoPiper } from './bajar-piper.mjs'
-import { claveElevenLabs, vocesElevenLabs, repartirVoces, decirElevenLabs } from './elevenlabs.mjs'
+import { claveElevenLabs, vocesElevenLabs, repartirVoces, decirElevenLabs, MODELO, actuar } from './elevenlabs.mjs'
 import { leerWav, recortar, apretar, igualar, afinar, porRadio, aMp3, silencio, juntar } from './sonido.mjs'
 
 const aqui = path.dirname(fileURLToPath(import.meta.url))
@@ -56,31 +56,65 @@ const deEleven = clave
   ? repartirVoces(Object.entries(todos).map(([quien, { voz }]) => ({ quien, chica: voz[0] === 'sharF' || voz[0] === 'claude' })), await vocesElevenLabs(clave))
   : null
 
+// --tope N: no gastar más de N letras de ElevenLabs. Entran personajes ENTEROS, en
+// este orden (los que más se oyen primero), y los que no quepan siguen con Piper:
+// a medias, un soldado cambiaría de voz de una frase a otra (04/12: el plan gratis
+// da 10.000 letras al mes y con las acotaciones todas son unas 9.300).
+const ORDEN = ['mando', 'apoyo', 'archer-m', 'archer-f', 'rifle-m', 'rifle-f', 'shotgun-m', 'shotgun-f', 'sniper-m', 'sniper-f',
+  'flamer-m', 'flamer-f', 'gunner-m', 'gunner-f', 'capitan-m', 'capitan-f', 'misil-m', 'misil-f', 'mortar-m', 'mortar-f',
+  'jill', 'claire', 'rebecca', 'sheva', 'ada']
+const iTope = process.argv.indexOf('--tope')
+if (deEleven && iTope > 0) {
+  let queda = Number(process.argv[iTope + 1])
+  const quienes = [...ORDEN, ...Object.keys(todos).filter(q => !ORDEN.includes(q))]
+  for (const quien of quienes) {
+    const { voz, frases } = todos[quien]
+    const { voz: v, tono } = deEleven[quien]
+    let cuesta = 0
+    for (const [momento, lista] of Object.entries(frases)) {
+      for (const texto of lista) {
+        const dicho = actuar(quien, momento, texto)
+        if (!fs.existsSync(path.join(crudo, huella('eleven:' + MODELO, v.voice_id, tono, voz[2], dicho).slice(0, 14) + '.wav'))) cuesta += dicho.length
+      }
+    }
+    if (cuesta <= queda) queda -= cuesta
+    else { delete deEleven[quien]; queda = -1 }                        // en cuanto uno no cabe, paran todos: el orden manda
+  }
+  const fuera = Object.keys(todos).filter(q => !deEleven[q])
+  if (fuera.length) console.log('Siguen con Piper (no caben en el tope):', fuera.join(', '))
+}
+
 // --- (2) decir lo que falte ---------------------------------------------------------
 const lineas = []
 for (const [quien, { voz, frases }] of Object.entries(todos)) {
   let [nombre, tono, ritmo] = voz
-  const motor = clave ? 'eleven' : conWindows ? 'windows' : 'piper'
-  if (deEleven) { nombre = deEleven[quien].voz.voice_id; tono = deEleven[quien].tono }
+  const motor = deEleven?.[quien] ? 'eleven:' + MODELO : conWindows ? 'windows' : 'piper'
+  if (deEleven?.[quien]) { nombre = deEleven[quien].voz.voice_id; tono = deEleven[quien].tono }
   for (const [momento, lista] of Object.entries(frases)) {
     lista.forEach((texto, i) => {
-      lineas.push({ quien, momento, i, texto, nombre, tono, ritmo, motor, id: huella(motor, nombre, tono, ritmo, texto).slice(0, 14) })
+      // Con ElevenLabs se le dice además cómo decirla (`actuar`), y eso entra en la huella.
+      const dicho = deEleven?.[quien] ? actuar(quien, momento, texto) : texto
+      lineas.push({ quien, momento, i, texto, dicho, nombre, tono, ritmo, motor, id: huella(motor, nombre, tono, ritmo, dicho).slice(0, 14) })
     })
   }
 }
 fs.mkdirSync(crudo, { recursive: true })
 const wav = l => path.join(crudo, l.id + '.wav')
-const faltan = lineas.filter(l => !fs.existsSync(wav(l)))
+// --primera: solo la primera frase de cada uno, para oír las voces antes de gastar
+// las letras de todas (deja la muestra y no toca el juego).
+const primera = process.argv.includes('--primera')
+const deMuestra = new Set(Object.keys(todos).map(q => lineas.find(l => l.quien === q)))
+const faltan = lineas.filter(l => !fs.existsSync(wav(l)) && (!primera || deMuestra.has(l)))
 
-if (faltan.length && clave) {
+if (faltan.some(l => l.motor.startsWith('eleven'))) {
   // De una en una: el plan gratis no deja más de dos a la vez y así, si se cortan
   // las letras del mes, lo hecho se queda hecho.
   let hechas = 0
-  for (const l of faltan) {
-    await decirElevenLabs(clave, l.nombre, l.texto, l.ritmo, wav(l))
+  for (const l of faltan.filter(l => l.motor.startsWith('eleven'))) {
+    await decirElevenLabs(clave, l.nombre, l.dicho, l.ritmo, wav(l))
     if (++hechas % 20 === 0) console.log(`  ${hechas}/${faltan.length}`)
   }
-  console.log(`${faltan.length} frases dichas con ElevenLabs (${faltan.reduce((n, l) => n + l.texto.length, 0)} letras)`)
+  console.log(`${faltan.length} frases dichas con ElevenLabs (${faltan.reduce((n, l) => n + l.dicho.length, 0)} letras)`)
   for (const [quien, { voz, tono }] of Object.entries(deEleven)) console.log(`  ${quien}: ${voz.name}${tono ? ` (${conSigno(tono)})` : ''}`)
 } else if (faltan.length && conWindows) {
   // Windows sí tiene mando de tono: se lo pone él y aquí no se afina nada.
@@ -108,6 +142,19 @@ if (faltan.length && clave) {
     if (r.status !== 0) throw new Error(`Piper falla con ${nombre} (${r.status}): ${r.stderr?.toString().slice(0, 300)}`)
   }
   console.log(`${faltan.length} frases dichas con Piper`)
+}
+
+if (primera) {
+  const trozos = []
+  for (const l of deMuestra) {
+    const { hz, datos } = leerWav(wav(l))
+    trozos.push(porRadio(igualar(apretar(recortar(afinar(datos, hz, HZ, l.motor !== 'windows' ? 1 + l.tono / 100 : 1), HZ), HZ)), HZ), silencio(HZ, 0.45))
+  }
+  const salida = path.join(raiz, 'vistas/voces-muestra.mp3')
+  fs.mkdirSync(path.dirname(salida), { recursive: true })
+  fs.writeFileSync(salida, aMp3(juntar(trozos), HZ, 48))
+  console.log('muestra en vistas/voces-muestra.mp3')
+  process.exit(0)
 }
 
 // --- (3) y (4) preparar y empaquetar ------------------------------------------------
