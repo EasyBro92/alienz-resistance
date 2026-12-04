@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { FIELD } from '../config.js'
 import { brilla, apagarEmision } from '../systems/resplandor.js'
 
@@ -353,7 +354,7 @@ export function createDropship (alFase) {
   //
   // El relevo es por indice, asi que la nave que ya este en el aire no cambia
   // a media bajada: la siguiente llamada a vestir() elige de la lista nueva.
-  const cargador = new GLTFLoader()
+  const cargador = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   // Cascos que terminaron de bajar con la nave en el aire: se ponen en la
   // siguiente llegada, no en mitad de la bajada.
   const pendientes = []

@@ -16,6 +16,7 @@
 
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
 const CAPAS_ENCIMA = ['mapa-capa', 'pais-capa', 'tienda-capa', 'enemigos-capa', 'ajustes-capa']
 
@@ -142,7 +143,7 @@ export function crearJefeAlien (contenedor) {
   ojos.position.set(0, 2.95, 0.3)
   jefe.add(ojos)
 
-  new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/jefe-alien.glb`).then(gltf => {
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${import.meta.env.BASE_URL}models/jefe-alien.glb`).then(gltf => {
     const m = gltf.scene
     m.traverse(o => {
       if (!o.isMesh) return
