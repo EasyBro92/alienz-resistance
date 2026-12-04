@@ -5,6 +5,10 @@
 //                                                 una frase de cada uno por la radio, para oírlas
 //   node herramientas/voces/montar.mjs --windows  las dice con las voces de Windows en vez de
 //                                                 con Piper (peores, pero no hay que bajar nada)
+//   node herramientas/voces/montar.mjs --piper    con Piper aunque haya clave de ElevenLabs
+//
+// Si en `.env.local` está ELEVENLABS_API_KEY, las dice ElevenLabs (`elevenlabs.mjs`):
+// voces de persona en vez de las de Piper.
 //
 // Qué hace: (1) lee `frases.mjs`; (2) las frases que aún no están dichas las
 // dice con Piper (`bajar-piper.mjs` lo trae) y deja un .wav por frase en `crudo/`
@@ -32,6 +36,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { reparto, VOCES_PIPER } from './frases.mjs'
 import { EJECUTABLE, modeloDe, entornoPiper } from './bajar-piper.mjs'
+import { claveElevenLabs, vocesElevenLabs, repartirVoces, decirElevenLabs } from './elevenlabs.mjs'
 import { leerWav, recortar, apretar, igualar, afinar, porRadio, aMp3, silencio, juntar } from './sonido.mjs'
 
 const aqui = path.dirname(fileURLToPath(import.meta.url))
@@ -42,14 +47,21 @@ const huella = (...cosas) => crypto.createHash('sha1').update(cosas.join('|')).d
 const conSigno = n => `${n >= 0 ? '+' : ''}${n}%`
 const HZ = 16000
 const conWindows = process.argv.includes('--windows')
+const clave = conWindows || process.argv.includes('--piper') ? null : claveElevenLabs()
 
 const todos = reparto()
+// Con ElevenLabs, cada hablante su voz de la cuenta: chica si con Piper la tenía
+// de mujer (sharF, claude).
+const deEleven = clave
+  ? repartirVoces(Object.entries(todos).map(([quien, { voz }]) => ({ quien, chica: voz[0] === 'sharF' || voz[0] === 'claude' })), await vocesElevenLabs(clave))
+  : null
 
 // --- (2) decir lo que falte ---------------------------------------------------------
 const lineas = []
 for (const [quien, { voz, frases }] of Object.entries(todos)) {
-  const [nombre, tono, ritmo] = voz
-  const motor = conWindows ? 'windows' : 'piper'
+  let [nombre, tono, ritmo] = voz
+  const motor = clave ? 'eleven' : conWindows ? 'windows' : 'piper'
+  if (deEleven) { nombre = deEleven[quien].voz.voice_id; tono = deEleven[quien].tono }
   for (const [momento, lista] of Object.entries(frases)) {
     lista.forEach((texto, i) => {
       lineas.push({ quien, momento, i, texto, nombre, tono, ritmo, motor, id: huella(motor, nombre, tono, ritmo, texto).slice(0, 14) })
@@ -60,7 +72,17 @@ fs.mkdirSync(crudo, { recursive: true })
 const wav = l => path.join(crudo, l.id + '.wav')
 const faltan = lineas.filter(l => !fs.existsSync(wav(l)))
 
-if (faltan.length && conWindows) {
+if (faltan.length && clave) {
+  // De una en una: el plan gratis no deja más de dos a la vez y así, si se cortan
+  // las letras del mes, lo hecho se queda hecho.
+  let hechas = 0
+  for (const l of faltan) {
+    await decirElevenLabs(clave, l.nombre, l.texto, l.ritmo, wav(l))
+    if (++hechas % 20 === 0) console.log(`  ${hechas}/${faltan.length}`)
+  }
+  console.log(`${faltan.length} frases dichas con ElevenLabs (${faltan.reduce((n, l) => n + l.texto.length, 0)} letras)`)
+  for (const [quien, { voz, tono }] of Object.entries(deEleven)) console.log(`  ${quien}: ${voz.name}${tono ? ` (${conSigno(tono)})` : ''}`)
+} else if (faltan.length && conWindows) {
   // Windows sí tiene mando de tono: se lo pone él y aquí no se afina nada.
   const lista = path.join(crudo, '_faltan.json')
   fs.writeFileSync(lista, JSON.stringify(faltan.map(l => ({ id: l.id, voz: VOCES_PIPER[l.nombre].windows, texto: l.texto, tono: conSigno(l.tono), ritmo: conSigno(l.ritmo) }))))
@@ -102,7 +124,7 @@ for (const [quien, { frases }] of Object.entries(todos)) {
     for (const l of lineas.filter(l => l.quien === quien && l.momento === momento)) {
       const { hz, datos } = leerWav(wav(l))
       // A 16 kHz y, si viene de Piper, con su tono.
-      const d = igualar(apretar(recortar(afinar(datos, hz, HZ, l.motor === 'piper' ? 1 + l.tono / 100 : 1), HZ), HZ))
+      const d = igualar(apretar(recortar(afinar(datos, hz, HZ, l.motor !== 'windows' ? 1 + l.tono / 100 : 1), HZ), HZ))
       limpias.set(l, d)
       const mp3 = aMp3(d, HZ, 24)
       trozos.push(mp3)

@@ -695,7 +695,7 @@ export const PAISES = [
         waves: OLEADAS.contraflujo
       },
       {
-        name: 'Novosibirsk', llegada: 'novosibirsk', lugar: 'Río Obi · sobre el hielo', mapa: sitio(55.03, 82.92),
+        name: 'Novosibirsk', llegada: 'novosibirsk', lugar: 'Siberia · sobre el río Obi helado', mapa: sitio(55.03, 82.92),
         // Hecho en Blender (herramientas/blender/lugar_novosibirsk.py): el río helado en
         // la noche azul del invierno. Salen de debajo del hielo, por el boquete del fondo.
         fondo: { hora: 'noche', cielo: 0x1c2a52, niebla: 0x33466e, nieblaCerca: 130, nieblaLejos: 460, ambiente: 0x3a4a6a, cupula: [0x070c26, 0x34508a], sol: 0xcfe0ff },

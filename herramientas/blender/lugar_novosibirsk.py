@@ -43,6 +43,16 @@ ORILLA = 130.0                           # medio río (más estrecho que el de v
 # (como las farolas de Chongqing; de noche la luz horneada no llega a tanto).
 CASETAS_CERCA = [(-11.4, -8.0), (-13.5, -26.0), (-11.0, -50.0), (11.2, -14.0), (14.5, -24.0), (11.4, -62.0), (-15.0, -40.0)]
 BIDONES = [(-8.6, -3.5), (8.7, -29.0), (-8.8, -46.0)]
+# 04/12 tarde (Isidro: «no tiene buen contraste, tampoco entiendo qué sitio es»).
+# Jugando en vertical solo se ven los lados del fondo (z de -40 a -64, |x| de 9 a
+# 14): ahí va lo que dice RUSIA sin leer nada, la matrioska y la escultura de
+# hielo con cúpula de cebolla (Novosibirsk monta cada invierno su ciudad de
+# hielo). Y el hielo cruzado por la «ledóvaya pereprava», la carretera de hielo
+# marcada con abetitos clavados en la nieve, como se hace allí; el Lada se hundió
+# al salirse de ella.
+MATRIOSKA = (11.2, -55.5)
+ESCULTURA = (-12.4, -56.5)                # más abajo tapaba el marcador de monedas
+Z_CAMINO = (-38.5, -33.0)
 
 # ==================================================================================
 # 1. TEXTURAS Y MATERIALES
@@ -57,9 +67,14 @@ def hielo (h, w, semilla_y=20, semilla_x=6):
     """Hielo de río: azul donde está limpio, nieve azulada donde la dejó el viento.
     (04/12: más oscuro y más azul. Con la nieve casi blanca, jugando parecía
     mediodía y no la noche que es.)"""
-    limpio = np.array((0.4, 0.52, 0.66), np.float32) * (0.9 + 0.15 * nube(h, w, semilla_y, semilla_x))[..., None]
-    nieve = np.array((0.6, 0.68, 0.8), np.float32) * (0.92 + 0.1 * nube(h, w, semilla_y * 2, semilla_x * 2))[..., None]
-    m = np.clip((nube(h, w, semilla_y + 6, semilla_x + 2) - 0.22) / 0.34, 0, 1)[..., None]      # más nieve que hielo limpio: a medias parecía camuflaje
+    # (04/12 tarde: «no tiene buen contraste». El hielo y la nieve eran dos azules
+    # casi iguales y el campo, un gris plano. Ahora la nieve es clara y el hielo
+    # barrido, oscuro, con el borde definido: se lee de un vistazo y los alienz,
+    # oscuros, destacan sobre la nieve. La noche la siguen poniendo el azul y las
+    # luces cálidas.)
+    limpio = np.array((0.2, 0.31, 0.45), np.float32) * (0.85 + 0.25 * nube(h, w, semilla_y, semilla_x))[..., None]
+    nieve = np.array((0.74, 0.8, 0.91), np.float32) * (0.93 + 0.09 * nube(h, w, semilla_y * 2, semilla_x * 2))[..., None]
+    m = np.clip((nube(h, w, semilla_y + 6, semilla_x + 2) - 0.18) / 0.08, 0, 1)[..., None]      # casi todo nieve, con calvas de hielo barrido de orilla neta (a medias era una piel de vaca)
     return limpio * (1 - m) + nieve * m, m[..., 0]
 
 def grietas (a, cuantas, largo=(40, 220)):
@@ -126,6 +141,17 @@ def tex_pista ():
                 if 1 <= c < PW - 3 and 1 <= f_ < PH_ - 1:
                     a[f_, c - 1:c + 3] *= 0.84                       # el surco, algo más oscuro
                     a[f_ - 1, c - 1:c + 3] = a[f_ - 1, c - 1:c + 3] * 0.6 + 0.4 * np.array((0.7, 0.78, 0.9), np.float32)
+    # La carretera de hielo: una franja barrida de lado a lado, el hielo oscuro
+    # pulido por las ruedas, los cordones de nieve que deja la pala a cada lado y
+    # las rodadas claras de escarcha.
+    _, f0 = a_px(0, Z_CAMINO[0]); _, f1 = a_px(0, Z_CAMINO[1])
+    franja = np.array((0.16, 0.25, 0.37), np.float32) * (0.9 + 0.2 * nube(f1 - f0, PW, 4, 40))[..., None]
+    a[f0:f1] = franja
+    for borde in (f0, f1):
+        a[max(0, borde - 9):borde + 3] = np.array((0.86, 0.9, 0.97), np.float32) * (0.95 + 0.05 * nube(12 + min(0, borde - 9), PW, 2, 60))[..., None]
+    for dz in (1.3, 1.9, 3.6, 4.2):                                      # dos coches de ancho, dos ruedas cada uno
+        _, ff = a_px(0, Z_CAMINO[0] + dz)
+        a[ff:ff + 5] = a[ff:ff + 5] * 0.55 + 0.45 * np.array((0.6, 0.68, 0.8), np.float32)
     # Jugando en vertical, cerca de la cámara solo cabe la pista: lo que cuente el
     # sitio tiene que ir pintado en ella (plano, para que los alienz pasen por
     # encima). Vetas del viento a lo largo del río y grano de la costra de nieve…
@@ -174,6 +200,8 @@ def tex_pista ():
             resplandor(math.copysign(PX1, x), z + 0.2, 5.0, (1.0, 0.66, 0.34), 0.7)
     for x, z in BIDONES:
         resplandor(x, z, 3.8, (1.0, 0.5, 0.2), 0.9)
+    resplandor(PX1, MATRIOSKA[1], 4.0, (1.0, 0.8, 0.55), 0.5)             # el foco de la matrioska
+    resplandor(PX0, ESCULTURA[1] + 1.0, 4.5, (0.3, 0.75, 1.0), 0.6)      # la escultura, azul
     return guardar('pista', np.clip(a, 0, 1), 88)
 
 def tex_hielo ():
@@ -224,6 +252,13 @@ CRISTAL = material('cristal-oscuro', color=(0.02, 0.03, 0.05), rug=0.2)
 BRASA = material('brillo-brasa', color=(1.0, 0.42, 0.08), emite=3.0)
 VENTANA = material('brillo-ventana', color=(1.0, 0.7, 0.3), emite=2.0)
 HIERRO = material('hierro', color=(0.03, 0.03, 0.04), rug=0.5)
+MAT_ROJO = material('brillo-matrioska-roja', color=(0.8, 0.06, 0.04), emite=0.45)
+MAT_ORO = material('brillo-matrioska-oro', color=(1.0, 0.72, 0.12), emite=0.45)
+MAT_CARA = material('brillo-matrioska-cara', color=(1.0, 0.84, 0.7), emite=0.5)
+MAT_VERDE = material('brillo-matrioska-verde', color=(0.1, 0.5, 0.15), emite=0.4)
+HIELO_LUZ = material('brillo-hielo-escultura', color=(0.35, 0.78, 1.0), emite=1.3)
+HIELO_LILA = material('brillo-hielo-cupula', color=(0.62, 0.45, 1.0), emite=1.4)
+BANDERA = [material(f'brillo-bandera-{i}', color=c, emite=0.5) for i, c in enumerate([(0.95, 0.95, 0.95), (0.02, 0.2, 0.7), (0.85, 0.05, 0.05)])]
 ABETO = [material(f'abeto-{i}', color=c, rug=1.0) for i, c in enumerate([(0.02, 0.06, 0.05), (0.03, 0.08, 0.06)])]
 TRONCO = material('tronco', color=(0.05, 0.04, 0.04))
 ORO = material('brillo-oro', color=(1.0, 0.8, 0.5), emite=1.2)
@@ -382,6 +417,60 @@ for i in range(18):
 for i in range(28):
     a0, a1 = 2 * math.pi * i / 28, 2 * math.pi * (i + 1) / 28
     cara('EP', VERDE, [P(BASE[0] + r * math.cos(a_), BASE[1] + r * math.sin(a_), 0.04) for r, a_ in ((4.5, a0), (4.5, a1), (4.3, a1), (4.3, a0))], hacia=ARRIBA)
+def matrioska (x, z, alto=3.3):
+    """La matrioska gigante de la feria del hielo: cuerpo rojo, delantal dorado
+    con flores, pañuelo rojo y la cara mirando hacia la cámara y el campo."""
+    k = alto / 3.3
+    hx, hz = -math.copysign(0.45, x), 0.9                                   # hacia el campo y hacia la cámara
+    n = math.hypot(hx, hz); hx, hz = hx / n, hz / n
+    elipsoide('EP', MAT_ROJO, en(x, z, 1.25 * k), (1.05 * k, 1.05 * k, 1.3 * k), sub=2)
+    elipsoide('EP', MAT_ORO, en(x + hx * 0.45 * k, z + hz * 0.45 * k, 1.0 * k), (0.75 * k, 0.75 * k, 0.95 * k), sub=2)
+    for fx, fy, mat in ((0.0, 1.15, MAT_ROJO), (-0.28, 0.8, MAT_ROJO), (0.28, 0.8, MAT_ROJO), (0.0, 0.55, MAT_VERDE)):   # las flores del delantal
+        px, pz = x + hx * 1.15 * k - hz * fx * k, z + hz * 1.15 * k + hx * fx * k
+        elipsoide('EP', mat, en(px, pz, fy * k), (0.17 * k, 0.17 * k, 0.17 * k))
+    yc = 2.75 * k                                                         # la cabeza, con el pañuelo
+    elipsoide('EP', MAT_ROJO, en(x, z, yc), (0.66 * k, 0.66 * k, 0.66 * k), sub=2)
+    elipsoide('EP', MAT_CARA, en(x + hx * 0.36 * k, z + hz * 0.36 * k, yc - 0.03 * k), (0.42 * k, 0.42 * k, 0.45 * k), sub=2)
+    for lado in (-1, 1):
+        ox, oz = -hz * lado * 0.15 * k, hx * lado * 0.15 * k
+        elipsoide('EP', NEGRO, en(x + hx * 0.76 * k + ox, z + hz * 0.76 * k + oz, yc + 0.06 * k), (0.05 * k, 0.05 * k, 0.06 * k))           # los ojos
+        elipsoide('EP', MAT_ROJO, en(x + hx * 0.72 * k + ox * 1.5, z + hz * 0.72 * k + oz * 1.5, yc - 0.14 * k), (0.08 * k, 0.08 * k, 0.07 * k))   # los coloretes
+    elipsoide('EP', MAT_ROJO, en(x + hx * 0.78 * k, z + hz * 0.78 * k, yc - 0.24 * k), (0.07 * k, 0.05 * k, 0.03 * k))               # la boca
+    cubo('EV', PUERTA, P(x, z, 0.06), (2.6 * k, 2.6 * k, 0.12))          # la peana de tablas
+matrioska(*MATRIOSKA)
+
+def escultura_hielo (x, z):
+    """Una torre de iglesia rusa tallada en hielo y encendida por dentro: la peana,
+    el cuerpo con sus ventanas, el tambor y la cúpula de cebolla."""
+    bloque('EV', HIELO_LUZ, en(x, z, 0.0, 0.3), (2.6, 2.6, 0.6), baldosa=3.0, mella=0.06)
+    torno('EP', HIELO_LUZ, en(x, z, 0.6), [(0.95, 0.0), (0.95, 1.9), (0.75, 2.05), (0.7, 2.6)], lados=8)
+    for t in np.linspace(0, 2 * math.pi, 4, endpoint=False):           # las ventanas, oscuras
+        cubo('EV', CRISTAL, P(x + 0.96 * math.cos(t + 0.39), z + 0.96 * math.sin(t + 0.39), 1.6), (0.18, 0.18, 0.7), t + 0.39)
+    torno('EP', HIELO_LILA, en(x, z, 3.2), [(0.72, 0.0), (0.95, 0.35), (0.92, 0.75), (0.6, 1.15), (0.28, 1.5), (0.06, 1.85), (0.0, 1.95)], lados=12)
+    barra('EP', HIELO_LUZ, P(x, z, 5.1), P(x, z, 5.9), 0.08)
+    barra('EP', HIELO_LUZ, P(x - 0.25, z, 5.6), P(x + 0.25, z, 5.6), 0.07)
+    for dx, dz in ((-1.9, 0.6), (0.4, 1.9)):                              # dos torrecillas más bajas
+        torno('EP', HIELO_LUZ, en(x + dx, z + dz, 0.0), [(0.45, 0.0), (0.45, 1.3)], lados=6)
+        torno('EP', HIELO_LILA, en(x + dx, z + dz, 1.3), [(0.38, 0.0), (0.48, 0.2), (0.3, 0.6), (0.0, 0.95)], lados=8)
+escultura_hielo(*ESCULTURA)
+
+def bandera (x, z):
+    """Bandera rusa en su mástil; la tela sale hacia fuera del campo."""
+    barra('EV', HIERRO, P(x, z, 0.0), P(x, z, 4.2), 0.07)
+    s = math.copysign(1, x)
+    for i, mat in enumerate(BANDERA):
+        cubo('EP', mat, P(x + s * 0.72, z, 3.95 - i * 0.29), (1.3, 0.04, 0.29))
+bandera(-9.0, -47.6)
+bandera(9.2, -58.6)
+
+# Los abetitos que marcan la carretera de hielo, a los dos lados de la franja.
+def abetito (x, z):
+    torno('EV', random.choice(ABETO), en(x, z, 0.0, random.uniform(0, 6.3)), [(0.04, 0.0), (0.38, 0.25), (0.22, 0.6), (0.3, 0.62), (0.12, 1.0), (0.17, 1.02), (0.0, 1.35)], lados=7, tapas=(False, False))
+for zc in Z_CAMINO:
+    for x in list(np.arange(-15.0, -8.5, 1.6)) + list(np.arange(8.6, 15.0, 1.6)):
+        if math.hypot(x + 10.2, zc + 33.5) < 3.0 or math.hypot(x - 9.4, zc + 36.0) < 1.5 or math.hypot(x - BASE[0], zc - BASE[1]) < 6.2:
+            continue
+        abetito(float(x) + random.uniform(-0.2, 0.2), zc + (0.4 if zc > -36 else -0.4))
 for _ in range(16):                                                                  # ventisqueros
     s = random.choice((-1, 1))
     x, z = s * random.uniform(10.0, 19.0), random.uniform(-60.0, 8.0)
