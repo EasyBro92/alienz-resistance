@@ -5,6 +5,9 @@
 //                                                 una frase de cada uno por la radio, para oírlas
 //   node herramientas/voces/montar.mjs --windows  las dice con las voces de Windows en vez de
 //                                                 con Piper (peores, pero no hay que bajar nada)
+//   node herramientas/voces/montar.mjs --eleven   los hablantes que tengan voz en VOCES_ELEVEN
+//                                                 (frases.mjs) las dicen con ElevenLabs; los
+//                                                 demás, con Piper. Ver eleven.mjs
 //
 // Qué hace: (1) lee `frases.mjs`; (2) las frases que aún no están dichas las
 // dice con Piper (`bajar-piper.mjs` lo trae) y deja un .wav por frase en `crudo/`
@@ -30,8 +33,9 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { reparto, VOCES_PIPER } from './frases.mjs'
+import { reparto, VOCES_PIPER, VOCES_ELEVEN } from './frases.mjs'
 import { EJECUTABLE, modeloDe, entornoPiper } from './bajar-piper.mjs'
+import { decir as decirEleven, MODELO as MODELO_ELEVEN } from './eleven.mjs'
 import { leerWav, recortar, apretar, igualar, afinar, porRadio, aMp3, silencio, juntar } from './sonido.mjs'
 
 const aqui = path.dirname(fileURLToPath(import.meta.url))
@@ -42,23 +46,41 @@ const huella = (...cosas) => crypto.createHash('sha1').update(cosas.join('|')).d
 const conSigno = n => `${n >= 0 ? '+' : ''}${n}%`
 const HZ = 16000
 const conWindows = process.argv.includes('--windows')
+const conEleven = process.argv.includes('--eleven')
 
 const todos = reparto()
 
 // --- (2) decir lo que falte ---------------------------------------------------------
 const lineas = []
 for (const [quien, { voz, frases }] of Object.entries(todos)) {
-  const [nombre, tono, ritmo] = voz
-  const motor = conWindows ? 'windows' : 'piper'
+  let [nombre, tono, ritmo] = voz
+  let motor = conWindows ? 'windows' : 'piper'
+  const ve = VOCES_ELEVEN[quien]
+  // Con ElevenLabs la voz ya es otra persona: ni tono ni ritmo de aquí. La
+  // huella lleva la voz, el modelo y cómo la actúa: si cambia algo, se vuelve a decir.
+  if (conEleven && ve?.id) { motor = 'eleven'; nombre = ve.id; tono = 0; ritmo = JSON.stringify([MODELO_ELEVEN, ve.estabilidad, ve.parecido, ve.estilo, ve.velocidad]) }
   for (const [momento, lista] of Object.entries(frases)) {
     lista.forEach((texto, i) => {
-      lineas.push({ quien, momento, i, texto, nombre, tono, ritmo, motor, id: huella(motor, nombre, tono, ritmo, texto).slice(0, 14) })
+      lineas.push({ quien, momento, i, texto, nombre, tono, ritmo, motor, eleven: motor === 'eleven' ? ve : null, id: huella(motor, nombre, tono, ritmo, texto).slice(0, 14) })
     })
   }
 }
 fs.mkdirSync(crudo, { recursive: true })
 const wav = l => path.join(crudo, l.id + '.wav')
-const faltan = lineas.filter(l => !fs.existsSync(wav(l)))
+let faltan = lineas.filter(l => !fs.existsSync(wav(l)))
+
+// ElevenLabs, de una en una (la cuenta gratuita no deja muchas a la vez); lo
+// dicho se queda en `crudo/` aunque se corte a medias.
+const deEleven = faltan.filter(l => l.motor === 'eleven')
+if (deEleven.length) {
+  const letras = deEleven.reduce((n, l) => n + l.texto.length, 0)
+  console.log(`ElevenLabs: ${deEleven.length} frases, unas ${letras} letras de crédito`)
+  for (const [k, l] of deEleven.entries()) {
+    await decirEleven(l.texto, l.eleven, wav(l))
+    if ((k + 1) % 20 === 0) console.log(`  ${k + 1}/${deEleven.length}`)
+  }
+  faltan = faltan.filter(l => l.motor !== 'eleven')
+}
 
 if (faltan.length && conWindows) {
   // Windows sí tiene mando de tono: se lo pone él y aquí no se afina nada.

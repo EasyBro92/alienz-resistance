@@ -181,6 +181,32 @@ const RADIO = {
   }
 }
 
+// Las voces de ElevenLabs (04/12; `montar.mjs --eleven`, ver `eleven.mjs`). Una
+// por hablante: aquí ya no hace falta estirar cinco voces con el tono. `id` es
+// el de la voz en la cuenta (las de la biblioteca hay que añadirlas antes); el
+// hablante que no tenga `id` sigue con Piper. `perfil` es lo que se busca para
+// él en la biblioteca, y lo demás, cómo la actúa (ver `decir` en eleven.mjs).
+// Los soldados de la tienda: solo la versión que sale en el juego
+// (`SEXO_DE_SERIE` en assets.js); la otra se queda con Piper.
+export const VOCES_ELEVEN = {
+  'archer-m': { id: null, perfil: 'hombre joven de España, tranquilo y socarrón' },
+  'rifle-m': { id: null, perfil: 'hombre de España, currante, enérgico' },
+  'shotgun-m': { id: null, perfil: 'hombre grandote de España, voz grave y bruta', estabilidad: 0.3 },
+  'sniper-f': { id: null, perfil: 'mujer de España, fría y seca, habla bajo', estilo: 0.2, velocidad: 0.98 },
+  'flamer-m': { id: null, perfil: 'hombre de México, pirado y alegre', estabilidad: 0.3, estilo: 0.5 },
+  'gunner-m': { id: null, perfil: 'hombre de España, grave y gritón', estabilidad: 0.3 },
+  'misil-f': { id: null, perfil: 'mujer de México, chulesca y rápida' },
+  'mortar-m': { id: null, perfil: 'hombre maduro de México, despreocupado' },
+  'capitan-m': { id: null, perfil: 'hombre maduro de España, de mando, fanfarrón' },
+  jill: { id: null, perfil: 'mujer de España, segura y sobrada' },
+  claire: { id: null, perfil: 'mujer joven de México, alegre y lanzada' },
+  ada: { id: null, perfil: 'mujer de España, elegante y fría' },
+  rebecca: { id: null, perfil: 'mujer joven de México, dulce y nerviosa' },
+  sheva: { id: null, perfil: 'mujer de México, serena, de tiradora' },
+  mando: { id: null, perfil: 'hombre mayor de España, oficial de radio, voz grave', estabilidad: 0.5 },
+  apoyo: { id: null, perfil: 'hombre de México, piloto, relajado y burlón', velocidad: 1.1 }
+}
+
 const deSexo = (texto, chico) => texto.replace(/\{([^/}]*)\/([^}]*)\}/g, (_, o, a) => (chico ? o : a))
 
 // Todo junto: { hablante: { voz: [nombre, tono %, ritmo %], frases: { momento: [textos] } } }.
