@@ -45,24 +45,56 @@ def a_px (x, z):
     return int(round((x - PX0) * KX)), int(round((z - PZ0) * KZ))
 
 def tex_pista ():
-    """La plaza: losas grandes de piedra coralina, gastadas. De noche, lo que se ve
-    es el charco de cada farol y el resplandor cálido del Alcázar que llega del fondo."""
+    """La plaza: losas de piedra coralina, gastadas. De noche, lo que se ve es el
+    charco de cada farol y el resplandor cálido del Alcázar que llega del fondo.
+    (04/12, lavado: era una cuadrícula de losas cuadradas todas iguales, «textura
+    cutre»; ahora son hiladas a matajunta de losas de largo distinto, cada una de
+    su tono entre el crema y el rosado del coral, con las aristas comidas, una
+    cenefa de basalto a cada lado y bandas oscuras atravesadas cada diez metros,
+    como en las plazas de la Zona Colonial; y encima, charcos con el farol dentro,
+    rejillas, hojas de las palmeras y alguna losa rota.)"""
     tejar = lambda t: np.tile(t, (PH_ // t.shape[0] + 1, PW // t.shape[1] + 1, 1))[:PH_, :PW].copy()
-    a = tejar(foto('concrete_floor_worn_001', 256, 0xd2c4a8, 0.5))
-    l = 1.4
-    f, fila = 0.0, 0
+    a = tejar(foto('concrete_floor_worn_001', 256, 0xd8c8aa, 0.6))
+    grano = tejar(foto('yellow_stone_wall', 256, 0xcfb894, 0.7))
+    a = a * 0.55 + grano * 0.45
+    tonos = [np.array(c, np.float32) for c in ((1.0, 0.97, 0.9), (1.04, 0.95, 0.86), (0.95, 0.93, 0.9), (1.05, 0.93, 0.88), (0.92, 0.9, 0.86))]
+    junta = np.array((0.36, 0.32, 0.28), np.float32)
+    alto_h = 0.95                                                        # cada hilada, 95 cm (a 62 parecía una pared de ladrillo)
+    f = 0.0
     while f < PH_:
-        f0, f1 = int(f), int(min(PH_, f + l * KZ))
-        c = -(fila % 2) * l * KX / 2
+        f0, f1 = int(f), int(min(PH_, f + alto_h * KZ))
+        c = -random.uniform(0, 1.2) * KX
         while c < PW:
-            c0, c1 = int(max(0, c)), int(min(PW, c + l * KX))
+            largo = random.choice((1.2, 1.5, 1.8, 2.2)) * KX
+            c0, c1 = int(max(0, c)), int(min(PW, c + largo))
             if c1 > c0:
-                a[f0:f1, c0:c1] *= random.uniform(0.88, 1.08)
-                a[f0:f1, c0:c0 + 1] *= 0.62
-            c += l * KX
-        a[f0:f0 + 1] *= 0.62
-        fila += 1; f += l * KZ
-    a *= (0.86 + 0.24 * nube(PH_, PW, 16, 4))[..., None]
+                losa = a[f0:f1, c0:c1]
+                losa *= tonos[random.randrange(len(tonos))] * random.uniform(0.86, 1.1)
+                if random.random() < 0.05:                                  # una rota, con la grieta en diagonal
+                    hh, ww = losa.shape[:2]
+                    for t in range(max(hh, ww)):
+                        yy_, xx_ = int(t * hh / max(hh, ww)), int(t * ww / max(hh, ww))
+                        if yy_ < hh and xx_ < ww - 1:
+                            losa[yy_, xx_:xx_ + 2] *= 0.45
+                losa[:, :1] = losa[:, :1] * 0.45 + junta * 0.55              # la junta, fina
+                losa[:1] = losa[:1] * 0.45 + junta * 0.55
+                losa[1:3, 1:] *= 1.08                                       # la arista de arriba, gastada y más clara
+            c += largo
+        f += alto_h * KZ
+    # Las bandas de basalto atravesadas, cada diez metros, y la cenefa de los lados.
+    basalto = np.array((0.22, 0.21, 0.2), np.float32)
+    for z in np.arange(PZ1 - 4.0, PZ0, -10.0):
+        _, fb = a_px(0, float(z))
+        fb0, fb1 = max(0, fb - int(0.35 * KZ)), min(PH_, fb + int(0.35 * KZ))
+        a[fb0:fb1] = a[fb0:fb1] * 0.25 + basalto * 0.75 * (0.9 + 0.2 * np.random.default_rng(int(z) + 99).random((fb1 - fb0, PW, 1), dtype=np.float32))
+        for c in range(0, PW, int(0.3 * KX)):                              # adoquines pequeños dentro de la banda
+            a[fb0:fb1, c:c + 1] *= 0.5
+    cen = int(0.45 * KX)
+    for c0, c1 in ((0, cen), (PW - cen, PW)):
+        a[:, c0:c1] = a[:, c0:c1] * 0.3 + basalto * 0.7
+        for f_ in range(0, PH_, int(0.45 * KZ)):
+            a[f_:f_ + 1, c0:c1] *= 0.5
+    a *= (0.88 + 0.2 * nube(PH_, PW, 16, 4))[..., None]                  # suciedad y desgaste a manchas grandes
     yy, xx = np.mgrid[0:PH_, 0:PW].astype(np.float32)
     zs = PZ0 + yy / KZ
     cerca = np.clip((6.0 - zs) / 68.0, 0, 1) ** 1.8
@@ -72,7 +104,7 @@ def tex_pista ():
             c, f_ = a_px(s * 8.9, z)
             luz += np.exp(-(((xx - c) / (3.4 * KX)) ** 2 + ((yy - f_) / (3.4 * KZ)) ** 2))
     calida = np.array((1.0, 0.72, 0.4), np.float32)
-    a = a * (0.4 + (0.4 * cerca + 0.6 * np.clip(luz, 0, 1))[..., None] * calida)
+    a = a * (0.5 + (0.45 * cerca + 0.8 * np.clip(luz, 0, 1))[..., None] * calida)      # 04/12: algo más de luz; era un gris apagado
     def mancha (x, z, r_, k, forma=1.0):
         c, f_ = a_px(x, z)
         rc, rf = int(r_ * KX * forma) + 2, int(r_ * KZ) + 2
@@ -85,6 +117,29 @@ def tex_pista ():
     for x, z, r_ in ((-4.0, -16.0, 1.5), (4.6, -35.0, 1.6), (-1.4, -53.0, 1.4)):
         mancha(x, z, r_ * 1.5, 0.8, 1.1)
         mancha(x, z, r_, 0.4)
+    # Charcos de la última lluvia: oscuros, con el farol de al lado reflejado dentro.
+    for x, z, rx, rz in ((-6.8, 0.0, 1.4, 0.8), (6.2, -12.5, 1.1, 0.7), (-7.2, -27.0, 1.6, 0.9), (2.0, -41.0, 1.2, 0.6), (7.0, -50.0, 1.3, 0.8)):
+        c, f_ = a_px(x, z)
+        d = np.hypot((xx - c) / (rx * KX), (yy - f_) / (rz * KZ)) * (0.9 + 0.2 * nube(PH_, PW, 30, 8))
+        dentro = d < 1
+        a[dentro] = a[dentro] * 0.62 + np.array((0.03, 0.03, 0.05), np.float32)      # agua: más oscura y fría, sin llegar a agujero
+        lado = math.copysign(8.9, x)
+        cf, ff = a_px(lado, min(Z_FAROLES, key=lambda zz: abs(zz - z)))
+        brillo = np.exp(-(((xx - (c + (cf - c) * 0.35)) / (0.5 * KX)) ** 2 + ((yy - f_) / (0.25 * KZ)) ** 2)) * dentro
+        a += brillo[..., None] * np.array((1.0, 0.75, 0.4), np.float32) * 0.9
+    # Las rejillas del desagüe, a los lados.
+    for z in (-4.0, -24.0, -44.0):
+        for s_ in (-1, 1):
+            c, f_ = a_px(s_ * 7.7, z)
+            a[f_ - int(0.25 * KZ):f_ + int(0.25 * KZ), c - int(0.45 * KX):c + int(0.45 * KX)] = (0.06, 0.06, 0.06)
+            for k in range(-int(0.4 * KX), int(0.4 * KX), 3):
+                a[f_ - int(0.2 * KZ):f_ + int(0.2 * KZ), c + k] = (0.22, 0.21, 0.2)
+    # Hojas secas de las palmeras, más hacia la derecha, que es donde están.
+    for _ in range(260):
+        x, z = random.uniform(-9.0, 9.0) ** 1 if random.random() < 0.4 else random.uniform(3.0, 9.0), random.uniform(PZ0, PZ1)
+        c, f_ = a_px(x, z)
+        if 2 <= c < PW - 6 and 2 <= f_ < PH_ - 3:
+            a[f_:f_ + 2, c:c + random.randint(3, 6)] = np.array(random.choice(((0.36, 0.26, 0.12), (0.3, 0.3, 0.14), (0.42, 0.32, 0.16))), np.float32)
     return guardar('pista', np.clip(a, 0, 1), 88)
 
 def tex_alcazar ():
@@ -161,6 +216,13 @@ HAZ = material('brillo-haz', color=(0.72, 0.84, 1.0), emite=1.2, alfa=0.45)     
 CRUZ = material('brillo-cruz', color=(0.86, 0.92, 1.0), emite=1.6, alfa=0.6)
 RESINA = material('resina', color=(0.02, 0.03, 0.022), rug=0.5)
 VERDE = material('brillo-verde', color=(0.25, 1.0, 0.45), emite=2.2)
+BOMBILLA = material('brillo-bombilla', color=(1.0, 0.82, 0.5), emite=3.0)
+VELA = material('brillo-vela', color=(1.0, 0.6, 0.25), emite=2.4)
+MANTEL = material('mantel', color=(0.6, 0.56, 0.5), rug=0.9)
+MADERA = material('madera-silla', color=(0.12, 0.06, 0.03), rug=0.8)
+SOMBRILLAS = [material(f'brillo-sombrilla-{i}', color=c, emite=0.35) for i, c in enumerate([(0.75, 0.12, 0.08), (0.9, 0.82, 0.6), (0.08, 0.3, 0.2)])]
+BANDERA_RD = [material(f'brillo-bandera-rd-{i}', color=c, emite=0.5) for i, c in enumerate([(0.0, 0.12, 0.5), (0.8, 0.04, 0.06), (0.95, 0.95, 0.95)])]
+FRUTA = [material(f'brillo-fruta-{i}', color=c, emite=0.4) for i, c in enumerate([(1.0, 0.55, 0.05), (0.9, 0.85, 0.1), (0.3, 0.6, 0.08), (0.75, 0.08, 0.05)])]
 TELAS = [material(f'tela-{i}', color=c, rug=0.9) for i, c in enumerate([(0.3, 0.05, 0.04), (0.3, 0.26, 0.2), (0.05, 0.12, 0.2)])]
 PALMA = [material(f'palma-{i}', color=c, rug=1.0) for i, c in enumerate([(0.02, 0.06, 0.03), (0.03, 0.08, 0.035)])]
 HOJAS = [material(f'hojas-{i}', color=c, rug=1.0) for i, c in enumerate([(0.02, 0.05, 0.03), (0.03, 0.07, 0.035)])]
@@ -191,6 +253,62 @@ for z in Z_FAROLES:
     farol(-9.5, z)
     if abs(z - BASE[1]) > 9.0:
         farol(9.5, z)
+# 04/12 (lavado: «los lados estaban vacíos y a oscuras»). Lo que se ve jugando de
+# los lados es solo el fondo (z de -38 a -62, |x| de 9,5 a 14): ahí va la vida de
+# la plaza de noche, que es la de verdad: las terrazas de las Atarazanas con sus
+# mesas, velas y sombrillas, guirnaldas de bombillas de farol a farol, un carrito
+# de frutas y dos banderas dominicanas que dicen dónde estamos.
+def guirnalda (x, z0, z1, y0=4.2, cae=0.7):
+    pasos = max(2, int(abs(z1 - z0) / 0.8))
+    prev = None
+    for i in range(pasos + 1):
+        t = i / pasos
+        p = P(x, z0 + (z1 - z0) * t, y0 - cae * 4 * t * (1 - t))
+        if prev is not None:
+            barra('EV', HIERRO, prev, p, 0.02)
+        if 0 < i < pasos:
+            cubo('EP', BOMBILLA, p - V((0, 0, 0.1)), (0.1, 0.1, 0.13))
+        prev = p
+for s_ in (-1, 1):
+    zs = [z for z in Z_FAROLES if s_ < 0 or abs(z - BASE[1]) > 9.0]
+    for a_, b_ in zip(zs, zs[1:]):
+        if abs(a_ - b_) < 14.0:
+            guirnalda(s_ * 9.5, a_, b_)
+def mesa (x, z):
+    torno('EV', MADERA, en(x, z), [(0.06, 0.0), (0.06, 0.72)], lados=6, tapas=(False, False))
+    torno('EV', MANTEL, en(x, z, 0.72), [(0.0, 0.0), (0.42, 0.0), (0.46, -0.18)], lados=10, tapas=(False, False))
+    cubo('EP', VELA, P(x, z, 0.8), (0.07, 0.07, 0.1))
+    for t in (0.0, math.pi):
+        cx, cz = x + 0.7 * math.cos(t), z + 0.7 * math.sin(t) * 0.3 + (0.0 if t == 0.0 else 0.0)
+        cubo('EV', MADERA, P(x + 0.7 * math.cos(t + 0.4), z + 0.7 * math.sin(t + 0.4), 0.45), (0.4, 0.4, 0.06))
+        barra('EV', MADERA, P(x + 0.7 * math.cos(t + 0.4) + 0.18 * math.cos(t), z + 0.7 * math.sin(t + 0.4), 0.45), P(x + 0.7 * math.cos(t + 0.4) + 0.2 * math.cos(t), z + 0.7 * math.sin(t + 0.4), 0.95), 0.05)
+def sombrilla (x, z, mat):
+    barra('EV', MADERA, P(x, z, 0.0), P(x, z, 2.3), 0.05)
+    torno('EP', mat, en(x, z, 2.3), [(1.3, 0.0), (0.0, 0.55)], lados=8, tapas=(False, False))
+for k, z in enumerate((-40.0, -44.5, -49.0, -53.5, -58.0)):
+    for x in (-11.0, -13.6):
+        mesa(x, z + (0.8 if x < -12 else 0.0))
+    sombrilla(-12.3, z + 0.4, SOMBRILLAS[k % 3])
+guirnalda(-14.8, -38.0, -60.0, y0=3.0, cae=0.4)                                       # la de la terraza, a lo largo
+# El carrito de frutas, a la derecha, entre la base y el fondo.
+CX_, CZ_ = 10.6, -55.0
+caja('EV', MADERA, CX_ - 0.6, CX_ + 0.6, CZ_ - 1.0, CZ_ + 1.0, 0.45, 1.0, baldosa=1.0)
+for dz in (-0.9, 0.9):
+    torno('EV', HIERRO, en(CX_ + 0.65, CZ_ + dz, 0.35) @ M.Rotation(math.pi / 2, 4, 'Y'), [(0.35, -0.04), (0.35, 0.04)], lados=10)
+for i in range(18):
+    cubo('EP', FRUTA[i % 4], P(CX_ + random.uniform(-0.45, 0.45), CZ_ + random.uniform(-0.85, 0.85), 1.08), (0.18, 0.18, 0.16))
+sombrilla(CX_, CZ_, SOMBRILLAS[0])
+def bandera_rd (x, z):
+    """La bandera dominicana: cuatro cuarteles, azul y rojo cruzados, con la cruz blanca."""
+    barra('EV', HIERRO, P(x, z, 0.0), P(x, z, 5.4), 0.07)
+    s_ = math.copysign(1, x)
+    an, al = 1.6, 1.0
+    for cx, cy, mat in ((0, 1, 0), (1, 1, 1), (0, 0, 1), (1, 0, 0)):
+        cubo('EP', BANDERA_RD[mat], P(x + s_ * (0.08 + an / 4 + cx * an / 2), z, 5.2 - al / 4 - (1 - cy) * al / 2), (an / 2 - 0.08, 0.03, al / 2 - 0.08))
+    cubo('EP', BANDERA_RD[2], P(x + s_ * (0.08 + an / 2), z - 0.01, 5.2 - al / 2), (an, 0.04, 0.14))
+    cubo('EP', BANDERA_RD[2], P(x + s_ * (0.08 + an / 2), z - 0.01, 5.2 - al / 2), (0.14, 0.04, al))
+bandera_rd(-10.2, -61.0)
+bandera_rd(10.2, -61.0)
 # La estatua de Nicolás de Ovando, a la izquierda.
 OX, OZ = -15.0, -34.0
 viga('P', CORAL, OX - 1.6, OX + 1.6, OZ - 1.6, OZ + 1.6, 0.0, 0.5, u_m=2.0, techo=CORAL)
