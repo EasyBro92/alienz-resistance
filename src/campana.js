@@ -767,7 +767,7 @@ export const PAISES = [
       // 10/10: Isidro, al ver el portaaviones, «elimina el del Empire State». Nueva
       // York queda en dos: Times Square y el portaaviones. Ver progreso.js, v5.)
       {
-        name: 'Nueva York', llegada: 'timessquare', lugar: 'Times Square · de noche', mapa: sitio(40.758, -73.985), bioma: 'costa',
+        name: 'Manhattan', llegada: 'timessquare', lugar: 'Times Square · de noche', mapa: sitio(40.758, -73.985), bioma: 'costa',
         // Hecho en Blender el 20/10 (herramientas/blender/lugar_timessquare.py).
         // De noche, que es cuando Times Square es Times Square: las pantallas dan
         // casi toda la luz (van horneadas). Los alienz suben del metro por la
@@ -783,7 +783,7 @@ export const PAISES = [
         waves: OLEADAS.colmena
       },
       {
-        name: 'Nueva York', llegada: 'portaaviones', lugar: 'Bahía de Nueva York · cubierta del portaaviones', mapa: sitio(40.689, -74.045), bioma: 'costa',
+        name: 'Bahía de Nueva York', llegada: 'portaaviones', lugar: 'Cubierta del portaaviones · ante la Estatua', mapa: sitio(40.689, -74.045), bioma: 'costa',
         // Hecho en Blender (herramientas/blender/lugar_portaaviones.py, 10/10; antes
         // era la Isla de la Libertad): la cubierta de un portaaviones fondeado ante
         // la Estatua, con Manhattan y sus puentes al fondo, al atardecer. La niebla,

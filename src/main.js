@@ -2998,7 +2998,7 @@ function lose () {
   setTimeout(() => {
     ui.showOverlay(`
     <h1 class="lost">PERÍMETRO ROTO</h1>
-    <p class="tagline">La siembra pasó de la línea en la oleada ${director.wave} de ${director.total} de ${NIVELES[nivelActual].name}.</p>
+    <p class="tagline">La horda cruzó la línea en la oleada ${director.wave} de ${director.total} de ${NIVELES[nivelActual].name}.</p>
     ${htmlBotin()}
     <button class="big-btn" onclick="volverA('jugar:${nivelActual}')">REINTENTAR</button>
     <button class="chip chip-ghost" onclick="volverA('pais:${PAISES.indexOf(paisDe(nivelActual))}')">Volver al país</button>`)
