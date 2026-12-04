@@ -55,29 +55,91 @@ def a_px (x, z):
 
 def tex_pista ():
     """La calle: ladrillo rojo en espiga, mojado, con los charcos, los parches de
-    asfalto, las rayas de aparcamiento a medio borrar y el rojo del rótulo en el agua."""
+    asfalto, las rayas de aparcamiento a medio borrar y el rojo del rótulo en el agua.
+    (04/12, lavado: era la foto de una PARED de ladrillo estirada sobre la calle,
+    borrosa y con ladrillos de medio metro, con manchas grises de borde duro que
+    parecían pintura y parches de asfalto como charcos de alquitrán. Ahora la
+    espiga se dibuja ladrillo a ladrillo —cada uno de su tono, con su junta—, el
+    agua se nota en lo oscuro y en el brillo, los charcos son de borde blando y
+    devuelven el cielo y las farolas, los parches de asfalto son zanjas
+    rectangulares como las de verdad, y hay rigolas a los lados y dos de las tapas
+    de alcantarilla con el plano de la ciudad que tiene Seattle.)"""
     tejar = lambda t: np.tile(t, (PH_ // t.shape[0] + 1, PW // t.shape[1] + 1, 1))[:PH_, :PW].copy()
-    a = tejar(foto('red_brick', 256, 0x8a5448, 0.6))
-    a *= (0.82 + 0.3 * nube(PH_, PW, 18, 5))[..., None]
-    asfalto = tejar(foto('asphalt_02', 256, 0x5a5a5e, 0.6))
-    parche = np.clip((nube(PH_, PW, 14, 4) - 0.76) / 0.04, 0, 1)[..., None]
-    a = a * (1 - parche) + asfalto * parche
-    xs = np.linspace(PX0, PX1, PW, dtype=np.float32)[None, :]
-    for x in (-7.4, 7.4):                                                # las plazas de aparcamiento, en batería
-        (c, _) = a_px(x, 0)
-        c0, c1 = sorted((c, c - int(1.8 * KX * np.sign(x))))
-        for f in range(0, PH_, int(2.6 * KZ)):
-            a[f:f + 3, c0:c1] = a[f:f + 3, c0:c1] * 0.4 + 0.5
+    grano = tejar(foto('concrete_floor_worn_001', 256, 0x808080, 0.7))
+    grano = grano / grano.mean()
     yy, xx = np.mgrid[0:PH_, 0:PW].astype(np.float32)
-    zs = PZ0 + yy / KZ
+    X, Z = PX0 + (xx + 0.5) / KX, PZ0 + (yy + 0.5) / KZ
+    # La espiga, a 90°: ladrillos de 40 × 20 cm (algo más grandes que los de
+    # verdad para que se lean en el móvil), uno tumbado y otro de pie, en escalera.
+    w = 0.2
+    U, Vv = (X + 50.0) / w, (Z + 200.0) / w
+    cx, cy = np.floor(U).astype(np.int64), np.floor(Vv).astype(np.int64)
+    fx, fy = U - cx, Vv - cy
+    d = cx - cy
+    m = np.floor_divide(d + 2, 4)
+    dp, xp, yp = d - 4 * m, cx - 2 * m, cy + 2 * m
+    de_pie = dp < 0
+    k = np.where(dp == 1, yp, xp)
+    ladrillo = (m * 7919 + k * 104729 + de_pie * 15485863) % 4096
+    tonos = np.array([(0.55, 0.22, 0.15), (0.6, 0.28, 0.18), (0.48, 0.2, 0.15), (0.63, 0.33, 0.21), (0.42, 0.18, 0.14), (0.52, 0.25, 0.19), (0.58, 0.24, 0.14)], np.float32)
+    rng = np.random.default_rng(3726)
+    tono_de = tonos[rng.integers(0, len(tonos), 4096)] * rng.uniform(0.85, 1.12, (4096, 1)).astype(np.float32)
+    a = tono_de[ladrillo] * grano * 1.25
+    j = 0.18
+    junta = np.where(dp == 0, (fx < j) | (fy < j) | (fy > 1 - j),
+            np.where(dp == 1, (fx > 1 - j) | (fy < j) | (fy > 1 - j),
+            np.where(dp == -1, (fx < j) | (fx > 1 - j) | (fy < j), (fx < j) | (fx > 1 - j) | (fy > 1 - j))))
+    a[junta] = a[junta] * 0.35 + np.array((0.2, 0.19, 0.18), np.float32) * 0.65
+    # Las rigolas de los lados: una franja de hormigón con su imbornal.
+    for s_ in (-1, 1):
+        r_ = (np.abs(X) > 8.75) & (np.sign(X) == s_)
+        a[r_] = grano[r_] * np.array((0.42, 0.42, 0.43), np.float32)
+        a[(np.abs(np.abs(X) - 8.75) < 0.04)] *= 0.5
+        for z in (-8.0, -34.0, -58.0):
+            rej = (np.abs(X - s_ * 8.95) < 0.2) & (np.abs(Z - z) < 0.45)
+            a[rej] = np.where(((Z[rej] * 20).astype(int) % 2 == 0)[:, None], 0.05, 0.2)
+    # Dos zanjas tapadas con asfalto, rectangulares y con el borde algo comido.
+    asfalto = tejar(foto('asphalt_02', 256, 0x4a4a4e, 0.6))
+    for x0, x1, z0, z1 in ((-3.2, 1.4, -24.5, -20.0), (2.0, 6.2, -50.5, -47.4)):
+        borde = 0.08 * nube(PH_, PW, 40, 10)
+        dentro = (X > x0 - borde) & (X < x1 + borde) & (Z > z0 - borde) & (Z < z1 + borde)
+        a[dentro] = asfalto[dentro]
+    # Las rayas de aparcamiento, en batería, a medio borrar.
+    for s_ in (-1, 1):
+        rayas = (np.abs(X - s_ * 7.6) < 0.9) & (np.mod(Z, 2.6) < 0.1)
+        a[rayas] = a[rayas] * 0.55 + np.array((0.62, 0.62, 0.6), np.float32) * 0.45 * (0.6 + 0.4 * nube(PH_, PW, 50, 20))[rayas][:, None]
+    # Las tapas de alcantarilla con el plano de la ciudad (las de Seattle lo llevan).
+    for x, z in ((-4.6, -6.0), (4.8, -36.0)):
+        dd = np.hypot(X - x, Z - z)
+        tapa = dd < 0.36
+        dibujo = ((np.abs(np.mod((X - x) * 14, 2) - 1) < 0.25) | (np.abs(np.mod((Z - z) * 9, 2) - 1) < 0.2)) & (dd < 0.3)
+        a[tapa] = np.array((0.1, 0.1, 0.1), np.float32)
+        a[tapa & dibujo] = np.array((0.22, 0.21, 0.2), np.float32)
+        a[(dd > 0.3) & (dd < 0.34)] = np.array((0.24, 0.23, 0.22), np.float32)
+    a *= (0.86 + 0.2 * nube(PH_, PW, 18, 5))[..., None]
+    # El agua: lo mojado es más oscuro y brilla con el cielo; los charcos, de borde blando.
     ch = nube(PH_, PW, 26, 7)
-    mojado = np.clip((ch - 0.4) / 0.2, 0, 1)[..., None]
-    a *= 1 - 0.34 * mojado                                               # el ladrillo mojado es más oscuro…
-    charco = np.clip((ch - 0.75) / 0.04, 0, 1)[..., None]                 # …y los charcos devuelven el cielo gris
-    a = a * (1 - charco) + np.array((0.56, 0.6, 0.64), np.float32) * (0.9 + 0.14 * nube(PH_, PW, 60, 9))[..., None] * charco
-    cerca = (np.clip((zs - PZ0) / 26.0, 0, 1) ** 0.5)                    # el rojo del rótulo, a rayas, cerca del mercado
+    mojado = np.clip((ch - 0.35) / 0.25, 0, 1)[..., None]
+    a = a * (1 - 0.3 * mojado) + mojado * np.array((0.06, 0.065, 0.07), np.float32)
+    # (Charcos pequeños y oscuros, que dejan ver el ladrillo: grandes y del gris del
+    # cielo parecían manchas de pintura.)
+    charco = np.clip((nube(PH_, PW, 70, 18) * (0.7 + 0.3 * ch) - 0.62) / 0.05, 0, 1)
+    charco = (charco * charco * (3 - 2 * charco))[..., None]
+    cielo = np.array((0.2, 0.22, 0.25), np.float32) * (0.9 + 0.16 * nube(PH_, PW, 70, 12))[..., None]
+    a = a * (1 - 0.62 * charco) + cielo * 0.62 * charco
+    zs = Z
+    xs = X
+    # Las farolas de globos, reflejadas en lo mojado: una raya cálida hacia nosotros.
+    luz = np.zeros((PH_, PW), np.float32)
+    for z in np.arange(4.0, -62.0, -13.0):
+        for s_ in (-1, 1):
+            if s_ > 0 and abs(z - BASE[1]) <= 9.0:
+                continue
+            luz += np.exp(-(((xs - s_ * 8.4) / 0.35) ** 2)) * np.exp(-(np.clip(zs - z, 0, None) / 3.5)) * (zs > z - 0.5)
+    a += (np.clip(luz, 0, 1)[..., None] * (0.2 + 0.8 * np.maximum(mojado, charco))) * np.array((0.5, 0.38, 0.22), np.float32)
+    cerca = (np.clip((zs - PZ0) / 26.0, 0, 1) ** 0.5)                     # el rojo del rótulo, a rayas, cerca del mercado
     rojo = (1 - cerca) * (0.5 + 0.5 * nube(4, PW, 1, 30)[0][None, :]) * np.clip(1 - np.abs(xs) / 9.0, 0, 1)
-    a += rojo[..., None] * np.array((0.5, 0.08, 0.05), np.float32) * (0.4 + 0.6 * mojado)
+    a += rojo[..., None] * np.array((0.5, 0.08, 0.05), np.float32) * (0.3 + 0.7 * np.maximum(mojado, charco))
     def mancha (x, z, r_, k, forma=1.0):
         c, f_ = a_px(x, z)
         rc, rf = int(r_ * KX * forma) + 2, int(r_ * KZ) + 2
@@ -85,13 +147,13 @@ def tex_pista ():
         if y1 <= y0 or x1 <= x0:
             return
         my, mx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
-        d = np.hypot((mx - c) / (r_ * KX * forma), (my - f_) / (r_ * KZ))
-        a[y0:y1, x0:x1] *= (1 - (1 - k) * np.clip(1 - d, 0, 1) ** 1.5)[..., None]
+        d_ = np.hypot((mx - c) / (r_ * KX * forma), (my - f_) / (r_ * KZ))
+        a[y0:y1, x0:x1] *= (1 - (1 - k) * np.clip(1 - d_, 0, 1) ** 1.5)[..., None]
     for x, z, r_ in ((4.2, -14.0, 1.5), (-4.6, -33.0, 1.6), (1.4, -52.0, 1.4)):
         mancha(x, z, r_ * 1.5, 0.8, 1.1)
         mancha(x, z, r_, 0.4)
-    for k in range(9):                                                   # el rastro de lo que sube del puerto
-        x, z = -2.6 + k * 0.65 + random.uniform(-0.3, 0.3), PZ0
+    for k_ in range(9):                                                  # el rastro de lo que sube del puerto
+        x, z = -2.6 + k_ * 0.65 + random.uniform(-0.3, 0.3), PZ0
         for i in range(int(random.uniform(4.0, 13.0) * KZ)):
             x += random.uniform(-0.02, 0.02); z += 1 / KZ
             c, f = a_px(x, z)
@@ -227,9 +289,41 @@ def furgoneta (x, z):
         for s in (-1, 1):
             cubo('EV', GOMA, P(x + s * 0.92, zr, 0.4), (0.26, 0.76, 0.76))
 furgoneta(-11.6, -18.0); furgoneta(11.6, -8.0); furgoneta(-11.8, -46.0)
-for x, z in ((10.8, -24.0), (-10.6, -30.0), (11.0, -60.0)):                          # cajas de fruta apiladas
+for x, z in ((10.8, -24.0), (-10.6, -30.0), (11.4, -59.6)):                          # cajas de fruta apiladas
     for k in range(3):
         cubo('EV', MADERA, P(x + random.uniform(-0.3, 0.3), z + random.uniform(-0.3, 0.3), 0.36 + k * 0.4), (0.8, 0.6, 0.38), random.uniform(0, 0.6))
+# 04/12, lavado: lo que se ve a los lados jugando (z -40 a -64) eran dos cajas y
+# una furgoneta. Ahora, lo que es Pike Place: a la izquierda un puesto de flores
+# con sus cubos; a la derecha el puesto de pescado con su lecho de hielo y, ya al
+# pie del mercado, Rachel, la cerdita de bronce que hace de hucha.
+FLORES = [material(f'flor-{i}', color=c, rug=0.8) for i, c in enumerate([(0.8, 0.08, 0.12), (0.92, 0.45, 0.68), (0.95, 0.78, 0.15), (0.48, 0.22, 0.7), (0.92, 0.9, 0.84), (0.95, 0.42, 0.08)])]
+HOJA_F = material('hoja-flor', color=(0.08, 0.22, 0.08), rug=0.9)
+HIELO = material('hielo-pescado', color=(0.78, 0.84, 0.88), rug=0.3)
+PECES = [material(f'pez-{i}', color=c, rug=0.4) for i, c in enumerate([(0.55, 0.58, 0.62), (0.86, 0.42, 0.3), (0.7, 0.12, 0.06)])]
+BRONCE = material('bronce', color=(0.34, 0.23, 0.12), rug=0.45)
+caja('EV', MADERA, -12.7, -10.5, -57.5, -50.0, 0.16, 0.8, baldosa=2.0)              # las flores: la mesa…
+for z in np.arange(-57.0, -50.2, 0.55):
+    for x in (-12.2, -11.55, -10.9):
+        torno('EV', VERDE_M, en(x, float(z), 0.8), [(0.16, 0.0), (0.2, 0.34)], lados=8, tapas=(True, False))
+        copa('EV', HOJA_F, x, float(z), 1.2, 0.2, 0.14, sub=1, baila=0.1)
+        copa('EV', random.choice(FLORES), x + random.uniform(-0.05, 0.05), float(z) + random.uniform(-0.05, 0.05), 1.3, 0.17, 0.12, sub=1, baila=0.15)
+for z in (-56.2, -51.3):                                                             # …y unos cubos más en el suelo
+    for dz in (-0.4, 0.4):
+        torno('EV', VERDE_M, en(-10.2, z + dz, 0.16), [(0.18, 0.0), (0.22, 0.4)], lados=8, tapas=(True, False))
+        copa('EV', random.choice(FLORES), -10.2, z + dz, 0.72, 0.2, 0.14, sub=1, baila=0.15)
+caja('EV', MADERA, 10.6, 12.4, -56.8, -50.6, 0.16, 0.9, baldosa=2.0)                # el pescado: el mostrador…
+cara('EV', HIELO, [P(10.4, -56.8, 0.95), P(10.4, -50.6, 0.95), P(12.4, -50.6, 1.4), P(12.4, -56.8, 1.4)], hacia=V((-1, 0, 2)))
+for i in range(26):                                                                  # …y encima, en el hielo
+    x = random.uniform(10.6, 12.1)
+    cubo('EV', PECES[0 if i % 3 else random.choice((1, 2))], P(x, random.uniform(-56.4, -51.0), 0.98 + (x - 10.4) / 2.0 * 0.45), (0.13, 0.5, 0.07), random.uniform(-0.4, 0.4))
+RG = (10.9, -63.2)                                                                   # Rachel: mira hacia la calle
+elipsoide('EV', BRONCE, en(RG[0], RG[1], 0.78), (0.36, 0.66, 0.38), sub=2)
+elipsoide('EV', BRONCE, en(RG[0], RG[1] + 0.62, 0.9), (0.27, 0.25, 0.26), sub=2)
+barra('EV', BRONCE, P(RG[0], RG[1] + 0.8, 0.86), P(RG[0], RG[1] + 0.98, 0.84), 0.2)
+for s_ in (-1, 1):
+    cubo('EV', BRONCE, P(RG[0] + s_ * 0.16, RG[1] + 0.6, 1.15), (0.13, 0.05, 0.16), s_ * 0.3)
+    for dz in (-0.4, 0.38):
+        barra('EV', BRONCE, P(RG[0] + s_ * 0.2, RG[1] + dz, 0.16), P(RG[0] + s_ * 0.2, RG[1] + dz, 0.55), 0.13)
 # El ruedo de la base alien, en la acera de la derecha.
 torno('P', ACERA, en(BASE[0], BASE[1]), [(5.2, 0.0), (5.2, 0.34), (4.8, 0.34)], lados=28, u_rep=10, v_m=1.5, tapas=(False, True))
 for i in range(28):
