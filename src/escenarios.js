@@ -738,7 +738,14 @@ function novosibirskObi () {
     lejos: 470,
     hueco: { x: 7.6, zFondo: -78.0, zBorde: -64.0, hondo: 3.6 },
     baseX: 12.6,
-    baseZ: -44
+    baseZ: -44,
+    // 04/12, lavado: nieva como en Vladivostok, y sale humo de las estufas de las
+    // casetas de pescar y de los bidones ardiendo ([x, z, ancho, alto, y0]; las
+    // mismas posiciones que `CASETAS_CERCA` y `BIDONES` del guion).
+    nieva: true,
+    colorHumo: 0xaab4c4,
+    humos: [[-10.9, -8.5, 0.6, 5, 3.3], [-13.0, -26.5, 0.6, 5, 3.3], [10.7, -14.5, 0.6, 5, 3.3], [-10.5, -50.5, 0.6, 5, 3.3],
+      [-8.6, -3.5, 1.0, 7, 0.9], [8.7, -29.0, 1.0, 7, 0.9], [-8.8, -46.0, 1.0, 7, 0.9]]
   })
   return g
 }

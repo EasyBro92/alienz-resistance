@@ -37,6 +37,13 @@ ZP = -104.0                              # el puente
 Y_TABLERO = 10.5
 ORILLA = 130.0                           # medio río (más estrecho que el de verdad: así las orillas se ven)
 
+# 04/12 (lavado completo: «Novosibirsk es un campo de hielo casi vacío»). Lo de los
+# lados se apunta aquí arriba porque la pista lo necesita antes de construirlo:
+# cada caseta encendida y cada bidón ardiendo echan su luz pintada en el hielo
+# (como las farolas de Chongqing; de noche la luz horneada no llega a tanto).
+CASETAS_CERCA = [(-11.4, -8.0), (-13.5, -26.0), (-11.0, -50.0), (11.2, -14.0), (14.5, -24.0), (11.4, -62.0), (-15.0, -40.0)]
+BIDONES = [(-8.6, -3.5), (8.7, -29.0), (-8.8, -46.0)]
+
 # ==================================================================================
 # 1. TEXTURAS Y MATERIALES
 # ==================================================================================
@@ -47,9 +54,11 @@ def a_px (x, z):
     return int(round((x - PX0) * KX)), int(round((z - PZ0) * KZ))
 
 def hielo (h, w, semilla_y=20, semilla_x=6):
-    """Hielo de río: azul pálido donde está limpio, blanco donde el viento dejó la nieve."""
-    limpio = np.array((0.5, 0.64, 0.78), np.float32) * (0.8 + 0.3 * nube(h, w, semilla_y, semilla_x))[..., None]
-    nieve = np.array((0.86, 0.9, 0.95), np.float32) * (0.92 + 0.1 * nube(h, w, semilla_y * 2, semilla_x * 2))[..., None]
+    """Hielo de río: azul donde está limpio, nieve azulada donde la dejó el viento.
+    (04/12: más oscuro y más azul. Con la nieve casi blanca, jugando parecía
+    mediodía y no la noche que es.)"""
+    limpio = np.array((0.4, 0.52, 0.66), np.float32) * (0.9 + 0.15 * nube(h, w, semilla_y, semilla_x))[..., None]
+    nieve = np.array((0.6, 0.68, 0.8), np.float32) * (0.92 + 0.1 * nube(h, w, semilla_y * 2, semilla_x * 2))[..., None]
     m = np.clip((nube(h, w, semilla_y + 6, semilla_x + 2) - 0.22) / 0.34, 0, 1)[..., None]      # más nieve que hielo limpio: a medias parecía camuflaje
     return limpio * (1 - m) + nieve * m, m[..., 0]
 
@@ -71,13 +80,13 @@ def tex_pista ():
     limpio, las siluetas oscuras de lo que espera la primavera."""
     a, m = hielo(PH_, PW)
     yy, xx = np.mgrid[0:PH_, 0:PW].astype(np.float32)
-    for _ in range(26):                                                  # las formas de debajo: bultos alargados, verdosos
+    for _ in range(18):                                                  # las formas de debajo: bultos alargados, verdosos (04/12: menos y más tenues; sobre el hielo azul oscuro eran manchas de camuflaje)
         x, z = random.uniform(-8.0, 8.0), random.uniform(PZ0 + 2, PZ1 - 2)
         c, f = a_px(x, z)
         giro = random.uniform(0, 3.14)
         dx, dy = (xx - c) * math.cos(giro) + (yy - f) * math.sin(giro), -(xx - c) * math.sin(giro) + (yy - f) * math.cos(giro)
         d = np.hypot(dx / (random.uniform(0.9, 1.5) * KX), dy / (random.uniform(0.35, 0.55) * KZ))
-        forma = np.clip(1 - d, 0, 1) ** 0.7 * (1 - 0.6 * m) * 0.6
+        forma = np.clip(1 - d, 0, 1) ** 0.9 * (1 - 0.7 * m) * 0.24
         a = a * (1 - forma[..., None]) + np.array((0.03, 0.1, 0.08), np.float32) * forma[..., None]
     grietas(a, 70)
     def mancha (x, z, r_, k, forma=1.0):
@@ -102,6 +111,69 @@ def tex_pista ():
             if 3 < c < PW - 4 and 0 <= f_ < PH_ - 1:
                 a[f_, c - 1:c + 2] = (0.05, 0.12, 0.14)
                 a[f_, c + 2] = (0.9, 0.95, 1.0)
+    # Las rodadas de las motos de nieve: dos surcos paralelos que cruzan la pista
+    # haciendo eses, de una caseta a otra. Es lo que dice que aquí vivía gente.
+    for x_a, z_a, x_b, z_b in ((-9.2, -6.0, 9.2, -20.0), (9.2, -30.0, -9.2, -44.0), (-9.2, -52.0, 6.0, PZ1 - 70.0), (-9.2, 6.0, 9.2, 2.0)):
+        pasos = 900
+        for i in range(pasos):
+            t = i / pasos
+            x = x_a + (x_b - x_a) * t + 1.2 * math.sin(t * math.pi * 2.2)
+            z = z_a + (z_b - z_a) * t
+            dx, dz = (x_b - x_a) + 1.2 * 2.2 * math.pi * math.cos(t * math.pi * 2.2), (z_b - z_a)
+            n = math.hypot(dx, dz) or 1.0
+            for lado in (-0.28, 0.28):                               # las dos orugas, a medio metro
+                c, f_ = a_px(x - dz / n * lado, z + dx / n * lado)
+                if 1 <= c < PW - 3 and 1 <= f_ < PH_ - 1:
+                    a[f_, c - 1:c + 3] *= 0.84                       # el surco, algo más oscuro
+                    a[f_ - 1, c - 1:c + 3] = a[f_ - 1, c - 1:c + 3] * 0.6 + 0.4 * np.array((0.7, 0.78, 0.9), np.float32)
+    # Jugando en vertical, cerca de la cámara solo cabe la pista: lo que cuente el
+    # sitio tiene que ir pintado en ella (plano, para que los alienz pasen por
+    # encima). Vetas del viento a lo largo del río y grano de la costra de nieve…
+    a *= (0.95 + 0.1 * nube(PH_, PW, 10, 70))[..., None]
+    a *= (0.97 + 0.06 * np.random.default_rng(7).random((PH_, PW), dtype=np.float32))[..., None]
+    # …agujeros de pesca de otros días, ya helados: el disco de hielo nuevo, más
+    # oscuro, con el reborde de nieve y las esquirlas de picarlo alrededor…
+    for _ in range(16):
+        x, z = random.uniform(-8.6, 8.6), random.uniform(PZ0 + 6, PZ1 - 1)
+        r_ = random.uniform(0.24, 0.34)
+        c, f_ = a_px(x, z)
+        rc, rf = int(r_ * 2.6 * KX), int(r_ * 2.6 * KZ)
+        y0, y1, x0, x1 = max(0, f_ - rf), min(PH_, f_ + rf), max(0, c - rc), min(PW, c + rc)
+        my, mx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+        d = np.hypot((mx - c) / KX, (my - f_) / KZ) / r_
+        trozo = a[y0:y1, x0:x1]
+        dentro = (d < 1)[..., None]
+        trozo[:] = np.where(dentro, np.array((0.1, 0.2, 0.3), np.float32) * (0.8 + 0.4 * d)[..., None], trozo)
+        borde = ((d >= 1) & (d < 1.35))[..., None]
+        trozo[:] = np.where(borde, trozo * 0.3 + 0.7 * np.array((0.82, 0.88, 0.95), np.float32), trozo)
+        for _ in range(14):
+            t, rr = random.uniform(0, 6.28), r_ * random.uniform(1.5, 2.4)
+            cc, ff = a_px(x + rr * math.cos(t), z + rr * math.sin(t))
+            if 0 <= cc < PW - 2 and 0 <= ff < PH_ - 2:
+                a[ff:ff + 2, cc:cc + 2] = (0.84, 0.9, 0.96)
+    # …y pisadas de botas que cruzan de una caseta a otra.
+    for x_a, z_a, x_b, z_b in ((-9.2, -9.0, 9.2, -15.0), (9.2, -24.0, -9.2, -27.0), (-9.2, -50.0, 3.0, -58.0)):
+        largo = math.hypot(x_b - x_a, z_b - z_a)
+        ux, uz = (x_b - x_a) / largo, (z_b - z_a) / largo
+        for k in range(int(largo / 0.38)):
+            lado = 0.13 if k % 2 else -0.13
+            x, z = x_a + ux * k * 0.38 - uz * lado, z_a + uz * k * 0.38 + ux * lado
+            c, f_ = a_px(x, z)
+            if 3 <= c < PW - 4 and 6 <= f_ < PH_ - 7:
+                a[f_ - 4:f_ + 4, c - 2:c + 3] *= 0.8
+    # La luz que echan las ventanas de las casetas y los bidones ardiendo, pintada:
+    # de noche es lo único cálido del río, y sin ella el campo era un plano azul.
+    yy, xx = np.mgrid[0:PH_, 0:PW].astype(np.float32)
+    def resplandor (x, z, radio, color, fuerza):
+        c, f_ = a_px(x, z)
+        d = np.hypot((xx - c) / (radio * KX), (yy - f_) / (radio * KZ))
+        k = (np.clip(1 - d, 0, 1) ** 2 * fuerza)[..., None]
+        a[:] = a + k * (np.array(color, np.float32) - a * 0.5)
+    for x, z in CASETAS_CERCA:
+        if abs(x) < 14.0 and PZ0 < z < PZ1:
+            resplandor(math.copysign(PX1, x), z + 0.2, 5.0, (1.0, 0.66, 0.34), 0.7)
+    for x, z in BIDONES:
+        resplandor(x, z, 3.8, (1.0, 0.5, 0.2), 0.9)
     return guardar('pista', np.clip(a, 0, 1), 88)
 
 def tex_hielo ():
@@ -126,7 +198,30 @@ RESINA = material('resina', color=(0.02, 0.03, 0.022), rug=0.5)
 VERDE = material('brillo-verde', color=(0.25, 1.0, 0.45), emite=2.2)
 BRILLO_HONDO = material('brillo-hondo', color=(0.06, 0.42, 0.18), emite=1.0)
 AURORA = [material(f'brillo-aurora-{i}', color=c, emite=1.0, alfa=0.5) for i, c in enumerate([(0.16, 0.9, 0.5), (0.2, 0.7, 0.8), (0.5, 0.3, 0.8)])]
-CASETAS = [material(f'caseta-{i}', color=c, rug=0.9) for i, c in enumerate([(0.3, 0.05, 0.04), (0.04, 0.14, 0.3), (0.3, 0.24, 0.04), (0.05, 0.2, 0.1)])]
+def tex_tablas (nombre, pintura):
+    """Tablas de caseta pintadas: hiladas horizontales con la junta oscura, la
+    pintura gastada que deja ver la madera gris y churretes de óxido de los clavos.
+    (Antes eran cajas de un color liso y, jugando, parecían de juguete.)"""
+    h, w = 256, 256
+    madera = np.array((0.36, 0.3, 0.24), np.float32) * (0.85 + 0.25 * nube(h, w, 30, 3))[..., None]
+    capa = np.array(pintura, np.float32) * (0.9 + 0.15 * nube(h, w, 12, 12))[..., None]
+    gastado = np.clip((nube(h, w, 18, 10) - 0.62) / 0.12, 0, 1)[..., None]
+    a = capa * (1 - gastado) + madera * gastado
+    for f in range(0, h, 32):                                            # las juntas, una tabla cada 32 px
+        a[f:f + 3] *= 0.35
+        a[f + 3:f + 5] *= 1.12
+        for c in (40, 168):                                              # los clavos y su churrete
+            a[f + 8:f + 11, c:c + 3] *= 0.3
+            a[f + 11:f + 30, c:c + 2] = a[f + 11:f + 30, c:c + 2] * 0.7 + 0.3 * np.array((0.32, 0.14, 0.06), np.float32)
+    return guardar(nombre, np.clip(a, 0, 1), 85)
+
+CASETAS = [material(f'caseta-{i}', tex_tablas(f'tablas-{i}', c), rug=0.9)
+           for i, c in enumerate([(0.55, 0.12, 0.08), (0.12, 0.3, 0.55), (0.62, 0.5, 0.12), (0.14, 0.4, 0.22)])]
+PUERTA = material('puerta-caseta', color=(0.07, 0.05, 0.04), rug=0.9)
+LONA = material('lona-tienda', color=(0.6, 0.2, 0.04), rug=0.9)
+CHAPA = [material(f'chapa-{i}', color=c, rug=0.5) for i, c in enumerate([(0.5, 0.04, 0.03), (0.02, 0.06, 0.2), (0.25, 0.25, 0.27)])]
+CRISTAL = material('cristal-oscuro', color=(0.02, 0.03, 0.05), rug=0.2)
+BRASA = material('brillo-brasa', color=(1.0, 0.42, 0.08), emite=3.0)
 VENTANA = material('brillo-ventana', color=(1.0, 0.7, 0.3), emite=2.0)
 HIERRO = material('hierro', color=(0.03, 0.03, 0.04), rug=0.5)
 ABETO = [material(f'abeto-{i}', color=c, rug=1.0) for i, c in enumerate([(0.02, 0.06, 0.05), (0.03, 0.08, 0.06)])]
@@ -179,15 +274,95 @@ for k in range(8):                                                              
 # 3. LO QUE HAY EN EL HIELO
 # ==================================================================================
 def caseta (x, z, grupo='EV'):
-    """Una caseta de pescar: cuatro tablas pintadas, el tejadillo nevado, su tubo y la ventana encendida."""
+    """Una caseta de pescar: tablas pintadas, tejado a dos aguas cargado de nieve,
+    la puerta y la ventana encendida mirando al campo, la estufa con su tubo y, a
+    la puerta, el agujero en el hielo con su taburete, su cubo y la caña."""
     m = random.choice(CASETAS)
-    giro = random.uniform(-0.3, 0.3)
-    cubo(grupo, m, P(x, z, 1.05), (2.0, 2.4, 2.1), giro)
-    cubo(grupo, BLANCO, P(x, z, 2.2), (2.3, 2.7, 0.22), giro)
-    barra(grupo, HIERRO, P(x + 0.6, z, 2.2), P(x + 0.6, z, 3.0), 0.12)
-    cubo('EP' if grupo == 'EV' else 'CP', VENTANA, P(x - 1.02 * math.cos(giro) * (1 if x > 0 else -1), z + 0.2, 1.3), (0.06, 0.6, 0.5), giro)
-for x, z in ((-11.4, -8.0), (-13.5, -26.0), (-11.0, -50.0), (11.2, -14.0), (14.5, -24.0), (11.4, -62.0), (-15.0, -40.0)):
+    hacia = -1 if x > 0 else 1                                           # el lado que mira al campo
+    an, fo, al = random.uniform(1.9, 2.3), random.uniform(2.2, 2.7), random.uniform(1.9, 2.2)
+    caja(grupo, m, x - an / 2, x + an / 2, z - fo / 2, z + fo / 2, 0.0, al, baldosa=2.0)
+    tejado(grupo, BLANCO, x - an / 2 - 0.2, x + an / 2 + 0.2, z - fo / 2 - 0.25, z + fo / 2 + 0.25, al, 0.75, piñon=m)
+    tubo_x = x - hacia * an * 0.25
+    barra(grupo, HIERRO, P(tubo_x, z - fo * 0.2, al + 0.2), P(tubo_x, z - fo * 0.2, al + 1.35), 0.14)
+    cubo(grupo, HIERRO, P(tubo_x, z - fo * 0.2, al + 1.4), (0.26, 0.26, 0.08))
+    cara_x = x + hacia * (an / 2 + 0.03)
+    luz = 'EP' if grupo == 'EV' else 'CP'
+    if grupo != 'EV':                                                    # las de lejos: la ventana y basta
+        cubo(luz, VENTANA, P(cara_x, z + 0.3, 1.3), (0.06, 0.6, 0.5))
+        return
+    cubo(grupo, PUERTA, P(cara_x, z - fo * 0.22, 0.85), (0.08, 0.7, 1.7))
+    cubo(luz, VENTANA, P(cara_x, z + fo * 0.22, 1.3), (0.06, 0.55, 0.45))
+    for dz in (-0.3, 0.3):                                               # el marco de la ventana
+        cubo(grupo, PUERTA, P(cara_x, z + fo * 0.22 + dz, 1.3), (0.1, 0.06, 0.55))
+    elipsoide(grupo, BLANCO, en(x - hacia * (an / 2 + 0.2), z + random.uniform(-0.6, 0.6), 0.0), (0.6, 1.3, 0.55))   # nieve contra la pared de atrás
+    # El agujero de pescar: agua negra con su reborde de hielo picado.
+    hx, hz = x + hacia * (an / 2 + 1.1), z + fo * 0.1
+    cara(luz, AGUA_N, [P(hx + 0.32 * math.cos(t), hz + 0.32 * math.sin(t), 0.03) for t in np.linspace(0, 2 * math.pi, 10, endpoint=False)], hacia=ARRIBA)
+    for t in np.linspace(0, 2 * math.pi, 7, endpoint=False):
+        cubo(grupo, HIELO_B, P(hx + 0.45 * math.cos(t), hz + 0.45 * math.sin(t), 0.05), (0.18, 0.14, 0.1), t)
+    cubo(grupo, PUERTA, P(hx - hacia * 0.1, hz + 0.75, 0.22), (0.35, 0.35, 0.05))                     # el taburete
+    for sx in (-0.12, 0.12):
+        barra(grupo, HIERRO, P(hx - hacia * 0.1 + sx, hz + 0.75, 0.0), P(hx - hacia * 0.1 + sx, hz + 0.75, 0.2), 0.04)
+    torno(grupo, random.choice(CHAPA), en(hx + hacia * 0.5, hz + 0.55), [(0.13, 0.0), (0.16, 0.3)], lados=8, tapas=(True, False))   # el cubo
+    barra(grupo, HIERRO, P(hx, hz - 0.1, 0.1), P(hx + hacia * 0.5, hz - 0.5, 0.75), 0.03)           # la caña, clavada
+for x, z in CASETAS_CERCA:
     caseta(x, z)
+
+def moto_nieve (x, z, giro, grupo='EV'):
+    """Una moto de nieve abandonada: el capó de color, el asiento, el parabrisas,
+    los dos esquís delante y la oruga detrás."""
+    m4 = en(x, z, 0.0, giro)
+    def p (dx, dz, y):                                                   # un punto de la moto, girado con ella
+        return m4 @ V((dx, dz, y))
+    chapa = random.choice(CHAPA)
+    elipsoide(grupo, chapa, en(x, z, 0.45, giro) @ M.Translation(V((0, 0.55, 0))), (0.42, 0.75, 0.3))
+    bloque(grupo, PUERTA, en(x, z, 0.5, giro) @ M.Translation(V((0, -0.35, 0))), (0.45, 1.0, 0.22), baldosa=1.0, mella=0.02)
+    bloque(grupo, HIERRO, en(x, z, 0.08, giro) @ M.Translation(V((0, -0.35, 0))), (0.42, 1.3, 0.3), baldosa=1.0, mella=0.02)
+    barra(grupo, CRISTAL, p(-0.3, 0.1, 0.72), p(0.3, 0.1, 0.72), 0.04)
+    cara(grupo, CRISTAL, [p(-0.3, 0.12, 0.7), p(0.3, 0.12, 0.7), p(0.25, 0.0, 1.05), p(-0.25, 0.0, 1.05)])
+    for sx in (-0.35, 0.35):
+        barra(grupo, HIERRO, p(sx, 1.4, 0.02), p(sx, 0.4, 0.02), 0.08)
+        barra(grupo, HIERRO, p(sx, 1.4, 0.02), p(sx, 1.55, 0.14), 0.08)
+    barra(grupo, HIERRO, p(-0.3, -0.05, 0.85), p(0.3, -0.05, 0.85), 0.05)                       # el manillar
+
+def coche_helado (x, z, giro):
+    """Un Lada que se atrevió a cruzar por el hielo: medio hundido, morro abajo,
+    con la nieve en el techo y la carcasa de las ruedas asomando."""
+    chapa = CHAPA[2]
+    m4 = en(x, z, -0.25, giro, (0.08, -0.06))
+    bloque('EV', chapa, m4 @ M.Translation(V((0, 0, 0.5))), (1.65, 4.1, 0.7), baldosa=2.0, mella=0.04)
+    bloque('EV', chapa, m4 @ M.Translation(V((0, -0.3, 1.1))), (1.45, 2.0, 0.55), baldosa=2.0, mella=0.04)
+    bloque('EV', CRISTAL, m4 @ M.Translation(V((0, -0.3, 1.12))), (1.48, 1.6, 0.42), baldosa=2.0, mella=0.0)
+    elipsoide('EV', BLANCO, m4 @ M.Translation(V((0, -0.3, 1.4))), (0.7, 0.95, 0.12))
+    elipsoide('EV', BLANCO, m4 @ M.Translation(V((0, 1.5, 0.9))), (0.75, 0.55, 0.12))
+    for sx, sz in ((-0.85, 1.3), (0.85, 1.3), (-0.85, -1.3), (0.85, -1.3)):
+        torno('EV', HIERRO, m4 @ M.Translation(V((sx, sz, 0.3))) @ M.Rotation(math.pi / 2, 4, 'Y'), [(0.3, -0.1), (0.3, 0.1)], lados=10)
+    for t in np.linspace(0, 2 * math.pi, 9, endpoint=False):           # el hielo roto alrededor
+        cubo('EV', HIELO_B, P(x + 2.3 * math.cos(t) * 0.6, z + 2.5 * math.sin(t), 0.05), (0.5, 0.35, 0.12), t)
+
+def bidon (x, z):
+    """Un bidón de los de calentarse, ardiendo: chapa oxidada y las brasas arriba.
+    El humo lo pone el juego (`humos` en escenarios.js)."""
+    torno('EV', OXIDO_T, en(x, z), [(0.3, 0.0), (0.3, 0.9), (0.28, 0.92)], lados=12, tapas=(False, False))
+    cara('EP', BRASA, [P(x + 0.27 * math.cos(t), z + 0.27 * math.sin(t), 0.86) for t in np.linspace(0, 2 * math.pi, 10, endpoint=False)], hacia=ARRIBA)
+    for t in (0.6, 2.4, 4.1):                                            # leña y palés al lado
+        barra('EV', PUERTA, P(x + 0.65 * math.cos(t), z + 0.65 * math.sin(t), 0.06), P(x + 1.1 * math.cos(t + 0.3), z + 1.1 * math.sin(t + 0.3), 0.08), 0.1)
+for x, z in BIDONES:
+    bidon(x, z)
+moto_nieve(-9.3, -17.0, 0.4)
+moto_nieve(-10.1, -20.0, -0.2)
+moto_nieve(9.4, -36.0, 2.6)
+moto_nieve(9.0, -5.0, 3.4)
+coche_helado(-10.2, -33.5, 0.25)
+# La tienda de campaña de los que bajaron a pescar sin caseta, con su trineo.
+tejado('EV', LONA, -10.6, -8.6, -57.5, -54.5, 0.0, 1.5, piñon=LONA)
+cubo('EP', VENTANA, P(-8.58, -56.0, 0.45), (0.04, 0.5, 0.5))
+for xx_, zz_ in ((9.0, -10.0), (-8.6, -27.5)):                           # trineos de carga con sus cajas
+    for sx in (-0.35, 0.35):
+        barra('EV', HIERRO, P(xx_ + sx, zz_ - 1.0, 0.05), P(xx_ + sx, zz_ + 1.0, 0.05), 0.06)
+    cubo('EV', PUERTA, P(xx_, zz_, 0.18), (0.85, 2.0, 0.08))
+    cubo('EV', random.choice(CHAPA), P(xx_, zz_ - 0.4, 0.45), (0.6, 0.7, 0.5))
+    cubo('EV', HIERRO, P(xx_ + 0.05, zz_ + 0.45, 0.4), (0.5, 0.6, 0.4), 0.2)
 for _ in range(60):
     x, z = random.uniform(-120.0, 120.0), random.uniform(-90.0, 400.0)
     if abs(x) > 24.0:

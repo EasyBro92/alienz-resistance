@@ -1919,7 +1919,7 @@ float olaAgua (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
       }
       // Columnas de humo de lo que sigue ardiendo (Marsella, tras la guerra).
       if (crudo.userData.humos) {
-        const h = humareda(crudo.userData.humos)
+        const h = humareda(crudo.userData.humos, crudo.userData.colorHumo)
         g.add(h)
         g.userData.humo = h
       }
@@ -2187,7 +2187,9 @@ float olaAgua (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   // `humos`: [[x, z, ancho, alto, y0?], …] en coordenadas del juego.
   const POR_COLUMNA = 22
   let texHumo = null
-  function humareda (humos) {
+  // `color`: el del humo, por escenario (`colorHumo`). El de siempre es el negro
+  // de lo que arde; el de las estufas de Novosibirsk es gris claro.
+  function humareda (humos, color = 0x2c2926) {
     if (!texHumo) {
       const lienzo = document.createElement('canvas')
       lienzo.width = lienzo.height = 64
@@ -2212,7 +2214,7 @@ float olaAgua (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     geo.setAttribute('aAlfa', new THREE.BufferAttribute(alfa, 1))
     const mat = new THREE.ShaderMaterial({
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-        mapa: { value: texHumo }, color: { value: new THREE.Color(0x2c2926) }, escala: { value: 400 }
+        mapa: { value: texHumo }, color: { value: new THREE.Color(color) }, escala: { value: 400 }
       }]),
       vertexShader: `
         attribute float aTam;
