@@ -49,7 +49,7 @@ Publicado en https://easybro92.github.io/alienz-resistance/ (repo `EasyBro92/ali
 | **Lavado completo, primera tanda** (24-25/11; `premioDeTramo` en main.js, `ESTRELLAS` en progreso.js, `NIVEL_MAXIMO` en soldier.js, textos de campana.js) | Isidro: «me gustaría mejorar mucho el juego, un lavado completo: historia, jugabilidad, personajes, frases, mapas, opciones». Tres repasos (historia y frases, jugabilidad y opciones, personajes y mapas) y cuatro tandas publicadas: (1) **billetes**: las partidas no daban (solo el cofre, ~4 por victoria, con la tienda a 5.565): ahora la PRIMERA victoria de cada tramo paga `40 + 8 × tramo` y la primera con tres estrellas la mitad más (~11.000 en toda la campaña); **estrellas** al 85 % y 50 % (antes 100 % y 55 %: un Portador que llegara quitaba la tercera); REINTENTAR empieza el mismo tramo (`volverA('jugar:i')`) y la pausa tiene Reiniciar; el empujón ya no para a LA MADRE y mueve a los grandes entre su escala al cuadrado; la vibración pasa siempre por `vibrar()`; la cuenta no se ofrece hasta superar un tramo. (2) **Historia en tres actos** (Limpieza: España-Grecia; El acuerdo: Egipto-China; La traición: Rusia-Brasil) que trae a la campaña lo del expediente: el Mando (Estado Mayor) pide cosas cada vez más raras hasta que la compañía deja de obedecerle en EEUU, y Halcón, el piloto, busca a su hermano desde la lista de Lyon hasta las cámaras del Amazonas. Arregladas las contradicciones (Roma era el Coliseo, el punto más brillante es el Amazonas y Chongqing el más grande, barco del Pireo con 1.400, puente de Lagos, antena del portaaviones, sin formas nuevas prometidas desde China, sin «Se acabó» doble, 38 campamentos). (3) **Ajustes**: Temblor y destellos (dataset `temblor`), repetir la guía, empezar de cero (dos toques, no con cuenta abierta), créditos, y «Sonido y ajustes» en la pausa (`desde-pausa`, z-index 31). (4) **Mejora en partida** hasta el nivel 5 y sin llenar la vida (suma solo la que gana el nivel); **Guerra civil** paga 10 billetes contra la máquina y 20 contra una persona. **Pendiente**: frases nuevas (se le enseñan antes; ElevenLabs con su clave), personajes (ChatGPT → Hunyuan3D, empezando por la Misilera), mapas flojos (Novosibirsk, Santo Domingo, Chongqing, Seattle, Monterrey), soldados comprimidos con meshopt (~3 MB cada uno, casi todo geometría), mochila de cartas, modo asedio sin fin y reto diario |
 | **Interlagos hecho en Blender** (20/10; `herramientas/blender/lugar_interlagos.py` → `lugar-interlagos.glb` y `-ciudad`; escenario `saoPauloInterlagos`, llegada `interlagos`) | El último tramo que quedaba de piezas: desde hoy NINGUNO lo es (escenarios.js ya solo tiene fichas). Isidro eligió el circuito como antes pero de verdad, los alienz ANDANDO POR LA PISTA desde el fondo, AL ATARDECER y llegada LARGA. Cuatro carriles asimétricos como antes (`carriles: 4` cierra el último: el muro de boxes en x = 4,65 a 5,15); la textura del suelo va de la grava (x = -28) a los garajes (13): grava, hierba, piano rojo y blanco a franjas de 2,4, la pista con las gomas, la parrilla y la meta a cuadros, el carril de boxes. Pórtico del semáforo a 14 m (la línea de visión a la antena); muro de neumáticos, valla con carteles INVENTADOS («INTERLAGOS», «SAO PAULO», «BRASIL», «GP DO BRASIL»), tribuna de gradas amarillas, verdes y azules con su cubierta; los garajes abiertos con el fondo encendido, la franja de cada equipo y algún coche dentro; un coche quemado en la grava y otro volcado; la base en la escapatoria (`baseX: -14`). En el vuelo, el trazado entero (una cinta por los puntos de la vuelta), el lago y 2.100 edificios. **El sol, A LA ESPALDA** (`SOL = (-0.15, 0.3, 0.94)`): de lado, la tribuna o los boxes dejaban la recta en sombra. Los alienz salen de la calima: `sinFondo` en la llegada y niebla de juego 80/185. La espalda de la tribuna lleva pared de hormigón: sin ella la última fila de asientos era una pared azul de doce metros |
 | **Monumentos más grandes: `marca()` y `crecer()`** (20/10; horneado.py) | Isidro: «en Tarragona y Valencia las esculturas o los edificios se ven algo más pequeños de lo que deberían». Casi todos se hicieron encogidos para que cupieran enteros jugando (la regla de los 13 m de alto al fondo): el Taj a 0,17, la catedral de Guadalajara y Cnosos a 0,2, el Victoria Memorial a 0,23, el Ángel a 0,28, el Teatro Amazonas a 0,3, la Torre Blanca a 0,36. **La herramienta**: `m = marca()` antes de construir un monumento y `crecer(m, (x, z), k, y0, solo_planta=False)` al acabar lleva todo lo hecho desde la marca al k de su tamaño desde ese punto (casi siempre el pie del centro de su fachada: la cara no se mueve, y con ella la puerta por donde salen los alienz); la UV va pegada, así que la textura crece con la pieza; lo importado (`importar`) se escala aparte. **Hecho el 20-21/10**: Moscú (San Basilio 0,55), Tarragona (anfiteatro 0,85), Valencia (Museu +45 %, Hemisfèric +30 %, Palau +40 %), Agra (Taj 0,35: el zócalo crece solo en planta desde su canto, el cuerpo desde su fachada y los alminares hasta las esquinas del zócalo nuevo), Guadalajara (catedral 0,44; la reja del atrio y el Sagrario se apartan), Calcuta (Memorial 0,46) y Ciudad de México (Ángel 0,56; la Victoria de Meshy, escalada aparte). Jugando se ve su parte baja y entero en la llegada (como Atenas). Quedan pequeños, porque Isidro no los eligió: Cnosos, el Teatro Amazonas y la Torre Blanca |
-| **Dificultad gradual** (11/10; `CURVA`, `oleadasDe`, `elencoDe` y `lejania` en campana.js; `src/systems/vistos.js`) | Isidro, 10/10: «nada más iniciar es muy fácil, tienes demasiadas monedas; los que vienen de lejos vienen corriendo pero luego se ralentizan; son lentos los alienz grandes; al dispararles se ralentizan demasiado; cuando saco a un soldado, si el enemigo está en su espacio chocan de forma extraña y el alien retrocede; haz que vayan apareciendo tras los niveles y que en Enemigos salgan solo las siluetas». Le pregunté y contestó con números, y luego: «regula tú mismo la dificultad, por si algo que dije no tiene sentido; se tiene que sentir gradualmente a medida que vas pasando ciudades y países». **Monedas**: se empieza con 100 (eran 200) y el goteo es de 5 cada 5 s (eran 15 cada 4,5). **Grandes** (Encostrado, Revientaesporas, Coloso, LA MADRE): un 30 % más rápidos. **Freno** de las armas (Arquero, Ametrallador, Jill, Ada): a la mitad. **La curva** (`CURVA`): antes cada misión jugaba una de las seis tablas TAL CUAL —Lyon, tramo 5, traía 9 oleadas y Bombay, tramo 17, cinco; de un tramo al siguiente la horda se doblaba o se quedaba en un tercio— y lo único que subía en línea recta era la vida por oleada. Ahora la tabla es solo el carácter y `oleadasDe` saca la tanda de cada tramo: de 5 OLEADAS en Tarragona a 10 en Manaos; la PRIMERA pesa casi lo mismo en toda la campaña (`primera`, 90-100 de biomasa: lo que aguantan cien monedas, que es con lo que se empieza siempre) y cada oleada pesa `crece` (1,5) veces la anterior, que es como crece el dinero del jugador; lo que aguantan sube con `vida` (×2 en todo) y `dureza` (de 0,04 a 0,22 por oleada: lo que crece a lo largo de la campaña es el FINAL de cada tramo, no su arranque). Las tres primeras oleadas de cualquier tramo son ligeras (`DE_ENTRADA`); no salen más de `tope` (60) alienz por oleada y lo que sobre va a su vida y a su botín (`vida` de la oleada → `premio`). **`PESO`** (lo que cuesta parar cada forma) salió de sus monedas y se corrigió midiendo: caparazón y cura pesan casi el doble de lo que pagan, y correr menos. **Elenco** (`NUEVO_EN_PAIS`): España solo Portador y Corredor; Francia estrena el Encostrado, Italia el Sembrador, Grecia el Saltador, Egipto el Revientaesporas, Nigeria el Escarbador, la India la Injertadora y China el Coloso; desde Rusia, todos; LA MADRE, en las misiones de jefe como siempre. Lo que un país aún no tiene se cambia por su `SUPLENTES` y, si la tabla no trae al que se estrena, se le presenta de la segunda oleada en adelante. Los partes que nombraban formas que ya no salen tan pronto (Valencia, Marsella, Lyon, Roma, Atenas, Lagos) se reescribieron. **De lejos**: fuera la carrera con frenazo (`prisa` solo queda en el portaaviones, bajo cubierta); cada misión con `entrada` lleva un `ritmo` fijo (`FIELD.ritmo`) y más alienz, las dos cosas graduadas por lo lejos que nazcan (`lejania`: nada a -60, el tope —un 25 % más rápidos y un 30 % más— de -125 en adelante: Valencia, Marsella, Lyon, París y Milán). Medido: más alienz no los hace más difíciles (llegan estirados y pagan más), así que se quedó en lo que él pidió. **Soldado y alien que se encuentran** (`trabado` en soldier.js): el soldado que iba a su casilla no veía a nadie y el alien, que lo tomaba por barrera, quedaba clavado «a distancia de mordisco» de alguien que seguía andando, o sea, empujado hacia atrás; ahora quien va de camino y se topa con uno se PLANTA ahí, pelea, y cuando cae sigue a su sitio (medido: el Coloso retrocede 0,00). **Siluetas** (`vistos.js`, `oculto`/`nombre` en la ficha de enemigos.js, `.carta.oculta`): una forma está vista si salió alguna vez en una partida (`alienz-vistos-v1`, en el aparato) o si la traen las oleadas de un tramo ya superado (así quien llevaba media campaña no pierde nada, y viaja con la cuenta sin guardar nada más); la que no, sale en negro (`filter: brightness(0)` sobre el retrato y la figura viva), con «? ? ?» y sin números, y el contador dice «2 de 9». La baraja se rehace al abrir la pantalla si desde que se montó se vio algo nuevo. **Trampas de la calibración**: (1) el resultado es de todo o nada —la base tiene 100 y un Portador que llega quita 18— y un cambio pequeño pasa de «ni un rasguño» a «cae en la tercera oleada»: por eso se mide también cuántos soldados se pierden y cuánto tiempo hay alienz pegados a la línea; (2) con una primera oleada a la medida del tramo 30 la base caía antes de plantar al tercer soldado: la vida no puede subir pareja en todo el tramo; (3) bajar lo que sueltan (`botin`) deja sin sentido las piezas caras, que no se llegan a pagar: se quedó en 0,75 |
+| **Dificultad gradual** (11/10; `CURVA`, `oleadasDe`, `elencoDe` y `lejania` en campana.js; `src/systems/vistos.js`) | Isidro, 10/10: «nada más iniciar es muy fácil, tienes demasiadas monedas; los que vienen de lejos vienen corriendo pero luego se ralentizan; son lentos los alienz grandes; al dispararles se ralentizan demasiado; cuando saco a un soldado, si el enemigo está en su espacio chocan de forma extraña y el alien retrocede; haz que vayan apareciendo tras los niveles y que en Enemigos salgan solo las siluetas». Le pregunté y contestó con números, y luego: «regula tú mismo la dificultad, por si algo que dije no tiene sentido; se tiene que sentir gradualmente a medida que vas pasando ciudades y países». **Monedas**: se empieza con 100 (eran 200) y el goteo es de 5 cada 5 s (eran 15 cada 4,5). **Grandes** (Encostrado, Revientaesporas, Coloso, LA MADRE): un 30 % más rápidos. **Freno** de las armas (Arquero, Ametrallador, Jill, Ada): a la mitad. **La curva** (`CURVA`): antes cada misión jugaba una de las seis tablas TAL CUAL —Lyon, tramo 5, traía 9 oleadas y Bombay, tramo 17, cinco; de un tramo al siguiente la horda se doblaba o se quedaba en un tercio— y lo único que subía en línea recta era la vida por oleada. Ahora la tabla es solo el carácter y `oleadasDe` saca la tanda de cada tramo: de 5 OLEADAS en Tarragona a 10 en Manaos; la PRIMERA pesa casi lo mismo en toda la campaña (`primera`, 90-100 de biomasa: lo que aguantan cien monedas, que es con lo que se empieza siempre) y cada oleada pesa `crece` (1,5) veces la anterior, que es como crece el dinero del jugador; lo que aguantan sube con `vida` (×2 en todo) y `dureza` (de 0,04 a 0,22 por oleada: lo que crece a lo largo de la campaña es el FINAL de cada tramo, no su arranque). Las tres primeras oleadas de cualquier tramo son ligeras (`DE_ENTRADA`); no salen más de `tope` (60) alienz por oleada y lo que sobre va a su vida y a su botín (`vida` de la oleada → `premio`). **`PESO`** (lo que cuesta parar cada forma) salió de sus monedas y se corrigió midiendo: caparazón y cura pesan casi el doble de lo que pagan, y correr menos. **Elenco** (`NUEVO_EN_PAIS`): España solo Portador y Corredor; Francia estrena el Encostrado, Italia el Sembrador, Grecia el Saltador, Egipto el Revientaesporas, Nigeria el Escarbador, la India la Injertadora y China el Coloso; desde Rusia, todos; LA MADRE, en las misiones de jefe como siempre. Lo que un país aún no tiene se cambia por su `SUPLENTES` y, si la tabla no trae al que se estrena, se le presenta de la segunda oleada en adelante. Los partes que nombraban formas que ya no salen tan pronto (Valencia, Marsella, Lyon, Roma, Atenas, Lagos) se reescribieron. **De lejos**: fuera la carrera con frenazo (`prisa` solo queda en el portaaviones, bajo cubierta); cada misión con `entrada` lleva un `ritmo` fijo (`FIELD.ritmo`) y más alienz, las dos cosas graduadas por lo lejos que nazcan (`lejania`: nada a -60, el tope —un 25 % más rápidos y un 30 % más— de -125 en adelante: Valencia, Marsella, Lyon, París y Milán). Medido: más alienz no los hace más difíciles (llegan estirados y pagan más), así que se quedó en lo que él pidió. **Soldado y alien que se encuentran** (`trabado` en soldier.js): el soldado que iba a su casilla no veía a nadie y el alien, que lo tomaba por barrera, quedaba clavado «a distancia de mordisco» de alguien que seguía andando, o sea, empujado hacia atrás; ahora quien va de camino y se topa con uno se PLANTA ahí, pelea, y cuando cae sigue a su sitio (medido: el Coloso retrocede 0,00). **Siluetas** (`vistos.js`, `oculto`/`nombre` en la ficha de enemigos.js, `.carta.oculta`): una forma está vista si salió alguna vez en una partida (`alienz-vistos-v1`, en el aparato) o si la traen las oleadas de un tramo ya superado (así quien llevaba media campaña no pierde nada, y viaja con la cuenta sin guardar nada más); la que no, sale en negro (`filter: brightness(0)` sobre el retrato y la figura viva), con «? ? ?» y sin números, y el contador dice «2 de 9». La baraja se rehace al abrir la pantalla si desde que se montó se vio algo nuevo. **Trampas de la calibración**: (1) el resultado es de todo o nada —la base tiene 100 y un Portador que llega quita 18— y un cambio pequeño pasa de «ni un rasguño» a «cae en la tercera oleada»: por eso se mide también cuántos soldados se pierden y cuánto tiempo hay alienz pegados a la línea; (2) con una primera oleada a la medida del tramo 30 la base caía antes de plantar al tercer soldado: la vida no puede subir pareja en todo el tramo; (3) bajar lo que sueltan (`botin`) deja sin sentido las piezas caras, que no se llegan a pagar: se quedó en 0,75. **04/12, la llave son las mejoras** (Isidro: «la única forma de poder pasar los niveles es mejorando los personajes, hasta que ya no valga con eso, que haya que buscar alguna estrategia»): `CURVA.vida` pasa de dos números a 38, uno por tramo, medidos para que cada tramo se gane con el nivel de mejora de su etapa y se pierda con uno menos (`entre` admite listas de varios puntos); mejoras de arma más fuertes (+25 % de daño y +12 % de cadencia por nivel) y más baratas (`ESCALERA` 0,4/0,8/1,4), billetes 80 + 20 por tramo (`premioDeTramo`) y un consejo en la pantalla de derrota (`consejoDerrota`) que dice dónde está la llave. Tabla y cuentas en «Equilibrio medido» |
 | `src/entities/soldier.js` | Soldado. Mandos → huesos (figuras de piezas); mejoras de tienda aplicadas en `damage` y `fireRate` |
 | **Tanda de mejoras de partida** (03/10) | Isidro pidió revisar «puntos como este a mejorar» y eligió de una lista cuatro (descartó deshacer colocación, apuntar ataques, aviso de carril, próxima oleada, qué mejora la mejora, números de daño y cámara lenta). **Retirar soldado**: el botón de la ficha que era «Mover» (mover ya se hace arrastrando o tocando el suelo) es ahora «Retirar +N»; el primer toque lo pone en amarillo «¿Seguro? +N» 2,5 s y el segundo lo quita (`retirarSoldado` en main.js). Devuelve la mitad de lo invertido (`devolucion` en ui.js; `s.invertido` = compra + mejoras) con `economy.add`, que no cuenta para billetes. De invitado en el cooperativo, no. **Velocidad ×2** (`#velocidad` junto a la pausa): dos pasos de simulación por fotograma en vez de doblar el paso (con 0,1 s las balas atravesarían); nunca en vuelo ni en pausa, y oculto en duelo y cooperativo (`pintarVelocidad`, en `start`). **Alcance al tocar** (`pintarAlcance`): franja verde en su carril hasta donde llega (sin pasar de donde nacen) con raya al final, y un medio disco tenue de `FUERA_DE_CARRIL` × alcance, que es lo que dispara a los lados; sale con la ficha abierta o arrastrando, no de camino. **Guía de la primera partida** (`src/guia.js`): cuatro avisos (carta, monedas, mover, apoyo) en una píldora bajo el marcador, de uno en uno cuando su situación se da, que se quitan al hacerlo (`guia.hecho`) o con la ×; una vez en la vida (`alienz-guia-v1`); solo en campaña. Espera por RELOJ, no por fotogramas. El rótulo de oleada va en una línea (`white-space: nowrap`): con el botón nuevo se partía |
 | **Mover soldados** (03/10, main.js + soldier.js) | Isidro: «poder mover a los soldados arrastrándolos a la posición deseada, con una flecha verde pequeña encima para saber que lo tengo seleccionado; luego camina hacia su posición» y «que no se traspasen entre ellos: que se pasen por el lado y luego se coloquen en sus casillas». Eligió: casilla más cercana (no posición libre), flecha al tocar y al arrastrar, y los dos gestos. **Arrastrar**: se suelta donde sea y `casillaCercana` busca la casilla LIBRE más cercana a ese punto del suelo (la suya cuenta como libre; tope `ALCANCE_CASILLA` 3,5); mientras se arrastra se ilumina esa. **Tocar y tocar**: un toque abre su ficha y enseña las casillas; tocar el suelo cerca de una libre lo manda allí (`mandarA`); tocar lejos de toda casilla cierra la ficha como siempre. **Flecha** (`flechaSel`, sin profundidad, meciéndose): sobre `arrastre.soldado ?? moving ?? ui.inspected ?? soldadoEnCamino`, y se quita al llegar. **Esquivar** (`rumboConEsquiva` en soldier.js, la lista la da `ponerVecinos(() => soldiers)` desde main.js): quien anda mira 2,2 m por delante; si hay alguien en su camino se abre por el lado contrario (de frente, por la derecha, como los peatones) y si se arrima a menos de 0,95 lo empuja el radio del cuerpo; a menos de 0,6 de su casilla ya va recto. Los quietos no se apartan; las defensas también cuentan como obstáculo. Medido: cruzando por la casilla de otro se abre 1,07 y no baja de 0,98; con una fila de tres en medio y otro cruzándose a la vez, los dos llegan en 2,2 s sin bajar de 0,97. **Ojo con el signo**: `costado` positivo es a la IZQUIERDA y `lado` positivo es DERECHA; con el signo al revés el soldado se iba hacia el otro y se quedaba atascado a 0,57 |
@@ -159,92 +159,111 @@ Ganar y perder recargan la página; `window.volverA('mapa' | 'pais:N' | 'portada
 - Las capturas son caras y a veces salen del fotograma anterior: comprobar con JavaScript siempre que se pueda.
 - Los heredocs de bash con JavaScript grande fallan: escribir con la herramienta de archivos y aplicar con un script.
 
-## Equilibrio medido (11/10/2026, no cambiar sin volver a medir)
+## Equilibrio medido (04/12/2026, no cambiar sin volver a medir)
 
 Se mide con un jugador automático: `node herramientas/navegador/movil.mjs
 herramientas/navegador/guion-equilibrio.mjs` (`NIVELES=0,5,9`, `VECES=3`,
-`MEJORAS=0…3` o `MEJORAS=tramo`, `ARSENAL=archer,rifle`,
-`CURVA='{"crece":[1.6,1.5]}'` para probar otros números de la curva sin tocar
-campana.js). Juega `herramientas/navegador/jugador.js`, dentro de la página: cobra
-cada segundo y medio, con menos de media línea compra lo que más rinde por moneda
-y luego ahorra para lo que más vale, coloca con el botón automático del juego y
-mejora en partida cuando no le queda casilla. **Sin apoyo aéreo y sin defensas**:
-lo que mide es el suelo, y lo que el jugador ponga de más es su margen. Su arsenal
-es el que tendría abierto a esas alturas (`ARSENAL_EN`: solo el Arquero al
-empezar y una pieza más cada dos o tres tramos). Cada tramo tarda medio minuto;
-los 38, cinco minutos con cuatro navegadores a la vez (`--puerto` distinto cada uno).
+`MEJORAS=0…3`, `MEJORAS=tramo` —las de su etapa, `mejorasEn` en el guion— o
+`MEJORAS=menos` —un nivel menos—, `APOYO=1` para que use el apoyo,
+`ARSENAL=archer,rifle`, `CURVA='{"vida":[…]}'` para probar otros números de la
+curva sin tocar campana.js). Juega `herramientas/navegador/jugador.js`, dentro de
+la página: cobra cada segundo y medio, con menos de media línea compra lo que más
+rinde por moneda y luego ahorra para lo que más vale, coloca con el botón
+automático del juego y mejora en partida cuando no le queda casilla. **Sin
+defensas**, y sin apoyo salvo con `APOYO=1`: lo que mide es el suelo, y lo que el
+jugador ponga de más es su margen. Su arsenal es el que tendría abierto a esas
+alturas (`ARSENAL_EN`). Cada tramo tarda de dos a cinco minutos; con tres o cuatro
+navegadores a la vez (`--puerto` distinto cada uno), una vuelta de diez tramos
+son unos diez minutos.
 
-Dos pasadas con la curva de ahora (las hordas llevan azar: de una pasada a otra
-baila algún tramo, sobre todo los que se deciden en la última oleada):
-(Vuelto a medir el mismo día tras los gestos nuevos de los alienz: la misma
-forma; con mejoras de etapa cayeron Anchorage, Times Square, Guadalajara, Santo
-Domingo y São Paulo.)
+**Medido de nuevo el 04/12** (Isidro: «la única forma de poder pasar los niveles
+es mejorando los personajes, hasta que ya no valga con eso, que haya que buscar
+alguna estrategia»): cada tramo se gana con las mejoras de arma de su etapa y se
+pierde con un nivel menos. Las etapas (`mejorasEn`), por actos: España sin
+mejoras; de Francia a Grecia, nivel 1; de Egipto a China, nivel 2; Rusia y
+Estados Unidos, nivel 3; y de México a Brasil ya no hay más niveles: ahí hace
+falta jugar mejor. Para eso la vida de los alienz va POR TRAMO (`CURVA.vida`, 38
+números medidos uno a uno, entre 1,7 y 4,2) y no en línea recta: cada sitio es
+más fácil o más difícil por su forma (carriles, entrada, lo lejos que nacen) y una
+recta dejaba unos tramos imposibles y otros regalados.
 
-| Tramo | Sitio | Sin mejoras de la tienda | Con las mejoras de su etapa |
+| Tramo | Sitio | Con el nivel de su etapa | Con un nivel menos |
 |---|---|---|---|
-| 0 | Tarragona | gana, base 100 % | gana, base 100 % (nivel 0) |
-| 1 | Valencia | gana, base 88 % | gana, base 100 % (nivel 0) |
-| 2 | Madrid | gana, base 76 % | gana, base 76 % (nivel 0) |
-| 3 | Marsella | gana, base 100 % | gana, base 100 % (nivel 0) |
-| 4 | Lyon | gana, base 82 % | gana, base 82 % (nivel 0) |
-| 5 | París | gana, base 100 % | gana, base 100 % (nivel 0) |
-| 6 | Nápoles | gana, base 76 % | gana, base 76 % (nivel 0) |
-| 7 | Roma | cae en la 6/6 | cae en la 6/6 (nivel 0) |
-| 8 | Milán | gana, base 100 % | gana, base 100 % (nivel 0) |
-| 9 | Atenas | gana, base 78 % | gana, base 100 % (nivel 1) |
-| 10 | Salónica | gana, base 32 % | gana, base 76 % (nivel 1) |
-| 11 | Heraclión | gana, base 78 % | gana, base 100 % (nivel 1) |
-| 12 | Alejandría | cae en la 6/7 | gana, base 100 % (nivel 1) |
-| 13 | Luxor | gana, base 100 % | gana, base 100 % (nivel 1) |
-| 14 | El Cairo | cae en la 7/7 | gana, base 100 % (nivel 1) |
-| 15 | Lagos | gana, base 42 % | gana, base 76 % (nivel 1) |
-| 16 | Bombay | gana, base 100 % | gana, base 100 % (nivel 1) |
-| 17 | Agra | cae en la 7/7 | gana, base 64 % (nivel 1) |
-| 18 | Calcuta | cae en la 7/7 | gana, base 78 % (nivel 1) |
-| 19 | Shanghái | cae en la 7/8 | gana, base 100 % (nivel 2) |
-| 20 | Pekín | gana, base 88 % | gana, base 88 % (nivel 2) |
-| 21 | Chongqing | cae en la 7/8 | gana, base 100 % (nivel 2) |
-| 22 | Vladivostok | gana, base 88 % | gana, base 100 % (nivel 2) |
-| 23 | Novosibirsk | cae en la 6/8 | cae en la 8/8 (nivel 2) |
-| 24 | Moscú | cae en la 7/8 | gana, base 100 % (nivel 2) |
-| 25 | Anchorage | cae en la 6/8 | cae en la 8/8 (nivel 2) |
-| 26 | Seattle | cae en la 5/9 | gana, base 100 % (nivel 2) |
-| 27 | Nueva York | cae en la 5/9 | cae en la 6/9 (nivel 2) |
-| 28 | Nueva York | cae en la 6/9 | gana, base 8 % (nivel 3) |
-| 29 | Monterrey | cae en la 8/9 | gana, base 100 % (nivel 3) |
-| 30 | Guadalajara | cae en la 6/9 | cae en la 8/9 (nivel 3) |
-| 31 | Ciudad de México | cae en la 6/9 | gana, base 76 % (nivel 3) |
-| 32 | Punta Cana | cae en la 6/9 | gana, base 100 % (nivel 3) |
-| 33 | Santo Domingo | cae en la 5/9 | cae en la 8/9 (nivel 3) |
-| 34 | Puerto Plata | cae en la 7/10 | gana, base 100 % (nivel 3) |
-| 35 | Río de Janeiro | cae en la 6/10 | cae en la 9/10 (nivel 3) |
-| 36 | São Paulo | cae en la 5/10 | cae en la 8/10 (nivel 3) |
-| 37 | Manaos | cae en la 6/10 | gana, base 30 % (nivel 3) |
+| 0 | Tarragona | gana, base 100 % (nivel 0) | — |
+| 1 | Valencia | gana, base 100 % (nivel 0) | — |
+| 2 | Madrid | gana, base 88 % (nivel 0) | — |
+| 3 | Marsella | gana, base 88 % (nivel 1) | cae en la 2/5 |
+| 4 | Lyon | gana, base 82 % (nivel 1) | cae en la 6/6 |
+| 5 | París | gana, base 82 % (nivel 1) | cae en la 5/6 |
+| 6 | Nápoles | gana, base 52 % (nivel 1) | cae en la 5/6 |
+| 7 | Roma | gana, base 100 % (nivel 1) | cae en la 5/6 |
+| 8 | Milán | gana, base 88 % (nivel 1) | cae en la 4/6 |
+| 9 | Atenas | gana, base 100 % (nivel 1) | cae en la 6/6 |
+| 10 | Salónica | gana, base 76 % (nivel 1) | cae en la 5/6 |
+| 11 | Heraclión | gana, base 64 % (nivel 1) | cae en la 5/6 |
+| 12 | Alejandría | gana, base 100 % (nivel 2) | cae en la 6/7 |
+| 13 | Luxor | gana, base 78 % (nivel 2) | cae en la 7/7 |
+| 14 | El Cairo | gana, base 100 % (nivel 2) | cae en la 7/7 |
+| 15 | Lagos | gana, base 76 % (nivel 2) | cae en la 6/7 |
+| 16 | Bombay | gana, base 100 % (nivel 2) | cae en la 7/7 |
+| 17 | Agra | gana, base 58 % (nivel 2) | cae en la 7/7 |
+| 18 | Calcuta | gana, base 100 % (nivel 2) | cae en la 7/7 |
+| 19 | Shanghái | gana, base 100 % (nivel 2) | cae en la 8/8 |
+| 20 | Pekín | gana, base 88 % (nivel 2) | gana, base 18 % |
+| 21 | Chongqing | gana, base 56 % (nivel 2) | cae en la 8/8 |
+| 22 | Vladivostok | gana, base 88 % (nivel 3) | gana, base 100 % |
+| 23 | Novosibirsk | gana, base 100 % (nivel 3) | cae en la 8/8 |
+| 24 | Moscú | gana, base 52 % (nivel 3) | cae en la 7/8 |
+| 25 | Anchorage | gana, base 100 % (nivel 3) | cae en la 8/8 |
+| 26 | Seattle | gana, base 100 % (nivel 3) | cae en la 9/9 |
+| 27 | Nueva York | gana, base 100 % (nivel 3) | cae en la 9/9 |
+| 28 | Nueva York | gana, base 6 % (nivel 3) | gana, base 18 % |
+| 29 | Monterrey | gana, base 76 % (nivel 3) | — |
+| 30 | Guadalajara | gana, base 100 % (nivel 3) | — |
+| 31 | Ciudad de México | gana, base 100 % (nivel 3) | — |
+| 32 | Punta Cana | gana, base 100 % (nivel 3) | — |
+| 33 | Santo Domingo | gana, base 100 % (nivel 3) | — |
+| 34 | Puerto Plata | gana, base 52 % (nivel 3) | — |
+| 35 | Río de Janeiro | gana, base 100 % (nivel 3) | — |
+| 36 | São Paulo | gana, base 100 % y 76 % (nivel 3) | — |
+| 37 | Manaos | gana, base 52 % (nivel 3) | — |
 
-Lo que dice: **sin comprar ninguna mejora** se pasan España, Francia, Italia y
-Grecia; de Egipto a China se gana y se pierde, y de Rusia en adelante se cae
-siempre, cada vez un poco antes. **Comprando alguna mejora** (nivel 1 desde
-Grecia, 2 desde China, 3 desde el portaaviones) se llega a Rusia casi sin
-tropiezos y en los cuatro últimos países se pierde uno de cada dos tramos en las
-oleadas del final: ahí hacen falta el apoyo aéreo, las defensas y jugar bien. Es
-la subida que pidió Isidro: poco a poco, de un tramo al siguiente.
+Lo que dice: de Marsella a Bahía de Nueva York, 23 de los 26 tramos piden su
+nivel. Los que no: Pekín (con uno menos gana con la base al 18 %), Vladivostok (el
+puente de tres carriles: a este jugador un campo estrecho le sale fácil, con 12
+soldados lo cubre entero) y el portaaviones (se gana justo con los dos). **El
+final (México y Brasil)** está a la medida del jugador automático con todo al
+máximo: lo gana, unos tramos sobrado y otros con la base a la mitad. La idea era
+que ahí ya no le bastara y solo ganara usando el apoyo (`APOYO=1`), pero **el
+jugador automático con apoyo pierde MÁS que sin él**: el apoyo cuesta monedas de
+la partida y con ellas rinde más mejorar a un soldado en partida; mientras sea así,
+el final se deja en «gana justo con todo», que un jugador de verdad, con defensas y
+eligiendo cuándo tirar el apoyo, tiene margen. Si se quiere que el apoyo sea LA
+estrategia del final, primero hay que hacerlo rentable (más barato o más fuerte) y
+luego volver a medir.
+
+**Billetes** (`premioDeTramo` en main.js): la primera victoria de cada tramo paga
+80 + 20 por cada tramo anterior (80 en Tarragona, 820 en Manaos) y la primera con
+tres estrellas la mitad más: unos 17.000 en toda la campaña (25.000 con todas las
+estrellas). Las mejoras (`MEJORAS` y `ESCALERA` en cartera.js: +25 % de daño y
++12 % de cadencia por nivel, casi 2,4 veces lo de serie con las tres; cada nivel
+cuesta 0,4, 0,8 y 1,4 veces el precio del soldado) están echadas para que subir al
+3 los seis soldados que se usan hasta Rusia (~6.200, más 1.150 de comprarlos) se
+pague con lo que se lleva ganado al llegar a Vladivostok (~6.400).
 
 **Cuidado al medir**: (1) hay que colocar SOLO en los carriles abiertos
 (`mejorHueco` ya lo hace): en el puente y en el circuito el campo se estrecha;
 (2) el jugador automático cede una tarea de verdad cada veinte pasos, o los
-alienz no llegan a nacer (ver `run` más arriba); (3) no tocar `src/` mientras
-mide: el servidor recarga la página a media partida; (4) los tramos con
-Corredores (`contraflujo`) y el puente de Vladivostok (tres carriles) le salen
-fáciles a este jugador, que cubre bien un campo estrecho.
+alienz no llegan a nacer (ver `run` más arriba); (3) **no tocar `src/` mientras
+mide**: el servidor recarga la página a media partida y la medición se corta con
+«Inspected target navigated or closed»; (4) los tramos con Corredores
+(`contraflujo`) y el puente de Vladivostok (tres carriles) le salen fáciles a este
+jugador, que cubre bien un campo estrecho; (5) el resultado baila de una vuelta a
+otra (hordas con azar): un tramo que gana al 100 % en una sale al 64 % en otra.
 
-**Lo de antes** (25/09, con 200 monedas y las tablas sin curva): el jugador
-óptimo ganaba los 39 tramos con la base al 100 % y el normalito perdía solo los
-últimos. Ya no vale: han cambiado las monedas, las oleadas y la vida de los alienz.
-
-**Billetes y precios** (del 23/09; los precios no han cambiado, lo que se gana
-por partida habrá que volver a medirlo ahora que sobran menos monedas): abrir
-las catorce piezas de la tienda cuesta 3.395 y subir las mejoras de los ocho
-soldados al máximo unos 13.500.
+**Lo de antes**: el 11/10 la campaña se midió sin mejoras (se pasaba hasta Grecia
+sin comprar nada y mejorar no hacía falta nunca); el 25/09, con 200 monedas y las
+tablas sin curva, el jugador óptimo ganaba los 39 tramos con la base al 100 %.
 
 ## Encuadre en el móvil vertical (375×812)
 

@@ -15,16 +15,20 @@
 //     carril donde no tiene a nadie— compra lo mejor que pueda pagar en ese momento;
 //   · coloca donde el propio juego colocaría con el botón automático (`mejorHueco`);
 //   · con la línea llena, mejora al soldado más flojo (`mejora`).
-// No usa apoyo aéreo ni mejoras de la tienda: lo que mide es el tramo contra una
-// línea de soldados de ese arsenal, que es el suelo de lo que tendrá un jugador.
+// Sin `apoyo` no usa apoyo aéreo: lo que mide es el tramo contra una línea de
+// soldados de ese arsenal, que es el suelo de lo que tendrá un jugador. Con
+// `apoyo: ['grenade', 'airstrike', …]` juega con cabeza (04/12, la «estrategia»
+// que pide Isidro al final de la campaña): en cuanto un apoyo está listo y lo
+// puede pagar, lo suelta donde más vida de alien junta haya cerca de la línea.
 //
 // OJO: cede una tarea de verdad cada veinte pasos. Con `await null` (solo
 // microtareas) los alienz y los soldados no llegan a nacer —se crean con promesas
 // que pasan por el cargador de modelos— y se mide un campo vacío.
 
-window.__jugar = async (nivel, { arsenal = ['archer'], cobra = 1.5, ahorra = 90, mejora = true, tope = 1100, dt = 1 / 40 } = {}) => {
+window.__jugar = async (nivel, { arsenal = ['archer'], apoyo = [], cobra = 1.5, ahorra = 90, mejora = true, tope = 1100, dt = 1 / 40 } = {}) => {
   const z = window.__zr
-  const { SOLDIERS, BASE } = await import('/src/config.js')
+  const { SOLDIERS, BASE, STRIKES } = await import('/src/config.js')
+  let apoyos = 0
   const espera = ms => new Promise(r => setTimeout(r, ms))
   z.start(nivel); await espera(1200); z.start(nivel)
   for (let i = 0; i < 160; i++) {
@@ -63,6 +67,29 @@ window.__jugar = async (nivel, { arsenal = ['archer'], cobra = 1.5, ahorra = 90,
     tDecide = t
     vivos += z.zombies.length; muestras++
     if (z.zombies.some(b => !b.dead && !b.bajoTierra && b.z > -4)) encima++
+    // El apoyo, con cabeza: las monedas son las mismas que las de los soldados, así
+    // que solo con la línea ya hecha (o con el agua al cuello) y solo donde le saca
+    // partido: donde más vida de alien haya junta, de la mitad del campo para acá,
+    // al menos dos veces y media lo que quita. (La primera versión lo soltaba en
+    // cuanto podía y perdía más que sin apoyo: se quedaba sin soldados.)
+    const urge = z.zombies.some(b => !b.dead && !b.bajoTierra && b.z > -10)
+    for (const k of apoyo) {
+      const s = STRIKES[k]
+      if (!s || z.economy.coins < s.cost) continue
+      if (e.soldiers.length < 9 && !urge) continue
+      const golpe = s.brasas ? s.brasas.daño * 8 : s.proyectiles ? s.damage * 3 : s.damage
+      let mejor = null; let valor = 0
+      for (const b of z.zombies) {
+        if (b.dead || b.bajoTierra || b.z < -38) continue
+        let v = 0
+        for (const o of z.zombies) if (!o.dead && !o.bajoTierra && Math.hypot(o.mesh.position.x - b.mesh.position.x, o.z - b.z) < (s.radius ?? 3)) v += o.hp
+        if (v > valor) { valor = v; mejor = b }
+      }
+      if (!mejor || valor < golpe * (urge ? 1.2 : 2.5)) continue
+      const antes = z.economy.coins
+      z.strikeAt(mejor.mesh.position.x, mejor.z, k)
+      if (z.economy.coins < antes) { apoyos++; gastado += s.cost }
+    }
     const monedas = z.economy.coins
     // Apuro: un alien a punto de llegar, o entrando por un carril donde no hay nadie.
     const cubiertos = new Set(e.soldiers.map(s => s.lane))
@@ -100,6 +127,7 @@ window.__jugar = async (nivel, { arsenal = ['archer'], cobra = 1.5, ahorra = 90,
     bajas: comprados - fin.soldiers.length,
     encima: Math.round(encima / Math.max(1, muestras) * 100),
     mejoras,
+    apoyos,
     gastado,
     sobran: Math.round(fin.coins),
     compras

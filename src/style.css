@@ -3245,3 +3245,6 @@ a.multi-boton { text-decoration: none; }
 .ajuste.creditos[open] summary::after { content: ' ▴'; }
 .ajuste.creditos .ajuste-pie { margin-top: 6px; }
 .panel-pausa .chip { display: block; margin: 10px auto 0; }
+
+/* Consejo de la derrota (04/12): pequeño, debajo del resumen, que no tape los botones. */
+.consejo-derrota { margin: -8px 0 14px; font-size: 13px; line-height: 1.35; color: var(--green); opacity: 0.9; }

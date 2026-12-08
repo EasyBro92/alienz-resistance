@@ -103,7 +103,16 @@ export const CURVA = {
   olas: [5, 10],
   primera: [90, 100],
   crece: [1.5, 1.5],
-  vida: [2, 2],
+  // La vida va POR TRAMO desde el 04/12 (Isidro: «la única forma de poder pasar
+  // los niveles es mejorando los personajes, hasta que ya no valga con eso»):
+  // cada número está medido para que su tramo se gane con las mejoras de arma de
+  // su etapa y se pierda con un nivel menos (España sin mejoras, Francia–Grecia
+  // nivel 1, Egipto–China 2, Rusia–EEUU 3, y México–Brasil justo con todo). No
+  // sube en línea recta porque cada sitio pesa distinto por su forma: carriles,
+  // entrada, lo lejos que nacen. Tabla en «Equilibrio medido» de CLAUDE.md.
+  vida: [2, 2, 2, 4.21, 2.55, 3.26, 3.29, 2.44, 3.01, 2.62, 2.7, 3.03, 3.19,
+    3.13, 2.68, 3.19, 3.38, 2.36, 2.65, 2.49, 3.25, 2.54, 4.16, 2.88, 3.69, 2.8,
+    2.94, 2.06, 2.97, 3.22, 2.07, 2.57, 2.79, 1.93, 2.6, 2.07, 1.7, 2.34],
   dureza: [0.04, 0.22],
   botin: [0.75, 0.75],
   tope: 60,
@@ -112,7 +121,14 @@ export const CURVA = {
   lejosRitmo: 0.25,
   ...(import.meta.env?.DEV && typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('alienz-curva') ?? '{}') : {})
 }
-const entre = ([a, b], t) => a + (b - a) * t
+// Entre dos valores, o a lo largo de una lista de varios repartidos por igual de
+// 0 a 1 (la vida de 04/12 sube a tramos: ver CURVA).
+const entre = (v, t) => {
+  if (v.length === 2) return v[0] + (v[1] - v[0]) * t
+  const p = Math.min(v.length - 1.000001, Math.max(0, t) * (v.length - 1))
+  const i = Math.floor(p)
+  return v[i] + (v[i + 1] - v[i]) * (p - i)
+}
 
 function oleadasDe (tabla, paisIndice, avance) {
   const hay = elencoDe(paisIndice)

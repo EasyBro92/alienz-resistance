@@ -43,7 +43,7 @@ export function desbloquearPremio (clave) {
 // serie.
 //
 // Medidos contra el premio de la primera victoria de cada tramo (`premioDeTramo`
-// en main.js: 40 + 8 por tramo, y la mitad otra vez con tres estrellas): el
+// en main.js: 80 + 20 por tramo desde el 04/12, y la mitad otra vez con tres estrellas): el
 // fusilero sale con la primera victoria y el mortero hacia la mitad de la
 // campaña. Lo que se quiere es que siempre haya algo a tiro de dos o tres
 // partidas más.
@@ -71,13 +71,15 @@ export const PRECIOS = {
   collector: 150
 }
 
-// Mejoras de arma: permanentes, por soldado, tres niveles cada una. Suben poco
-// por nivel a propósito —un soldado con todo al máximo hace un 45% más de daño
-// y dispara un 30% más rápido— para que mejorar ayude sin romper la dificultad
-// de la campaña, que está medida sin mejoras.
+// Mejoras de arma: permanentes, por soldado, tres niveles cada una. Desde el
+// 04/12 son LA llave de la campaña (Isidro: «la única forma de poder pasar los
+// niveles es mejorando los personajes, hasta que ya no valga con eso y haya que
+// buscar alguna estrategia»): con todo al máximo un soldado pega un 75 % más y
+// dispara un 36 % más rápido, casi 2,4 veces lo de serie. Antes era un 45 % y un
+// 30 %, y la campaña estaba medida sin mejoras: mejorar no hacía falta nunca.
 export const MEJORAS = {
-  dano: { nombre: 'Daño', paso: 0.15 },
-  cadencia: { nombre: 'Cadencia', paso: 0.10 },
+  dano: { nombre: 'Daño', paso: 0.25 },
+  cadencia: { nombre: 'Cadencia', paso: 0.12 },
   // Para las defensas (27/09): con todo, aguantan un 75 % más.
   vida: { nombre: 'Vida', paso: 0.25 },
   // Para el apoyo: un 12 % menos de espera por nivel (30 s → 19 s con todo).
@@ -100,7 +102,9 @@ export const NIVEL_MAX = 3
 
 // El precio de cada nivel sale del precio del soldado: mejorar un mortero cuesta
 // lo que cuesta un mortero. El arquero, que es gratis, cuenta como 30.
-const ESCALERA = [0.5, 1, 1.8]
+// (04/12: más baratas, de 3,3 a 2,6 veces el precio por las tres; ahora hacen
+// falta para avanzar y hay que poder pagarlas con lo que da la campaña.)
+const ESCALERA = [0.4, 0.8, 1.4]
 // Las unidades de premio no tienen precio, pero mejorarlas no puede salir por
 // lo que cuesta mejorar al arquero: se les pone un precio implícito alto.
 const baseMejora = clave => PRECIOS[clave] ?? (PREMIOS_UNIDAD.includes(clave) ? 500 : 30)

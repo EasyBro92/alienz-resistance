@@ -2876,12 +2876,19 @@ function actualizarAsalto (dt) {
 
 // Premio por tramo (24/11/2026). Desde el 29/09 las partidas no dan billetes y
 // solo los daba el cofre: unos 4 por victoria, cuando la tienda entera cuesta
-// 5.565. Ahora la PRIMERA victoria de cada tramo paga 40 + 8 por cada tramo
-// anterior (40 en Tarragona, 336 en el último) y la primera vez con tres
-// estrellas, la mitad otra vez. Toda la campaña da unos 11.000: la tienda se
-// abre al ritmo de la historia y aún queda para las mejoras de arma.
+// 5.565. Ahora la PRIMERA victoria de cada tramo paga 80 + 20 por cada tramo
+// anterior (80 en Tarragona, 820 en el último; hasta el 04/12, 40 + 8) y la
+// primera vez con tres estrellas, la mitad otra vez. Toda la campaña da unos
+// 17.000 (25.000 con todas las estrellas): la tienda y las mejoras de arma, que
+// desde el 04/12 son la llave para avanzar, se pagan al ritmo de la historia.
 function premioDeTramo (i, primeraVez, primeraTercera) {
-  const base = 40 + 8 * i
+  // 04/12: era 40 + 8 por tramo. Con las mejoras de la tienda como llave de la
+  // campaña, el premio tiene que pagarlas: con lo de los tramos ya pasados se
+  // llega al nivel de mejora que pide el siguiente (ver CURVA en campana.js).
+  // Cuentas: subir al 3 todo lo que se usa hasta Rusia (seis soldados) cuesta
+  // unos 6.200 y comprarlos 1.150; con 80 + 20 por tramo se llevan ~6.400 al
+  // llegar a Vladivostok, y la mitad más con las tres estrellas.
+  const base = 80 + 20 * i
   const n = (primeraVez ? base : 0) + (primeraTercera ? Math.round(base / 2) : 0)
   if (!n) return ''
   sumarBilletes(n)
@@ -2985,6 +2992,16 @@ function win () {
   abrirCofre(true, estrellas)
 }
 
+// El consejo de la derrota (04/12). La campaña está medida para que cada tramo se
+// gane con las mejoras de arma de su etapa y se pierda con un nivel menos, así
+// que lo primero que hay que decirle a quien cae es dónde está la llave. Desde
+// México ni con todo al máximo basta: ahí la llave es jugar mejor.
+function consejoDerrota (i) {
+  if (i < 3) return 'Coloca antes y no dejes un carril vacío: los primeros alienz marcan la partida.'
+  if (i < 29) return 'Mejora el daño y la cadencia de tus soldados en la Tienda: cada tramo pide un nivel más que el anterior.'
+  return 'Ya no basta con mejorar: guarda el apoyo para las últimas oleadas, pon defensas y mejora en partida.'
+}
+
 function lose () {
   running = false
   audio.stopMusic()
@@ -2999,6 +3016,7 @@ function lose () {
     ui.showOverlay(`
     <h1 class="lost">PERÍMETRO ROTO</h1>
     <p class="tagline">La horda cruzó la línea en la oleada ${director.wave} de ${director.total} de ${NIVELES[nivelActual].name}.</p>
+    <p class="consejo-derrota">${consejoDerrota(nivelActual)}</p>
     ${htmlBotin()}
     <button class="big-btn" onclick="volverA('jugar:${nivelActual}')">REINTENTAR</button>
     <button class="chip chip-ghost" onclick="volverA('pais:${PAISES.indexOf(paisDe(nivelActual))}')">Volver al país</button>`)

@@ -30,7 +30,22 @@ export const ARSENAL_EN = [
 ]
 export const arsenalDe = n => ARSENAL_EN.filter(([desde]) => desde <= n).at(-1)[1]
 
-export const mejorasEn = n => (n < 9 ? 0 : n < 19 ? 1 : n < 28 ? 2 : 3)
+// El nivel de mejora de la tienda que tiene, a esas alturas, quien va mejorando
+// lo que usa (04/12: es la llave de la campaña), por actos y según lo que se
+// puede pagar con los billetes de los tramos ya ganados: España sin mejoras; de
+// Francia a Grecia el primero; de Egipto a China el segundo; Rusia y Estados
+// Unidos, todo. Y desde México ya no basta: hay que usar el apoyo (`APOYO=1`).
+export const mejorasEn = n => (n < 3 ? 0 : n < 12 ? 1 : n < 22 ? 2 : 3)
+// Y el apoyo que tendrá abierto quien juega con cabeza (`APOYO=1`), por precio.
+export const APOYO_EN = [
+  [0, []],
+  [4, ['grenade']],
+  [12, ['grenade', 'airstrike']],
+  [19, ['grenade', 'airstrike', 'artilleria']],
+  [24, ['grenade', 'airstrike', 'artilleria', 'napalm', 'dron']],
+  [29, ['grenade', 'airstrike', 'artilleria', 'napalm', 'dron', 'misilGuiado']]
+]
+export const apoyoDe = n => APOYO_EN.filter(([desde]) => desde <= n).at(-1)[1]
 
 export default async ({ evaluar, espera, recargar }) => {
   await evaluar(`__zr.desbloquearTodo()`)
@@ -41,7 +56,7 @@ export default async ({ evaluar, espera, recargar }) => {
   const forzado = process.env.ARSENAL ? process.env.ARSENAL.split(',') : null
   const quiere = process.env.MEJORAS ?? '0'
   for (const n of lista) {
-    const nivel = quiere === 'tramo' ? mejorasEn(n) : Number(quiere)
+    const nivel = quiere === 'tramo' ? mejorasEn(n) : quiere === 'menos' ? Math.max(0, mejorasEn(n) - 1) : Number(quiere)
     await evaluar(`
       const c = JSON.parse(localStorage.getItem('alienz-cartera-v1'))
       const { SOLDIERS } = await import('/src/config.js')
@@ -52,10 +67,10 @@ export default async ({ evaluar, espera, recargar }) => {
       await recargar()
       await espera(600)
       await evaluar(`await fetch('/herramientas/navegador/jugador.js').then(r => r.text()).then(eval)`)
-      const r = await evaluar(`return JSON.stringify(await __jugar(${n}, { arsenal: ${JSON.stringify(forzado ?? arsenalDe(n))} }))`)
+      const r = await evaluar(`return JSON.stringify(await __jugar(${n}, { arsenal: ${JSON.stringify(forzado ?? arsenalDe(n))}, apoyo: ${JSON.stringify(process.env.APOYO ? apoyoDe(n) : [])} }))`)
       const d = JSON.parse(r)
       if (!d.gana && d.base > 0) d.nombre = (d.nombre + ' (tiempo)').slice(0, 16)
-      console.log(`${String(d.nivel).padStart(2)} ${d.nombre.padEnd(16)} ${d.gana ? 'GANA  ' : 'PIERDE'} m${nivel} base ${String(d.base).padStart(3)} %  oleada ${d.oleada}/${d.de}  ${String(d.t).padStart(4)} s  1er daño ${String(d.primerDaño ?? '-').padStart(4)}  vivos ${String(d.vivos).padStart(5)}  sold ${String(d.soldados).padStart(2)} bajas ${String(d.bajas).padStart(2)} encima ${String(d.encima).padStart(2)} % mej ${String(d.mejoras).padStart(2)}  sobran ${String(d.sobran).padStart(4)}  ${Object.entries(d.compras).map(([k, c]) => k + '×' + c).join(' ')}`)
+      console.log(`${String(d.nivel).padStart(2)} ${d.nombre.padEnd(16)} ${d.gana ? 'GANA  ' : 'PIERDE'} m${nivel} base ${String(d.base).padStart(3)} %  oleada ${d.oleada}/${d.de}  ${String(d.t).padStart(4)} s  1er daño ${String(d.primerDaño ?? '-').padStart(4)}  vivos ${String(d.vivos).padStart(5)}  sold ${String(d.soldados).padStart(2)} bajas ${String(d.bajas).padStart(2)} encima ${String(d.encima).padStart(2)} % mej ${String(d.mejoras).padStart(2)} apoyo ${String(d.apoyos).padStart(2)}  sobran ${String(d.sobran).padStart(4)}  ${Object.entries(d.compras).map(([k, c]) => k + '×' + c).join(' ')}`)
     }
   }
 }
