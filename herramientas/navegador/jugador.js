@@ -76,8 +76,12 @@ window.__jugar = async (nivel, { arsenal = ['archer'], apoyo = [], cobra = 1.5, 
     for (const k of apoyo) {
       const s = STRIKES[k]
       if (!s || z.economy.coins < s.cost) continue
-      if (e.soldiers.length < 9 && !urge) continue
-      const golpe = s.brasas ? s.brasas.daño * 8 : s.proyectiles ? s.damage * 3 : s.damage
+      // Solo en un apuro (10/12): soltándolo con la línea hecha se gastaba las
+      // monedas de las mejoras en partida y en las oleadas del final se quedaba
+      // sin soldados (Punta Cana, Santo Domingo y Manaos: 0-2 mejoras).
+      if (!urge) continue
+      // Lo que quita de verdad: desde el 10/12 el apoyo crece con la vida de la horda.
+      const golpe = (s.brasas ? s.brasas.daño * 8 : s.proyectiles ? s.damage * 3 : s.damage) * (z.fuerzaDeApoyo?.() ?? 1)
       let mejor = null; let valor = 0
       for (const b of z.zombies) {
         if (b.dead || b.bajoTierra || b.z < -38) continue
@@ -85,7 +89,7 @@ window.__jugar = async (nivel, { arsenal = ['archer'], apoyo = [], cobra = 1.5, 
         for (const o of z.zombies) if (!o.dead && !o.bajoTierra && Math.hypot(o.mesh.position.x - b.mesh.position.x, o.z - b.z) < (s.radius ?? 3)) v += o.hp
         if (v > valor) { valor = v; mejor = b }
       }
-      if (!mejor || valor < golpe * (urge ? 1.2 : 2.5)) continue
+      if (!mejor || valor < golpe * 0.8) continue
       const antes = z.economy.coins
       z.strikeAt(mejor.mesh.position.x, mejor.z, k)
       if (z.economy.coins < antes) { apoyos++; gastado += s.cost }

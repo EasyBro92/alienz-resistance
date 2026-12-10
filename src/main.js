@@ -458,6 +458,20 @@ elVelocidad.addEventListener('click', () => {
 // lleva la partida (no la tarjeta) y se vacía al empezar una.
 const recargas = new Map()
 
+// Cuánto más pega el apoyo que lo que dice su ficha (10/12). El daño del apoyo
+// era fijo (el aéreo, 400) y la vida de los alienz no: en Manaos aguantan de
+// tres a siete veces lo de su ficha, y un aéreo que en Tarragona barría la
+// calle allí apenas les hacía cosquillas. El jugador automático con apoyo
+// perdía MÁS que sin él: las monedas rendían más mejorando soldados en partida.
+// Ahora pega en proporción a lo que aguanta un alien de la oleada en curso,
+// tomando como medida la primera oleada de España (vida 2): ahí y antes no
+// cambia nada; al final de la campaña vale para lo que dice su texto, que es lo
+// que Isidro pidió para el final: «que haya que buscar alguna estrategia».
+const VIDA_DE_ESPANA = 2
+function fuerzaDeApoyo () {
+  return Math.max(1, (director?.dureza ?? 1) / VIDA_DE_ESPANA)
+}
+
 function useStrike (item, point) {
   const spec = STRIKES[item.key]
   if ((recargas.get(item.key)?.resto ?? 0) > 0) return audio.denied()
@@ -471,12 +485,15 @@ function useStrike (item, point) {
   }
   // La mejora de «daño» de la tienda: más golpe, o más cura en el botiquín.
   const fuerza = factorMejora(item.key, 'dano')
+  // Y el golpe crece con lo que aguantan los alienz (ver `fuerzaDeApoyo`); la
+  // cura del botiquín no, que ya es un tanto por ciento.
+  const fuerte = fuerza * fuerzaDeApoyo()
   const golpe = (donde, radio, dano) => {
     for (const z of zombies) {
       if (z.intocable) continue
       const d = z.mesh.position.distanceTo(donde)
       if (d > radio) continue
-      z.hurt(dano * fuerza * (1 - (d / radio) * 0.45), 1)
+      z.hurt(dano * fuerte * (1 - (d / radio) * 0.45), 1)
     }
   }
   const quemado = (donde, radio) => marcas.poner(donde.x, donde.z, 'quemado', radio * 1.5)
@@ -570,8 +587,11 @@ function useStrike (item, point) {
     if (spec.brasas) {
       const largo = spec.brasas.largo ?? 0
       const pasos = largo ? Math.round(largo / (spec.brasas.radio * 1.1)) : 0
+      // El fuego que queda también crece con la mejora y con la vida de la horda:
+      // si no, el napalm era el único apoyo que la tienda no mejoraba.
+      const fuego = { ...spec.brasas, daño: spec.brasas.daño * fuerte }
       for (let i = -pasos; i <= pasos; i++) {
-        brasaEn(spec.brasas, {
+        brasaEn(fuego, {
           x: donde.x + (i ? (Math.random() - 0.5) * 0.8 : 0),
           z: donde.z + i * spec.brasas.radio * 1.1
         })
@@ -4252,6 +4272,7 @@ if (import.meta.env.DEV) {
   window.__zr = {
     start,
     simulate,
+    fuerzaDeApoyo,
     audio,
     voces,
     // El mundo entero, para las herramientas de medida del navegador

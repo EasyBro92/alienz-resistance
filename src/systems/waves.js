@@ -61,8 +61,17 @@ export function createWaveDirector (level, onSpawn, onWaveStart, onCleared, onLl
     onWaveStart(waveIndex + 1, level.waves.length, !!wave.boss)
   }
 
+  // Lo que aguanta cada alien de la oleada i respecto a su ficha (1 = la de
+  // config.js). Lo usa también el apoyo, que pega en proporción (ver useStrike).
+  function escalaDe (i) {
+    const w = level.waves[Math.max(0, Math.min(level.waves.length - 1, i))]
+    return (level.vida ?? 1) * (w?.vida ?? 1) * (1 + (level.dureza ?? 0.09) * Math.max(0, i)) * (level.escala?.() ?? 1)
+  }
+
   return {
     get wave () { return waveIndex + 1 },
+    // La de la oleada en curso o, entre dos, la de la que viene.
+    get dureza () { return escalaDe(running ? waveIndex : waveIndex + 1) },
     get total () { return level.waves.length },
     get finished () { return finished },
     get spawning () { return running && queue.length > 0 },
@@ -100,7 +109,7 @@ export function createWaveDirector (level, onSpawn, onWaveStart, onCleared, onLl
         // la curva de la campaña en campana.js. La de la oleada se cobra también
         // en monedas (`premio`): un alien que vale por dos suelta por dos.
         const deMas = level.waves[waveIndex].vida ?? 1
-        const scale = (level.vida ?? 1) * deMas * (1 + (level.dureza ?? 0.09) * waveIndex) * (level.escala?.() ?? 1)
+        const scale = escalaDe(waveIndex)
         createZombie(type, spec, lane, scale).then(z => { z.premio = deMas; pending--; onSpawn(z) })
       }
 

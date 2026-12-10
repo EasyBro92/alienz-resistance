@@ -238,9 +238,17 @@ que ahí ya no le bastara y solo ganara usando el apoyo (`APOYO=1`), pero **el
 jugador automático con apoyo pierde MÁS que sin él**: el apoyo cuesta monedas de
 la partida y con ellas rinde más mejorar a un soldado en partida; mientras sea así,
 el final se deja en «gana justo con todo», que un jugador de verdad, con defensas y
-eligiendo cuándo tirar el apoyo, tiene margen. Si se quiere que el apoyo sea LA
-estrategia del final, primero hay que hacerlo rentable (más barato o más fuerte) y
-luego volver a medir.
+eligiendo cuándo tirar el apoyo, tiene margen. **10/12, el apoyo crece con la
+horda** (`fuerzaDeApoyo` en main.js, `director.dureza` en waves.js): su daño era
+fijo y la vida de los alienz no (al final aguantan de 3 a 7 veces su ficha); ahora
+pega en proporción a lo que aguanta un alien de la oleada en curso, con la primera
+de España como medida (ahí no cambia nada; en las últimas oleadas del final, unas
+3,5 veces). El napalm, además, mejora con la tienda (antes su fuego no). Aun así el
+jugador automático con apoyo gana 5-6 de los 9 tramos del final, y sin él los 9:
+probado soltándolo solo en apuros y con todo el apoyo un 40 % más barato, y da lo
+mismo. No es el precio: es que mejorar soldados en partida rinde toda la partida y
+el apoyo una vez. Que el apoyo sea LA estrategia del final pide otra idea (por
+ejemplo, oleadas que no se puedan parar solo con la línea), no más números.
 
 **Billetes** (`premioDeTramo` en main.js): la primera victoria de cada tramo paga
 80 + 20 por cada tramo anterior (80 en Tarragona, 820 en Manaos) y la primera con
