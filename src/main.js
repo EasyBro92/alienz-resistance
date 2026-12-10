@@ -994,7 +994,29 @@ function alcanzables (soldier) {
   return propio.length ? propio : fuera
 }
 
+// Lo que tiene ENCIMA (10/12). Isidro: «hay veces que están disparando a alienz
+// que están lejos mientras los que están cerca ni los tocas». Era así:
+// `alcanzables` da el carril propio y, solo si está vacío, los de los lados; un
+// alien de su carril a treinta metros tapaba al de al lado que le mordía a dos.
+// Y el Tirador (al más duro) y el Mortero (al corro) no miraban la distancia.
+// Ahora, si hay alguno a menos de AMENAZA metros, sea del carril que sea, se le
+// dispara al más cercano de esos antes que a nada.
+const AMENAZA = 5
+
+function amenazaDe (soldier) {
+  let mejor = null
+  let dMejor = Math.min(AMENAZA, soldier.spec.range)
+  for (const z of zombies) {
+    if (z.dead || z.intocable) continue
+    const d = Math.hypot(z.mesh.position.x - soldier.px, z.z - soldier.pz)
+    if (d <= dMejor) { dMejor = d; mejor = z }
+  }
+  return mejor
+}
+
 function pickTarget (soldier) {
+  const encima = amenazaDe(soldier)
+  if (encima) return encima
   const cerca = alcanzables(soldier)
   if (!cerca.length) return null
 

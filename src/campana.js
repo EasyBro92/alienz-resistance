@@ -110,9 +110,11 @@ export const CURVA = {
   // nivel 1, Egipto–China 2, Rusia–EEUU 3, y México–Brasil justo con todo). No
   // sube en línea recta porque cada sitio pesa distinto por su forma: carriles,
   // entrada, lo lejos que nacen. Tabla en «Equilibrio medido» de CLAUDE.md.
-  vida: [2, 2, 2, 4.21, 2.55, 3.26, 3.29, 2.44, 3.01, 2.62, 2.7, 3.03, 3.19,
-    3.13, 2.68, 3.19, 3.38, 2.36, 2.65, 2.49, 3.25, 2.54, 4.16, 2.88, 3.69, 2.8,
-    2.94, 2.06, 2.97, 3.22, 2.07, 2.57, 2.79, 1.93, 2.6, 2.07, 1.7, 2.34],
+  // 10/12: todo un 20 % más (menos Marsella) al arreglar la puntería de los
+  // soldados (`amenazaDe` en main.js), que los hizo bastante más eficaces.
+  vida: [2, 2, 2, 4.21, 3.06, 3.91, 3.95, 2.93, 3.61, 3.14, 3.24, 3.64, 3.83,
+    3.76, 3.22, 3.83, 4.06, 2.83, 3.18, 2.99, 3.9, 3.05, 4.99, 3.46, 4.43, 3.36,
+    3.53, 2.47, 3.56, 3.86, 2.48, 3.08, 3.35, 2.32, 3.12, 2.48, 2.04, 2.81],
   dureza: [0.04, 0.22],
   botin: [0.75, 0.75],
   tope: 60,

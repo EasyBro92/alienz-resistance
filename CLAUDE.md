@@ -228,6 +228,15 @@ recta dejaba unos tramos imposibles y otros regalados.
 | 36 | São Paulo | gana, base 100 % y 76 % (nivel 3) | — |
 | 37 | Manaos | gana, base 52 % (nivel 3) | — |
 
+**10/12, puntería**: los soldados disparan antes al que tienen a menos de 5 m
+(`amenazaDe` en main.js), sea del carril que sea; hasta ahora uno de su carril a
+treinta metros tapaba al del carril de al lado que les mordía. Eso los hizo
+bastante más eficaces (con un nivel menos ganaban Atenas, Lagos, Chongqing y
+Manhattan) y la vida de los alienz subió un 20 % en todos los tramos menos España
+y Marsella. Comprobado en una muestra (Marsella, Atenas, Lagos, Chongqing,
+Manhattan, Santo Domingo y Manaos): con su nivel ganan, con uno menos caen. La
+tabla de abajo es de antes de ese cambio.
+
 Lo que dice: de Marsella a Bahía de Nueva York, 23 de los 26 tramos piden su
 nivel. Los que no: Pekín (con uno menos gana con la base al 18 %), Vladivostok (el
 puente de tres carriles: a este jugador un campo estrecho le sale fácil, con 12
