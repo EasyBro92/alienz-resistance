@@ -55,8 +55,12 @@ def tex_pista ():
     roja = tejar(foto('stone_pavers', 256, 0xc48a6c, 0.5))
     yy, xx = np.mgrid[0:PH_, 0:PW].astype(np.float32)
     mx, mz = xx / KX, yy / KZ
-    onda = (np.sin(mz * 1.3 + np.sin(mx * 1.1) * 1.2) > 0.3)                      # el dibujo de olas del paseo
-    a = np.where(onda[..., None], roja, clara)
+    # 11/12: las olas rojas y blancas eran inventadas (son el dibujo de Manaos y de
+    # Copacabana). El paseo del Malecón es de adoquín de hormigón claro, con
+    # franjas de adoquín rojo de lado a lado cada pocos metros y la cenefa
+    # roja a lo largo, junto al pretil y junto al césped.
+    franja = ((mz % 7.2) < 0.8) | (np.abs(mx + PX0 + 8.2) < 0.4) | (np.abs(mx + PX0 - 8.2) < 0.4)
+    a = np.where(franja[..., None], roja, clara)
     a[((mx % 0.4) < 0.03) | ((mz % 0.4) < 0.03)] *= 0.8
     a *= (0.9 + 0.16 * nube(PH_, PW, 16, 4))[..., None]
     xs = np.linspace(PX0, PX1, PW, dtype=np.float32)[None, :]
