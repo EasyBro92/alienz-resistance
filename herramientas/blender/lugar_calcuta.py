@@ -8,11 +8,12 @@
 # cielo de monzón y con llegada larga.
 #
 # Cómo está puesto. Se mira al palacio por el paseo del jardín:
-#   · EL PALACIO VA A 0,46 DE SU TAMAÑO (25,8 m hasta el Ángel; mide 56 y 103 de
-#     ancho). Iba a 0,23 para que cupiera entero jugando y se veía pequeño
-#     (Isidro, 20/10): ahora jugando se ven las alas y la base de la cúpula, y
-#     entero en la llegada. Crece desde el canto delantero del zócalo (`K_MEM`);
-#     el jardín deja libres 50 m a cada lado, así que cabe. La nave se posa delante.
+#   · EL PALACIO VA A SU TAMAÑO (11/12: 56 m hasta el Ángel). Fue a 0,23 para que
+#     cupiera entero jugando, el 20/10 a 0,46, y en la auditoría del 11/12 a su
+#     tamaño (Isidro: «intenta que sea idéntico a la realidad»): jugando se ve
+#     el pie de las alas y el pabellón, entero en la llegada. Crece desde el
+#     canto delantero del zócalo (`K_MEM`); el jardín deja libres 70 m a cada
+#     lado. La nave se posa delante.
 #   · El paseo es de gravilla rojiza con charcos (acaba de llover), entre bordillos
 #     de mármol; a los lados, césped, un estanque a la izquierda, palmeras y la
 #     estatua de bronce en su pedestal. La base alien, en un ruedo a la derecha.
@@ -186,9 +187,9 @@ suelo('GN', CESPED, PX1, JX, JZ0, JZ1, 0.0, 6.0)
 suelo('GN', GRAVA, PX0, PX1, PZ1, JZ1, 0.0, 3.0)
 suelo('GN', GRAVA, PX0, PX1, JZ0, PZ0, 0.0, 3.0)
 CAMINO = material('camino', imagen_de(GRAVA), rug=1.0)                              # encima del césped: material propio
-rect('GN', CAMINO, -40.0, 40.0, ZF + 2.0, ZF + 14.0, 0.04, 3.0)                     # la explanada de delante del palacio
+rect('GN', CAMINO, -62.0, 62.0, ZF + 2.0, ZF + 14.0, 0.04, 3.0)                     # la explanada de delante del palacio
 for s in (-1, 1):
-    rect('GN', CAMINO, min(s * 40.0, s * 46.0), max(s * 40.0, s * 46.0), JZ0 + 20.0, JZ1 - 20.0, 0.04, 3.0)
+    rect('GN', CAMINO, min(s * 66.0, s * 72.0), max(s * 66.0, s * 72.0), JZ0 + 20.0, JZ1 - 20.0, 0.04, 3.0)
 # El estanque de la izquierda, con su brocal.
 EX0, EX1, EZ0, EZ1 = -40.0, -13.0, -58.0, -8.0
 AGUA = material('agua-camino', imagen_de(GRAVA), rug=1.0)
@@ -216,7 +217,7 @@ for _ in range(26):                                                             
     arbol('EV', TRONCO, HOJAS, x, z, random.uniform(0.9, 1.4))
 for _ in range(520):
     x, z = random.uniform(-JX + 6, JX - 6), random.uniform(JZ0 + 6, JZ1 - 6)
-    if (abs(x) < 50.0 and z < 14.0) or abs(x) < 12.0 or abs(abs(x) - 43.0) < 5.0:
+    if (abs(x) < 64.0 and z < 14.0) or abs(x) < 12.0 or abs(abs(x) - 69.0) < 5.0:
         continue
     arbol('T', TRONCO, HOJAS, x, z, random.uniform(1.0, 1.8))
 # El ruedo de la base alien.
@@ -245,7 +246,7 @@ for s in (-1, 1):
 MC, HCn = 4.5, 6.0                                                                  # medio pabellón central y su alto
 MA, HA = 12.0, 4.2                                                                  # hasta donde llegan las alas, y su alto
 Y0 = Y_Z
-K_MEM = 2.0
+K_MEM = 4.09                                                                        # de 0,23 a su tamaño
 m_memorial = marca()
 viga('P', MARMOL, -MA - 2.2, MA + 2.2, ZF - FONDO - 1.0, ZF + 1.6, 0.0, Y_Z, u_m=2.0, techo=MARMOL)       # el zócalo
 for k in range(3):                                                                  # la escalinata de la entrada

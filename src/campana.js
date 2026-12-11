@@ -599,7 +599,8 @@ export const PAISES = [
         // abren al salir a la explanada.
         fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xdbe3e4, nieblaCerca: 140, nieblaLejos: 460 },
         escenario: 'bombayPuerta', suelo: 'losas', tonoSuelo: 0x9c958a, hitos: [],
-        entrada: { z: -90, fondo: 5, abanico: { ancho: 0.9, hasta: -64.5 } },
+        // 11/12: la Puerta a su tamaño (arco de 12 m) y el muelle detrás, más atrás.
+        entrada: { z: -96, fondo: 5, abanico: { ancho: 1.5, hasta: -64.5 } },
         sinPajaros: true, sinNubes: true,
         resumen: 'Otra vez de frente, pero nada de esto es como en Tarragona.',
         parte: ['Catorce millones de personas y un campamento en medio.',
@@ -627,7 +628,7 @@ export const PAISES = [
         name: 'Calcuta', llegada: 'calcuta', lugar: 'Victoria Memorial · el jardín', mapa: sitio(22.57, 88.36),
         // Hecho en Blender (herramientas/blender/lugar_calcuta.py): una tarde de monzón,
         // con el cielo gris y los charcos. Los alienz llegan en nave.
-        fondo: { hora: 'dia', cielo: 0xa9b4bd, niebla: 0xc6cdd0, nieblaCerca: 120, nieblaLejos: 430, cupula: [0x6f7b88, 0xc9ced0], sol: 0xfff0dc },
+        fondo: { hora: 'dia', cielo: 0xa9b4bd, niebla: 0xc6cdd0, nieblaCerca: 180, nieblaLejos: 600, cupula: [0x6f7b88, 0xc9ced0], sol: 0xfff0dc },
         escenario: 'calcutaMemorial', suelo: 'losas', tonoSuelo: 0xcba88a, hitos: [],
         sinPajaros: true, sinNubes: true,
         resumen: 'La MADRE del delta.',
@@ -868,7 +869,7 @@ export const PAISES = [
         name: 'Ciudad de México', llegada: 'cdmx', lugar: 'Paseo de la Reforma · glorieta del Ángel', mapa: sitio(19.43, -99.13),
         // Hecho en Blender (herramientas/blender/lugar_cdmx.py): de día, en primavera, con
         // las jacarandas en flor. LA MADRE y los suyos llegan en nave.
-        fondo: { hora: 'dia', cielo: 0x8fbdee, niebla: 0xd6dde6, nieblaCerca: 140, nieblaLejos: 470 },
+        fondo: { hora: 'dia', cielo: 0x8fbdee, niebla: 0xd6dde6, nieblaCerca: 180, nieblaLejos: 520 },
         escenario: 'cdmxReforma', suelo: 'losas', tonoSuelo: 0x8e8c8a, hitos: [],
         sinPajaros: true, sinNubes: true,
         resumen: 'La MADRE del altiplano.',

@@ -9,10 +9,12 @@
 # flor, que es cuando la ciudad se pone morada.
 #
 # Cómo está puesto. Se mira avenida arriba:
-#   · EL ÁNGEL VA A 0,56 DE SU TAMAÑO (25,9 m: la columna entera con su Victoria
-#     dorada), en su glorieta, al fondo y en el eje. Iba a 0,28 y se veía pequeño
-#     (Isidro, 20/10): la columna, la escalinata y los bronces crecen desde el
-#     centro de la glorieta (`K_ANG`), que se queda igual; la Victoria, aparte;
+#   · EL ÁNGEL VA A SU TAMAÑO (11/12: 45 m, la columna entera con su Victoria
+#     dorada), en su glorieta, al fondo y en el eje. Fue a 0,28, el 20/10 a 0,56
+#     y en la auditoría del 11/12 a su tamaño (Isidro: «intenta que sea idéntico
+#     a la realidad»): la columna, la escalinata y los bronces crecen desde el
+#     centro de la glorieta (`K_ANG`); la Victoria, aparte. La glorieta, más
+#     grande y seis metros más atrás para que su bordillo no pise el paso;
 #   · la calzada de Reforma, con su camellón; a los lados, las jacarandas, las
 #     bancas de piedra, las farolas y las estatuas de los próceres;
 #   · la base alien, en un ruedo a la derecha;
@@ -27,8 +29,8 @@ import horneado as H
 SOL = (-0.4, 0.74, 0.54)                 # mediodía de primavera: alto, algo a la izquierda y a la espalda
 iniciar('cdmx', 4029, eje=(0.0, -80.0), encendidas=0.0, reflejo=(0.1, 0.12, 0.18))
 
-ZA = -84.0                               # el Ángel
-R_GLORIETA = 13.0
+ZA = -90.0                               # el Ángel
+R_GLORIETA = 20.0
 BASE = (12.6, -44.0)
 
 # ==================================================================================
@@ -120,7 +122,8 @@ Z0, Z1 = -700.0, 500.0
 BANQ0, BANQ1 = 9.2, 26.0                                                            # la banqueta ancha, con su andador
 rect('P', PISTA, PX0, PX1, PZ0, PZ1, 0.0, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
 suelo('GN', ASFALTO, PX0, PX1, PZ1, Z1, 0.0, 4.0)
-suelo('GN', ASFALTO, PX0, PX1, ZA + R_GLORIETA + 9.0, PZ0, 0.0, 4.0)
+if ZA + R_GLORIETA + 9.0 < PZ0:                                                      # (con la glorieta grande la rotonda ya llega a la pista: al revés saldría negro)
+    suelo('GN', ASFALTO, PX0, PX1, ZA + R_GLORIETA + 9.0, PZ0, 0.0, 4.0)
 for s in (-1, 1):
     x0, x1 = min(s * BANQ0, s * BANQ1), max(s * BANQ0, s * BANQ1)
     viga('P', BANQUETA, x0, x1, -66.0, 30.0, 0.0, 0.16, u_m=3.0, techo=BANQUETA)
@@ -175,7 +178,7 @@ GLORIETA = material('glorieta', imagen_de(ASFALTO), rug=0.95)                   
 cara('GN', GLORIETA, anillo(R_GLORIETA + 9.0, 0.03), hacia=ARRIBA, baldosa=4.0)        # la rotonda, que ensancha la calzada
 torno('P', CANTERA, en(0.0, ZA), [(R_GLORIETA, 0.0), (R_GLORIETA, 0.4), (R_GLORIETA - 0.5, 0.4)], lados=N_G, u_rep=16, v_m=1.5, tapas=(False, False))
 cara('P', JARDIN, anillo(R_GLORIETA - 0.5, 0.4), hacia=ARRIBA, baldosa=6.0)
-K_ANG = 2.0
+K_ANG = 2.97                                                                        # de 0,28 a su tamaño (con la columna esbelta)
 m_angel = marca()
 # La escalinata y el basamento, con sus cuatro grupos de bronce.
 for k, (r, y) in enumerate(((5.6, 0.7), (5.0, 1.0), (4.4, 1.3), (3.8, 1.6))):
@@ -187,9 +190,10 @@ for dx, dz in ((1, 1), (1, -1), (-1, -1), (-1, 1)):
     elipsoide('EV', BRONCE, en(dx * 2.5, ZA + dz * 2.5, 3.1), (0.2, 0.2, 0.22))
 elipsoide('EV', BRONCE, en(0.0, ZA + 2.6, 2.3), (0.9, 0.6, 0.6))                       # el león, al frente
 # La columna, su capitel y la Victoria alada, dorada.
-torno('P', MARMOL, en(0.0, ZA, 4.3), [(0.85, 0.0), (0.72, 0.3), (0.66, 5.4), (0.9, 5.6), (1.05, 6.0), (1.05, 6.2)], lados=14, u_rep=4, v_m=2.0, tapas=(False, True))
+# (11/12: la columna, más alta y más fina, como la de verdad: a su tamaño la de antes era un tocón.)
+torno('P', MARMOL, en(0.0, ZA, 4.3), [(0.62, 0.0), (0.54, 0.3), (0.47, 7.6), (0.68, 7.8), (0.8, 8.2), (0.8, 8.4)], lados=14, u_rep=4, v_m=2.0, tapas=(False, True))
 crecer(m_angel, (0.0, ZA), K_ANG)
-YV = 10.5 * K_ANG
+YV = 12.7 * K_ANG
 # La Victoria es de MESHY (10/10, 30 créditos; Isidro: «haz todas estas con Meshy»):
 # la de antes eran tres bolas doradas con dos alas planas (está en el historial).
 victoria = importar(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos', 'victoria.glb'), 'VV', 2.45 * K_ANG, 0.0, ZA)

@@ -2288,8 +2288,9 @@ const AGRA_PLANOS = [
 // Calcuta (09/10): el palacio de cerca y desde abajo, con el Ángel contra el cielo
 // gris; la cámara retrocede por el paseo, entre las palmeras, subiendo a su sitio.
 const CALCUTA_PLANOS = [
-  { k: 0, pos: [3, 4.5, -40], mira: [0, 7.5, -86] },
-  { k: 0.3, pos: [2, 10, -4], mira: [0, 6.5, -84] },
+  // 11/12: el palacio a su tamaño (56 m): la postal, desde el paseo.
+  { k: 0, pos: [4, 5, 40], mira: [0, 26, -95] },
+  { k: 0.3, pos: [2, 20, 70], mira: [0, 20, -95] },
   { k: 0.56, pos: [3, 24, 46], mira: [0, 5, -70] },
   { k: 0.76, pos: [6, 36, 78], mira: [0, 5, -62] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
@@ -2402,8 +2403,9 @@ const MONTERREY_PLANOS = [
 // Guadalajara (10/10): la catedral de cerca y desde abajo, con las dos agujas
 // contra el cielo; la cámara retrocede por la plaza subiendo a su sitio.
 const GUADALAJARA_PLANOS = [
-  { k: 0, pos: [2, 3, -44], mira: [0, 8, -77] },
-  { k: 0.3, pos: [1, 9, -8], mira: [0, 6.5, -77] },
+  // 11/12: la catedral a su tamaño (65 m): la postal, desde el fondo de la plaza.
+  { k: 0, pos: [4, 4, 30], mira: [0, 30, -90] },
+  { k: 0.3, pos: [2, 18, 60], mira: [0, 22, -90] },
   { k: 0.56, pos: [2, 24, 46], mira: [0, 5, -68] },
   { k: 0.76, pos: [4, 34, 74], mira: [0, 5, -62] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
@@ -2411,8 +2413,9 @@ const GUADALAJARA_PLANOS = [
 // Ciudad de México (10/10): el Ángel de cerca y desde abajo, dorado contra el
 // cielo, entre las jacarandas; la cámara retrocede por la calzada subiendo.
 const CDMX_PLANOS = [
-  { k: 0, pos: [2, 3, -52], mira: [0, 8.5, -84] },
-  { k: 0.3, pos: [1, 9, -16], mira: [0, 7, -84] },
+  // 11/12: el Ángel a su tamaño (45 m): la postal, desde la avenida.
+  { k: 0, pos: [3, 4, 20], mira: [0, 24, -90] },
+  { k: 0.3, pos: [2, 16, 50], mira: [0, 20, -90] },
   { k: 0.56, pos: [2, 24, 44], mira: [0, 5, -72] },
   { k: 0.76, pos: [4, 34, 74], mira: [0, 5, -62] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }

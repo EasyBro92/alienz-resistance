@@ -594,7 +594,7 @@ function calcutaMemorial () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
+    lejos: 620,
     baseX: 12.6,
     baseZ: -44
   })

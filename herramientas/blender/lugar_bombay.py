@@ -8,9 +8,13 @@
 # debajo del arco, DE DÍA y con llegada larga.
 #
 # Cómo está puesto. Se mira al mar, con el arco delante:
-#   · LA PUERTA VA A LA MITAD DE SU TAMAÑO (13 m con las torrecillas; mide 26): es
-#     lo que cabe de alto al fondo de la pantalla. Cuerpo central con su arco
-#     apuntado (6 m de luz), dos alas con su arco pequeño y cuatro torrecillas.
+#   · LA PUERTA VA A SU TAMAÑO (11/12: 26 m con las torrecillas; antes a la
+#     mitad, lo que cabía de alto al fondo de la pantalla. Isidro: «intenta que
+#     sea idéntico a la realidad»): jugando se ve el arco y el pie de las
+#     torres, entera en la llegada. Cuerpo central con su arco apuntado (12 m de
+#     luz), dos alas con su arco pequeño y cuatro torrecillas. Crece desde el pie
+#     de su cara (`K_PUERTA`); el muelle se ensancha a su lado para que las alas
+#     no queden sobre el agua, y el canto del mar se va detrás de ella.
 #   · Detrás, el muelle y dos barcazas alienígenas con la rampa echada: los alienz
 #     nacen en ellas y pasan el arco en abanico (`abanico` en la misión).
 #   · A la derecha, el pretil y el mar con las lanchas de Elefanta; la base alien,
@@ -29,7 +33,10 @@ SOL = (0.45, 0.72, 0.5)                  # media mañana: alto, de la derecha (e
 iniciar('bombay', 2816, eje=(0.0, -60.0), encendidas=0.0, reflejo=(0.07, 0.11, 0.2))
 
 MUELLE = 16.0                            # el canto de la derecha: de ahí en adelante, mar
-Z_MAR = -80.0                            # y el del fondo, detrás del arco
+MUELLE_P = 36.0                          # …salvo junto a la puerta, donde el muelle se ensancha
+Z_PUERTA_M = -56.0                       # (desde aquí hasta el fondo)
+Z_MAR = -88.0                            # y el del fondo, detrás del arco
+K_PUERTA = 2.0                           # de la mitad a su tamaño
 MAR_Y = -1.8
 ZA0, ZA1 = -66.0, -74.0                  # la puerta: su cara y su espalda
 BASE = (12.6, -44.0)
@@ -202,12 +209,15 @@ config_suelo(-1500, 1500, -1500, 1500, (-90, 90), (-200, 96))
 rect('P', PISTA, PX0, PX1, PZ0, PZ1, 0.0, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
 suelo('GN', LOSAS, -24.0, PX0, Z_MAR, 100.0, 0.0, 3.2)
 suelo('GN', LOSAS, PX1, MUELLE, Z_MAR, 100.0, 0.0, 3.2)
+suelo('GN', LOSAS, MUELLE, MUELLE_P, Z_MAR, Z_PUERTA_M, 0.0, 3.2)                   # el muelle junto a la puerta
 suelo('GN', LOSAS, PX0, PX1, PZ1, 100.0, 0.0, 3.2)
 suelo('GN', LOSAS, PX0, PX1, Z_MAR, PZ0, 0.0, 3.2)
 rect('EP', MAR, -3200.0, 3200.0, -3200.0, 3200.0, MAR_Y, baldosa=48.0)
 # Los muros del muelle, hasta debajo del agua, y su pretil de balaustres.
-cara('P', SILLAR, [P(MUELLE, 100.0, MAR_Y - 1.5), P(MUELLE, Z_MAR, MAR_Y - 1.5), P(MUELLE, Z_MAR, 0.0), P(MUELLE, 100.0, 0.0)], hacia=V((1, 0, 0)), baldosa=3.0)
-cara('P', SILLAR, [P(-1500.0, Z_MAR, MAR_Y - 1.5), P(MUELLE, Z_MAR, MAR_Y - 1.5), P(MUELLE, Z_MAR, 0.0), P(-1500.0, Z_MAR, 0.0)], hacia=V((0, -1, 0)), baldosa=3.0)
+cara('P', SILLAR, [P(MUELLE, 100.0, MAR_Y - 1.5), P(MUELLE, Z_PUERTA_M, MAR_Y - 1.5), P(MUELLE, Z_PUERTA_M, 0.0), P(MUELLE, 100.0, 0.0)], hacia=V((1, 0, 0)), baldosa=3.0)
+cara('P', SILLAR, [P(MUELLE, Z_PUERTA_M, MAR_Y - 1.5), P(MUELLE_P, Z_PUERTA_M, MAR_Y - 1.5), P(MUELLE_P, Z_PUERTA_M, 0.0), P(MUELLE, Z_PUERTA_M, 0.0)], hacia=V((0, 1, 0)), baldosa=3.0)
+cara('P', SILLAR, [P(MUELLE_P, Z_PUERTA_M, MAR_Y - 1.5), P(MUELLE_P, Z_MAR, MAR_Y - 1.5), P(MUELLE_P, Z_MAR, 0.0), P(MUELLE_P, Z_PUERTA_M, 0.0)], hacia=V((1, 0, 0)), baldosa=3.0)
+cara('P', SILLAR, [P(-1500.0, Z_MAR, MAR_Y - 1.5), P(MUELLE_P, Z_MAR, MAR_Y - 1.5), P(MUELLE_P, Z_MAR, 0.0), P(-1500.0, Z_MAR, 0.0)], hacia=V((0, -1, 0)), baldosa=3.0)
 def pretil (z0, z1):
     viga('P', SILLAR, MUELLE - 0.5, MUELLE, z0, z1, 0.0, 0.3, u_m=2.0)
     viga('P', SILLAR, MUELLE - 0.45, MUELLE - 0.05, z0, z1, 0.86, 1.02, u_m=2.0)
@@ -215,9 +225,9 @@ def pretil (z0, z1):
     while z < z1:
         barra('EV', PIEDRA, P(MUELLE - 0.25, z, 0.3), P(MUELLE - 0.25, z, 0.86), 0.16)
         z += 0.6
-pretil(Z_MAR + 0.2, BASE[1] - R_BAL + 0.6)
+pretil(Z_PUERTA_M + 0.2, BASE[1] - R_BAL + 0.6)
 pretil(BASE[1] + R_BAL - 0.6, 30.0)
-for x0, x1 in ((-24.0, -14.0), (14.0, MUELLE)):                                       # y en el canto del fondo, a los lados de las barcazas
+for x0, x1 in ((-24.0, -14.0), (14.0, MUELLE_P)):                                     # y en el canto del fondo, a los lados de las barcazas
     viga('P', SILLAR, x0, x1, Z_MAR, Z_MAR + 0.5, 0.0, 0.95, u_m=2.0)
 
 # El baluarte de la base alien, que sale del muelle.
@@ -253,6 +263,7 @@ for z in (-2.0, -22.0, -40.0):                                                  
 # 3. LA PUERTA DE LA INDIA
 # ==================================================================================
 ZC = (ZA0 + ZA1) / 2
+m_puerta = marca()
 def arco_apuntado (medio, y_arranque, y_clave, n=7):
     """Medio arco apuntado, de derecha a izquierda (antihorario visto de frente)."""
     der = [(medio * math.cos(t) ** 0.8, y_arranque + (y_clave - y_arranque) * math.sin(t) ** 0.9) for t in np.linspace(0, math.pi / 2, n)]
@@ -286,7 +297,8 @@ for s in (-1, 1):
     torno('P', BASALTO, en(s * (MC + 2 * MA), ZC), [(0.8, 0.0), (0.76, HA + 0.6), (0.95, HA + 0.8), (0.6, HA + 1.5), (0.0, HA + 1.9)], lados=8, u_rep=3, v_m=3.2, tapas=(False, False))
 # La inscripción sobre el arco, a bulto, y el escalón de la puerta.
 cara('EP', SOMBRA, [P(-2.6, ZA0 + 0.03, 8.8), P(2.6, ZA0 + 0.03, 8.8), P(2.6, ZA0 + 0.03, 9.5), P(-2.6, ZA0 + 0.03, 9.5)], hacia=V((0, -1, 0)))
-print('PUERTA', HC + 2.95, 'm; luz del arco 6 m')
+crecer(m_puerta, (0.0, ZA0), K_PUERTA)
+print('PUERTA', (HC + 2.95) * K_PUERTA, 'm; luz del arco', 6 * K_PUERTA, 'm; espalda en', ZA0 - (ZA0 - ZA1) * K_PUERTA)
 
 # ==================================================================================
 # 4. LAS BARCAZAS ALIENÍGENAS Y LAS LANCHAS
@@ -325,8 +337,10 @@ def lancha (grupo, x, z, giro, largo=11.0):
     for px in (-a_ * 0.55, a_ * 0.5):
         for pz in (-b * 0.9, b * 0.9):
             barra(grupo, BLANCO, g(px, pz, MAR_Y + 1.1), g(px, pz, MAR_Y + 3.0), 0.08)
-for z in (-8.0, -24.0, -62.0, -72.0):
+for z in (-8.0, -24.0):
     lancha('EV', MUELLE + 3.6 + random.uniform(0, 1.0), z, math.pi / 2 + random.uniform(-0.1, 0.1))
+for z in (-64.0, -76.0):
+    lancha('EV', MUELLE_P + 3.6 + random.uniform(0, 1.0), z, math.pi / 2 + random.uniform(-0.1, 0.1))
 for _ in range(46):
     x, z = random.uniform(40.0, 900.0), random.uniform(-700.0, 300.0)
     lancha('T', x, z, random.uniform(0, 6.28), random.uniform(8.0, 16.0))

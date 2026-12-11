@@ -10,11 +10,12 @@
 # a MEDIA TARDE, con luz dorada.
 #
 # Cómo está puesto:
-#   · LA CATEDRAL VA A 0,44 DE SU TAMAÑO (28 m hasta la punta de las agujas; mide
-#     65). Iba a 0,2 para que cupiera entera jugando y se veía pequeña (Isidro,
-#     20/10): ahora jugando se ve la portada y el arranque de las torres, y entera
-#     en la llegada. Crece desde el pie de la portada (`K_CAT`): la puerta, por
-#     donde salen, no se mueve.
+#   · LA CATEDRAL VA A SU TAMAÑO (11/12: 65 m hasta la punta de las agujas y
+#     48 de fachada). Fue a 0,2 para que cupiera entera jugando, el 20/10 a 0,44
+#     y en la auditoría del 11/12 a su tamaño (Isidro: «intenta que sea idéntico
+#     a la realidad»): jugando se ve la portada, entera en la llegada. Crece desde
+#     el pie de la portada (`K_CAT`). La puerta, en proporción a la de verdad
+#     (5,4 × 9,8 m: a la escala vieja medía 12 de ancho).
 #   · Los alienz nacen dentro y salen por la puerta (2,4 m) en abanico (`abanico`).
 #   · La plaza de cantera con naranjos, bancos y farolas; a la izquierda el
 #     quiosco de hierro de la Plaza de Armas; la base alien en un ruedo a la derecha.
@@ -35,7 +36,7 @@ MF = 2.6                                 # media portada (entre torres)
 MT = 1.15                                # media torre
 XT = MF + MT                             # el eje de cada torre
 H_CUERPO, H_TORRE = 5.4, 7.6
-PUERTA, H_PUERTA = 1.2, 3.0
+PUERTA, H_PUERTA = 0.55, 2.0
 Y_ATRIO = 0.0
 BASE = (12.6, -44.0)
 
@@ -226,14 +227,18 @@ for i in range(28):
 def cara_tex (mat, a_, b, y0, y1, u0, u1, v0, v1, hacia):
     cara('P', mat, [P(a_[0], a_[1], y0), P(b[0], b[1], y0), P(b[0], b[1], y1), P(a_[0], a_[1], y1)], uvs=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)], hacia=hacia)
 u_de = lambda x: (x + MF) / (2 * MF)
-K_CAT = 2.2
+K_CAT = 4.9                                                                         # de 0,2 a su tamaño
 m_catedral = marca()
 # La portada, en tres trozos: la puerta queda abierta de verdad.
 cara_tex(PORTADA, (-MF, ZF), (-PUERTA, ZF), 0.0, H_CUERPO, 0.0, u_de(-PUERTA), 0.0, 1.0, V((0, -1, 0)))
 cara_tex(PORTADA, (PUERTA, ZF), (MF, ZF), 0.0, H_CUERPO, u_de(PUERTA), 1.0, 0.0, 1.0, V((0, -1, 0)))
 cara_tex(PORTADA, (-PUERTA, ZF), (PUERTA, ZF), H_PUERTA, H_CUERPO, u_de(-PUERTA), u_de(PUERTA), H_PUERTA / H_CUERPO, 1.0, V((0, -1, 0)))
 extruido('P', CANTERA, en(0.0, ZF - 0.15), [(-MF, H_CUERPO), (MF, H_CUERPO), (0.0, H_CUERPO + 1.3)], 0.3, baldosa=2.0)     # el frontón
-cara('EP', NEGRO, [P(0.5 * math.cos(a_), ZF + 0.02, H_CUERPO + 0.42 + 0.5 * math.sin(a_)) for a_ in np.linspace(0, 2 * math.pi, 12, endpoint=False)], hacia=V((0, -1, 0)))   # el reloj
+RELOJ = material('reloj', color=(0.78, 0.74, 0.62), rug=0.6)
+cara('EP', NEGRO, [P(0.36 * math.cos(a_), ZF + 0.02, H_CUERPO + 0.42 + 0.36 * math.sin(a_)) for a_ in np.linspace(0, 2 * math.pi, 16, endpoint=False)], hacia=V((0, -1, 0)))   # el reloj: el aro
+cara('EP', RELOJ, [P(0.3 * math.cos(a_), ZF + 0.03, H_CUERPO + 0.42 + 0.3 * math.sin(a_)) for a_ in np.linspace(0, 2 * math.pi, 16, endpoint=False)], hacia=V((0, -1, 0)))   # y la esfera clara (negra entera, a su tamaño, era un boquete)
+barra('EP', NEGRO, P(0.0, ZF + 0.04, H_CUERPO + 0.42), P(0.0, ZF + 0.04, H_CUERPO + 0.66), 0.025)
+barra('EP', NEGRO, P(0.0, ZF + 0.04, H_CUERPO + 0.42), P(0.16, ZF + 0.04, H_CUERPO + 0.42), 0.025)
 # Las dos torres: el fuste cuadrado y, encima, la aguja de azulejo sobre su tambor.
 for s in (-1, 1):
     x = s * XT
@@ -261,10 +266,10 @@ cara('EP', NEGRO, [P(-PUERTA, ZF, H_PUERTA), P(PUERTA, ZF, H_PUERTA), P(PUERTA, 
 cara('EP', NEGRO, [P(-PUERTA, ZF, 0.01), P(PUERTA, ZF, 0.01), P(PUERTA, ZF - 5.0, 0.01), P(-PUERTA, ZF - 5.0, 0.01)], hacia=ARRIBA)
 for x, y, r in ((-0.6, 1.0, 0.34), (0.5, 2.0, 0.26), (0.1, 0.5, 0.2)):
     cara('EP', BRILLO_HONDO if r > 0.3 else VERDE, [P(x + r * math.cos(a_), ZF - 1.86, y + r * 0.8 * math.sin(a_)) for a_ in np.linspace(0, 2 * math.pi, 9, endpoint=False)], hacia=V((0, -1, 0)))
-for k in range(5):
-    x = -1.0 + k * 0.5
-    barra('EV', RESINA, P(x, ZF - 0.6, 0.05), P(x * 2.2 + random.uniform(-0.3, 0.3), ZF + random.uniform(3.0, 7.0), 0.04), 0.2)
 crecer(m_catedral, (0.0, ZF), K_CAT)
+for k in range(5):                                                                   # las raíces de resina, DESPUÉS de crecer (crecidas eran vigas de 30 m)
+    x = -2.4 + k * 1.2
+    barra('EV', RESINA, P(x, ZF - 0.6, 0.05), P(x * 1.6 + random.uniform(-0.3, 0.3), ZF + random.uniform(3.0, 7.0), 0.04), 0.2)
 # La reja del atrio, a los lados de la entrada (desde las torres ya crecidas).
 REJA_X0 = (XT + MT) * K_CAT + 0.6
 for s in (-1, 1):
@@ -283,10 +288,10 @@ m_sagrario = marca()                                                            
 caja('T', CANTERA, MF + 2 * MT + 0.4, 12.0, ZF - 10.0, ZF - 1.0, 0.0, 4.4, techo=PIEDRA, baldosa=2.4)
 torno('T', AGUJA, en(8.4, ZF - 5.6, 4.4), [(2.0, 0.0), (2.0, 0.8), (1.5, 1.8), (0.5, 2.5), (0.0, 2.7)], lados=12, u_rep=12, v_m=1.0, tapas=(False, False))
 crecer(m_sagrario, (0.0, ZF), K_CAT)
-caja('T', CANTERA, 34.0, 56.0, -60.0, -20.0, 0.0, 5.0, techo=AZOTEA, baldosa=2.4)                        # el Palacio de Gobierno
-caja('T', CANTERA, -10.0, 10.0, ZF - 70.0, ZF - 50.0, 0.0, 5.4, techo=AZOTEA, baldosa=2.4)               # el Teatro Degollado, detrás
-for x in np.arange(-8.0, 8.1, 2.0):
-    barra('T', PIEDRA, P(float(x), ZF - 49.6, 0.0), P(float(x), ZF - 49.6, 4.2), 0.5)
+caja('T', CANTERA, 70.0, 140.0, -60.0, 0.0, 0.0, 16.0, techo=AZOTEA, baldosa=2.4)                       # el Palacio de Gobierno, a su tamaño
+caja('T', CANTERA, -32.0, 32.0, ZF - 260.0, ZF - 190.0, 0.0, 24.0, techo=AZOTEA, baldosa=2.4)            # el Teatro Degollado, detrás de la nave
+for x in np.arange(-26.0, 26.1, 4.0):
+    barra('T', PIEDRA, P(float(x), ZF - 189.0, 0.0), P(float(x), ZF - 189.0, 18.0), 1.6)
 suelo('G', LOSA, -PL, PL, -200.0, PLZ0, 0.0, 2.4)                                                         # la cruz de plazas, por detrás
 suelo('G', SOLAR, -1500.0, -PL, -1500.0, 1500.0, 0.0, 8.0)
 suelo('G', SOLAR, PL, 1500.0, -1500.0, 1500.0, 0.0, 8.0)
