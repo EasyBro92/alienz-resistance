@@ -448,9 +448,10 @@ export const PAISES = [
         escenario: 'atenasAcropolis', suelo: 'losas', tonoSuelo: 0xb39c82, hitos: [],
         // Salen del Partenón: nacen dentro, sobre el pozo, y vienen deprisa hasta
         // el pórtico. Las columnas del centro (las mismas del guion de Blender,
-        // las dos filas) las esquivan: cada carril pasa por su hueco.
-        entrada: { z: -84, fondo: 6 },
-        columnas: [-4.5, -1.5, 1.5, 4.5].flatMap(x => [{ x, z: -62.95, radio: 1.5 }, { x, z: -66.15, radio: 1.5 }]),
+        // las dos filas) las esquivan. 11/12: el Partenón a su tamaño; los ejes
+        // a 4,3 m, y los alienz pasan por los huecos de x = 0 y ±4,3.
+        entrada: { z: -94, fondo: 6 },
+        columnas: [-6.435, -2.145, 2.145, 6.435].flatMap(x => [{ x, z: -63.36, radio: 1.8 }, { x, z: -67.93, radio: 1.8 }]),
         // `cupula`: el cielo de la partida, del mismo atardecer que el del vuelo;
         // `sol`: la luz naranja sobre soldados y alienz.
         fondo: { hora: 'ocaso', cielo: 0xd9a27c, niebla: 0xe6b796, nieblaCerca: 150, nieblaLejos: 470, cupula: [0x8f84b4, 0xf2aa7a], sol: 0xffc890 },

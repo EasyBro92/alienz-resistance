@@ -371,7 +371,7 @@ function atenasAcropolis () {
     sinSombra: true,
     sinCalzada: true,
     lejos: 470,
-    hueco: { x: 7.6, zFondo: -62.0, zBorde: -60.6, hondo: -1.15 },
+    hueco: { x: 7.6, zFondo: -62.0, zBorde: -60.1, hondo: -1.64 },   // 11/12: los escalones del Partenón a su tamaño
     baseX: 13.2,
     baseZ: -47
   })

@@ -11,12 +11,14 @@
 # Cómo está puesto. Se mira al ESTE, con el sol poniéndose a la espalda: la
 # fachada oeste del Partenón —las ocho columnas y el frontón— queda de frente y
 # dorada, al fondo del campo.
-#   · EL PARTENÓN VA A 0,7 DE SU TAMAÑO, y no es capricho. Con la cámara del juego
-#     en un móvil, lo que hay al fondo solo enseña sus primeros trece metros de
-#     alto (medido: el horizonte queda por encima del borde de la pantalla). A su
-#     tamaño se verían ocho fustes y nada más; a 0,7 cabe entero, con el frontón,
-#     que es lo que lo hace el Partenón. Y de eje a eje de columna quedan 3 m:
-#     los cinco carriles pasan por los cinco huecos del centro.
+#   · EL PARTENÓN VA A SU TAMAÑO (11/12: 31 m de frente y 14 de alto con el
+#     frontón; de eje a eje de columna, 4,3 m). Fue a 0,7 para que cupiera entero
+#     jugando, frontón incluido; en la auditoría del 11/12 Isidro pidió que cada
+#     mapa sea «idéntico a la realidad»: jugando se ven la columnata y los
+#     escalones, y entero en la llegada, como el resto de monumentos. Se
+#     construye con las medidas de antes y `crecer` lo lleva a K_PARTENON desde
+#     el canto del estilóbato (la cara no se mueve). Los alienz pasan por los
+#     tres huecos del centro (x = 0 y ±4,3); los carriles de ±2,4 se apartan.
 #   · Los alienz nacen DENTRO, sobre un pozo de resina verde donde estuvo la
 #     estatua, cruzan el pórtico y la columnata y bajan los tres escalones
 #     (`entrada`, `columnas` y `hueco` en el juego, con estos mismos números).
@@ -181,7 +183,9 @@ print('TEXTURAS', round(time.time() - H.E.t0, 1), 's')
 # ==================================================================================
 # 2. EL PARTENÓN
 # ==================================================================================
-PASO = 3.0                               # de eje a eje de columna
+K_PARTENON = 1.43                        # de 0,7 a su tamaño (11/12)
+m_partenon = marca()
+PASO = 3.0                               # de eje a eje de columna (luego, ×K_PARTENON)
 XS8 = [-10.5, -7.5, -4.5, -1.5, 1.5, 4.5, 7.5, 10.5]
 XS6 = XS8[1:-1]
 ZT = -62.0                               # el canto del estilóbato, hacia el campo
@@ -328,6 +332,9 @@ for i in range(9):                                                              
 for lado in (-1, 1):                                                             # y su resplandor al pie de los muros
     cara('EP', VERDE, [P(lado * 7.4, Z_CELLA1 - 1.0, YS + 0.25), P(lado * 7.4, Z_CELLA1 - 14, YS + 0.25), P(lado * 7.4, Z_CELLA1 - 14, YS + 0.5), P(lado * 7.4, Z_CELLA1 - 1.0, YS + 0.5)], hacia=V((-lado, 0, 0)))
 
+crecer(m_partenon, (0.0, ZT), K_PARTENON)                                       # todo el templo, desde el canto del estilóbato
+print('PARTENON', round(2 * MX * K_PARTENON, 1), 'm de frente,', round((ZT - ZB) * K_PARTENON, 1), 'de largo; el pozo en z =', round(ZT + (POZO[1] - ZT) * K_PARTENON, 1))
+
 # ==================================================================================
 # 3. LA PISTA Y LO QUE LA ACOMPAÑA
 # ==================================================================================
@@ -431,7 +438,7 @@ for _ in range(46):
     bloque('EV', MARMOL_L, en(random.uniform(-7.2, 7.2), random.uniform(-58, 8), 0.0, random.uniform(0, 3), (random.uniform(-0.2, 0.2), random.uniform(-0.2, 0.2))),
            (random.uniform(0.12, 0.26), random.uniform(0.1, 0.22), random.uniform(0.06, 0.14)), mella=0.2)
 
-comprobar_paso(('E', 'EP', 'P', 'EV'), salvo=('marmol-liso',), z_lejos=-60.5)
+comprobar_paso(('E', 'EP', 'P', 'EV'), salvo=('marmol-liso',), z_lejos=-60.0)     # el escalón de abajo, ya crecido, acaba en -60,4
 
 # ==================================================================================
 # 4. LA MESETA, LOS PROPILEOS Y LA ROCA
