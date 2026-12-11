@@ -5,7 +5,7 @@ import { FIELD, carrilAbierto, estrecharCampo } from './config.js'
 import { texturasDelSuelo } from './systems/texturas.js'
 import { bake } from './assets.js'
 import { BIOMAS, FLORA, HITOS, RESTOS, baseAlien } from './biomas.js'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { cargadorGLTF } from './gltf.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { apagarEmision, brilla } from './systems/resplandor.js'
 import { crearRelieve } from './relieve.js'
@@ -1662,7 +1662,7 @@ export function createWorld (canvas) {
   // cargan la primera vez que hacen falta y luego solo se enseñan o esconden.
   // Por nombre, el juego encuentra lo que tiene que moverse: el público
   // (publico_0…2, cada grupo con su ritmo) y los platillos (platillo_0…).
-  const cargadorArenas = new GLTFLoader().setDRACOLoader(
+  const cargadorArenas = cargadorGLTF().setDRACOLoader(
     new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`).setDecoderConfig({ type: 'wasm' })
   )
   const arenas = new Map()

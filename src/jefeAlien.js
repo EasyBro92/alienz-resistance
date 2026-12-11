@@ -15,7 +15,7 @@
 // pantalla encima o empieza una misión, el bucle se para.
 
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { cargadorGLTF } from './gltf.js'
 
 const CAPAS_ENCIMA = ['mapa-capa', 'pais-capa', 'tienda-capa', 'enemigos-capa', 'ajustes-capa']
 
@@ -142,7 +142,7 @@ export function crearJefeAlien (contenedor) {
   ojos.position.set(0, 2.95, 0.3)
   jefe.add(ojos)
 
-  new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/jefe-alien.glb`).then(gltf => {
+  cargadorGLTF().loadAsync(`${import.meta.env.BASE_URL}models/jefe-alien.glb`).then(gltf => {
     const m = gltf.scene
     m.traverse(o => {
       if (!o.isMesh) return

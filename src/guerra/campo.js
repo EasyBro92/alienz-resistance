@@ -18,7 +18,7 @@
 
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { cargadorGLTF } from '../gltf.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { bake, buildDefensaMesh } from '../assets.js'
 import { texturasDelSuelo } from '../systems/texturas.js'
@@ -178,7 +178,7 @@ export function crearCampo (lienzo) {
   async function ponerMapa (nombre) {
     const esPrueba = nombre === 'prueba'
     if (esPrueba && !prueba) {
-      const cargador = new GLTFLoader().setDRACOLoader(
+      const cargador = cargadorGLTF().setDRACOLoader(
         new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`).setDecoderConfig({ type: 'wasm' }))
       const gltf = await cargador.loadAsync(`${import.meta.env.BASE_URL}models/lugar-prueba.glb`)
       prueba = gltf.scene

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import fs from 'node:fs'
 import path from 'node:path'
+import { comprimirModelos } from './herramientas/comprimir-modelos.mjs'
 
 // Guardar capturas del juego en disco, SOLO en desarrollo.
 //
@@ -39,6 +40,16 @@ const guardarFotos = () => ({
   }
 })
 
+// Comprimir los modelos de `dist/models` al acabar de construir (11/12/2026).
+// Solo la copia que se publica: los de `public/models` se quedan como salen de
+// Blender y Meshy, que es lo que saben leer las herramientas. Ver
+// `herramientas/comprimir-modelos.mjs`.
+const comprimirAlPublicar = () => ({
+  name: 'comprimir-modelos',
+  apply: 'build',
+  async closeBundle () { await comprimirModelos(path.resolve('dist/models')) }
+})
+
 export default defineConfig({
   base: './',
   // Firebase en su propio trozo con nombre, para poder dejarlo fuera de la precarga.
@@ -52,6 +63,7 @@ export default defineConfig({
   },
   plugins: [
     guardarFotos(),
+    comprimirAlPublicar(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],

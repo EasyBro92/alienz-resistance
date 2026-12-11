@@ -12,7 +12,7 @@
 // soldado enseña la suya (`ARMA`) y esconde las demás.
 
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { cargadorGLTF } from '../gltf.js'
 import { clone as clonarConHuesos } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { createHealthBar } from '../entities/healthbar.js'
 
@@ -35,7 +35,7 @@ const VELOCIDAD = { correr: 1.7, trote: 1.15, agachado: 0.75, gatear: 0.42 }
 
 let molde = null
 export function cargarSoldadoPrueba () {
-  molde ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/prueba-soldado.glb`)
+  molde ??= cargadorGLTF().loadAsync(`${import.meta.env.BASE_URL}models/prueba-soldado.glb`)
   return molde
 }
 

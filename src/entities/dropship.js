@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { cargadorGLTF } from '../gltf.js'
 import { FIELD } from '../config.js'
 import { brilla, apagarEmision } from '../systems/resplandor.js'
 
@@ -353,7 +353,7 @@ export function createDropship (alFase) {
   //
   // El relevo es por indice, asi que la nave que ya este en el aire no cambia
   // a media bajada: la siguiente llamada a vestir() elige de la lista nueva.
-  const cargador = new GLTFLoader()
+  const cargador = cargadorGLTF()
   // Cascos que terminaron de bajar con la nave en el aire: se ponen en la
   // siguiente llegada, no en mitad de la bajada.
   const pendientes = []

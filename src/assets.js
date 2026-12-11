@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { brilla, apagarEmision } from './systems/resplandor.js'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { cargadorGLTF } from './gltf.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { crearCuerpo, crearManosDePiezas } from './entities/cuerpo.js'
 import { ATAQUES, PASOS } from './entities/gestos.js'
@@ -89,7 +89,7 @@ export function cambiarSexo (key) {
   return todos[key]
 }
 
-const loader = new GLTFLoader()
+const loader = cargadorGLTF()
 const cache = new Map()
 
 // El .glb entero, no solo la escena: los modelos con esqueleto traen las
@@ -3463,7 +3463,7 @@ const moldesDefensa = new Map()
 
 function moldeDefensa (nombre) {
   if (!cargadorDefensas) {
-    cargadorDefensas = new GLTFLoader().setDRACOLoader(
+    cargadorDefensas = cargadorGLTF().setDRACOLoader(
       new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`).setDecoderConfig({ type: 'wasm' }))
   }
   if (!moldesDefensa.has(nombre)) {
