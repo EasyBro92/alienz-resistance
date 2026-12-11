@@ -2395,7 +2395,7 @@ const SEATTLE_PLANOS = [
 // la cámara baja por la plaza hasta su sitio.
 const MONTERREY_PLANOS = [
   { k: 0, pos: [70, 30, 130], mira: [-60, 60, -400] },
-  { k: 0.3, pos: [50, 40, 120], mira: [0, 22, -90] },
+  { k: 0.3, pos: [50, 40, 120], mira: [0, 36, -90] },   // 11/12: el Faro a su tamaño (70 m)
   { k: 0.56, pos: [24, 44, 104], mira: [0, 6, -72] },
   { k: 0.76, pos: [5, 36, 78], mira: [0, 5, -62] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }

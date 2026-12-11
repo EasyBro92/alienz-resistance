@@ -9,11 +9,11 @@
 # Silla recortado contra el cielo en la llegada.
 #
 # Cómo está puesto. Se mira al sur, hacia el Faro:
-#   · EL FARO VA A LA MITAD DE SU TAMAÑO (35 m): es una losa naranja y nada más,
-#     así que no hace falta verlo entero para saber qué es. Jugando llena el
-#     centro del fondo hasta salirse por arriba; entero, con su láser verde, en
-#     la llegada.
-#   · A su izquierda, la catedral (también a la mitad: se ve su cuerpo bajo); la
+#   · EL FARO VA A SU TAMAÑO (11/12: 70 m; antes a la mitad. Isidro: «intenta
+#     que sea idéntico a la realidad»): una losa naranja de 7 × 2 m. Jugando
+#     llena el centro del fondo hasta salirse por arriba; entero, con su láser
+#     verde, en la llegada.
+#   · A su izquierda, la catedral (también a su tamaño desde el 11/12); la
 #     explanada de losas claras con franjas rojas, jardineras y palmeras; la base
 #     alien en un ruedo a la derecha.
 #   · Solo en el vuelo: la plaza entera, la ciudad y el Cerro de la Silla.
@@ -28,7 +28,7 @@ SOL = (0.5, 0.42, 0.76)                   # recién salido: bajo, a la espalda y
 iniciar('monterrey', 3827, eje=(0.0, -80.0), encendidas=0.0, reflejo=(0.3, 0.2, 0.16))
 
 FARO = (3.0, -90.0)                      # el pie del Faro
-FA, FG, FH = 3.1, 0.5, 35.0              # medio ancho, medio grueso y alto
+FA, FG, FH = 3.5, 1.0, 70.0              # medio ancho, medio grueso y alto
 BASE = (12.6, -44.0)
 
 # ==================================================================================
@@ -301,19 +301,22 @@ for i in range(28):
 # ==================================================================================
 fx, fz = FARO
 viga('P', CANTERA, fx - FA - 2.4, fx + FA + 2.4, fz - 3.0, fz + 3.0, 0.0, 0.5, u_m=2.0, techo=CANTERA)   # su peana
-viga('P', FARO_M, fx - FA, fx + FA, fz - FG, fz + FG, 0.5, FH, u_m=4.0, v_rep=8.0, techo=FARO_M)
-viga('P', FARO_M, fx - FA, fx - FA + 1.0, fz + FG, fz + FG + 1.6, 0.5, 9.0, u_m=4.0, v_rep=2.0, techo=FARO_M)  # el contrafuerte del pie
+viga('P', FARO_M, fx - FA, fx + FA, fz - FG, fz + FG, 0.5, FH, u_m=4.0, v_rep=16.0, techo=FARO_M)
+viga('P', FARO_M, fx - FA, fx - FA + 1.4, fz + FG, fz + FG + 2.4, 0.5, 18.0, u_m=4.0, v_rep=4.0, techo=FARO_M)  # el contrafuerte del pie
 cubo('EP', LASER, P(fx, fz, FH + 0.3), (1.0, 0.5, 0.5))                                                    # el cañón del láser
 barra('CP', LASER, P(fx, fz, FH + 0.3), P(fx - 900.0, fz + 500.0, FH + 160.0), 0.9)                         # y su rayo, que barre la ciudad
 print('FARO', FH, 'm')
 # La catedral, a la izquierda: el cuerpo con su portada y la torre.
-CX0, CX1, CZ = -34.0, -14.0, -84.0
+CX1, CZ = -14.0, -84.0
+m_cat = marca()                                                                       # 11/12: a su tamaño, el doble que antes, desde su esquina de delante
+CX0 = -34.0
 cara('E', CATEDRAL, [P(CX0, CZ, 0.0), P(CX1, CZ, 0.0), P(CX1, CZ, 14.0), P(CX0, CZ, 14.0)], uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], hacia=V((0, -1, 0)))
 caja('E', CANTERA, CX0, CX1, CZ - 34.0, CZ - 0.05, 0.0, 14.0, techo=AZOTEA, baldosa=4.0)
 viga('E', CANTERA, CX0 - 5.0, CX0 + 1.0, CZ - 6.0, CZ + 0.4, 0.0, 26.0, u_m=4.0, v_rep=4.0, techo=CANTERA)       # la torre del campanario
 torno('EV', PIEDRA, en(CX0 - 2.0, CZ - 2.8, 26.0), [(2.6, 0.0), (2.6, 3.0), (2.0, 4.6), (0.8, 6.0), (0.0, 6.6)], lados=8, tapas=(False, False))
 barra('EV', ORO, P(CX0 - 2.0, CZ - 2.8, 32.6), P(CX0 - 2.0, CZ - 2.8, 34.6), 0.14)
 torno('EV', PIEDRA, en((CX0 + CX1) / 2, CZ - 22.0, 14.0), [(5.0, 0.0), (5.0, 2.0), (4.4, 4.4), (2.6, 6.2), (0.0, 7.0)], lados=12, tapas=(False, False))   # la cúpula del crucero
+crecer(m_cat, (CX1, CZ), 1.6)
 # La fuente de la Vida, a la derecha: el vaso y el grupo de bronce.
 QX, QZ = 26.0, -84.0
 torno('P', CANTERA, en(QX, QZ), [(9.0, 0.0), (9.0, 0.7), (8.4, 0.7), (8.4, 0.3)], lados=24, u_rep=10, v_m=1.5, tapas=(False, False))
