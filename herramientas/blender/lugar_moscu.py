@@ -9,9 +9,12 @@
 # «la señal sale de debajo del Kremlin»: los alienz salen DE DEBAJO de la catedral.
 #
 # Cómo está puesto:
-#   · SAN BASILIO VA A 0,55 DE SU TAMAÑO (25,6 m; mide 47). Iba a 0,27 para que
-#     cupiera entera jugando, y se veía de juguete (20/10): ahora jugando se ve
-#     su parte baja con las torres, y entera en la llegada.
+#   · SAN BASILIO VA A SU TAMAÑO (11/12: 47 m y 41 de planta). Fue a 0,27 para
+#     que cupiera entera jugando, el 20/10 a 0,55 y en la auditoría del 11/12 a
+#     su tamaño (Isidro: «intenta que sea idéntico a la realidad»): jugando se
+#     ve su parte baja con las torres, y entera en la llegada. La plaza se
+#     ensancha a 62 m (la de verdad mide 70) y la muralla se corta antes de
+#     llegar a ella, como en la bajada de Vasilevski.
 #   · Delante se abre una rampa de ±7,6 que baja 4,6 m a una boca a oscuras bajo
 #     la catedral (`hueco` y `entrada`, como en Gizeh): por ahí sube LA MADRE.
 #   · El adoquín con la nieve pisada; a la derecha la muralla del Kremlin, el
@@ -35,12 +38,12 @@ HONDO = 4.6
 # pequeños». San Basilio pasa de 0,27 a 0,55 de su tamaño (`K_SB`) y retrocede
 # para que su frente siga detrás de la boca del túnel; la muralla, los GUM, el
 # Museo, la Spásskaya y lo de dentro del Kremlin, también más altos.
-K_SB = 2.0                               # San Basilio, el doble que antes
-ZC = -92.0                               # el centro de la catedral (antes -86: con el doble de planta, el frente pisaba la boca)
+K_SB = 3.7                               # San Basilio a su tamaño (11/12)
+ZC = -100.6                              # el centro de la catedral: su frente, detrás de la boca del túnel
 ALTO_MURO = 12.0                         # la muralla del Kremlin (antes 7)
 ALTO_GUM = 16.0                          # los GUM y el Museo (antes 9 y 9,6)
 BASE = (12.6, -44.0)
-MURALLA = 21.0                           # la cara de la muralla del Kremlin, a la derecha
+MURALLA = 26.0                           # la cara de la muralla del Kremlin, a la derecha
 
 # ==================================================================================
 # 1. TEXTURAS Y MATERIALES
@@ -261,8 +264,8 @@ def almenas (z0, z1, x, y):
         bloque('EV', ROJO_L, en(x, z + 0.5, y), (0.7, 0.9, 1.3), mella=0.0)
         z += 1.9
 z = 60.0
-while z > -116.0:                                                                    # la muralla del Kremlin, a tramos (de una pieza salía negra)
-    z1 = max(-116.0, z - 30.0)
+while z > -104.0:                                                                    # la muralla del Kremlin, a tramos (de una pieza salía negra)
+    z1 = max(-104.0, z - 30.0)
     g = 'P' if z1 > -96.0 and z < 30.0 else 'T'
     caja(g, MURO_K, MURALLA, MURALLA + 3.0, z1 + 0.2, z - 0.2, -0.1, ALTO_MURO, techo=NIEVE, baldosa=4.0)
     if g == 'P':
@@ -284,7 +287,7 @@ torno('P', GRANITO_R, en(BASE[0], BASE[1]), [(5.15, -0.1), (5.15, 0.4), (4.7, 0.
 RUEDO = material('ruedo', imagen_de(ADOQUIN), rug=0.95)
 cara('P', RUEDO, [P(BASE[0] + 4.7 * math.cos(2 * math.pi * i / 28), BASE[1] + 4.7 * math.sin(2 * math.pi * i / 28), 0.04) for i in range(28)], hacia=ARRIBA, baldosa=3.0)
 # Los GUM, a la izquierda: la galería larga, con sus torrecillas.
-GX = -30.0
+GX = -36.0
 z = 70.0
 while z > -110.0:
     z1 = max(-110.0, z - 36.0)
@@ -334,7 +337,7 @@ for x, z, m, alto in ((70.0, -30.0, 6.4, 9.6), (86.0, -10.0, 5.8, 8.6), (74.0, 6
 torno('T', BLANCO, en(104.0, -36.0), [(2.7, 0.0), (2.4, 16.0), (1.9, 16.6), (1.8, 27.0), (1.4, 27.8), (1.3, 35.0)], lados=8, tapas=(False, False))
 torno('T', ORO, en(104.0, -36.0, 35.0), [(1.1, 0.0), (1.8, 0.6), (1.8, 1.4), (1.4, 2.2), (0.6, 3.0), (0.0, 4.0)], lados=10, tapas=(False, False))
 caja('T', FACHADAS[0], 60.0, 140.0, 40.0, 58.0, 0.0, 10.0, techo=AZOTEA)
-for z0, z1 in ((60.0, 230.0), (-320.0, -116.0)):                                     # el resto de la muralla y sus torres
+for z0, z1 in ((60.0, 230.0), (-320.0, -128.0)):                                     # el resto de la muralla y sus torres
     z = z0
     while z < z1:
         caja('T', MURO_K, MURALLA, MURALLA + 3.0, z + 0.2, min(z1, z + 34.0) - 0.2, -0.1, ALTO_MURO, techo=NIEVE, baldosa=4.0)

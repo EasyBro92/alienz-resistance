@@ -14,9 +14,11 @@
 # Cómo está puesto ahora:
 #   · LA CÁMARA DE ESTE MAPA VA MÁS BAJA (`picado: 18` en el escenario; lo normal
 #     son 25). Con eso al fondo caben 27 m de alto en vez de 13, y se ve cielo;
-#   · EL CRISTO VA A 0,69 DE SU TAMAÑO (26 m con el pedestal) y es un modelo de
-#     MESHY (herramientas/blender/modelos/cristo.glb). Está en su plazoleta, tres
-#     metros por debajo del mirador, al final de una escalinata;
+#   · EL CRISTO VA A SU TAMAÑO (11/12: 38 m con el pedestal y 28 de mano a mano;
+#     antes a 0,69. Isidro: «intenta que sea idéntico a la realidad») y es un
+#     modelo de MESHY (herramientas/blender/modelos/cristo.glb). Está en su
+#     plazoleta, tres metros por debajo del mirador, al final de una escalinata;
+#     jugando se le ve hasta los brazos, entero en la llegada;
 #   · la terraza: losas de granito de foto, cada una de su tono, con la cenefa
 #     de olas de piedra portuguesa de las aceras de Río a los lados;
 #   · lo típico: el tren rojo del Corcovado en su apeadero, la bandera, el
@@ -339,7 +341,7 @@ for i in range(2, len(plaza) - 1):                                              
 # mucho, pero la cara y las manos seguían siendo sencillas (está en el historial
 # de git). El modelo trae su pedestal; va en un grupo `vert`: conserva su textura
 # y le cae la luz del sitio en los vértices.
-ALTO_CRISTO = 26.0
+ALTO_CRISTO = 38.0                                                                  # 30 de estatua y 8 de pedestal
 cristo = importar(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos', 'cristo.glb'), 'KV', ALTO_CRISTO, 0.0, ZC)
 cristo.data.transform(M.Translation((0, 0, Y_PLAZA)))
 vs = np.array([v.co[:] for v in cristo.data.vertices])

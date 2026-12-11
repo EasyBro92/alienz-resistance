@@ -11,8 +11,11 @@
 # Cómo está puesto. Se mira ensenada adentro:
 #   · la calzada, con su doble raya amarilla y la escarcha;
 #   · a la izquierda, el quitamiedos, la escollera y el agua con los hielos a la
-#     deriva; a la derecha, los tótems, la vía con el tren del Alaska Railroad
-#     parado (azul y amarillo) y la ladera de abetos;
+#     deriva; a la derecha, los carteles del mirador de Beluga Point (el panel
+#     marrón de los parques, bajo su tejadillo, y el verde de la carretera), la
+#     vía con el tren del Alaska Railroad parado (azul y amarillo) y la ladera
+#     de abetos. (Hasta el 11/12 había dos tótems: en la carretera de Seward no
+#     hay ninguno; los de verdad están en el sureste de Alaska, a mil kilómetros.)
 #   · al fondo, y alrededor en la llegada, las montañas nevadas cayendo al agua.
 
 import os, sys, math, random
@@ -96,20 +99,14 @@ def tex_vagon (base, raya):
     a[112:] *= 0.5
     return guardar(f'vagon-{int(base[2] * 100)}', np.clip(a, 0, 1), 88)
 
-def tex_totem ():
-    """Un tótem: caras apiladas, en rojo, negro y turquesa sobre el cedro."""
-    a = np.tile(foto('plywood', 64, 0x9a6a44, 0.6), (4, 1, 1))
-    for k in range(4):
-        y0 = k * 64
-        a[y0 + 6:y0 + 10] = (0.06, 0.05, 0.05)
-        for cx in (18, 46):                                              # los ojos
-            a[y0 + 16:y0 + 30, cx - 9:cx + 9] = (0.06, 0.05, 0.05)
-            a[y0 + 19:y0 + 27, cx - 6:cx + 6] = (0.86, 0.84, 0.76)
-            a[y0 + 21:y0 + 25, cx - 2:cx + 2] = (0.06, 0.05, 0.05)
-        a[y0 + 36:y0 + 44, 20:44] = random.choice(((0.6, 0.1, 0.07), (0.08, 0.4, 0.42)))   # el pico o la nariz
-        a[y0 + 48:y0 + 56, 10:54] = (0.6, 0.1, 0.07)
-        a[y0 + 51:y0 + 53, 12:52] = (0.86, 0.84, 0.76)
-    return guardar('totem', np.clip(a, 0, 1), 88)
+def tex_cartel (nombre, fondo, letra, renglones):
+    """Un cartel de carretera: el fondo, el ribete y unos renglones de letra (de
+    lejos, la letra es una raya; no hace falta escribirla)."""
+    a = lienzo(64, 128, fondo)
+    a[2:4, 2:126] = letra; a[60:62, 2:126] = letra; a[2:62, 2:4] = letra; a[2:62, 124:126] = letra
+    for k, (y, ancho) in enumerate(renglones):
+        a[y:y + 6, 12:12 + ancho] = letra
+    return guardar(nombre, np.clip(a, 0, 1), 88)
 
 PISTA = material('pista', tex_pista(), rug=0.95)
 ASFALTO = material('asfalto', de_polyhaven('asphalt_02', 512, 0x8a8782, 0.6), rug=0.95)
@@ -119,7 +116,13 @@ ROCA = material('roca', de_polyhaven('rock_face_03', 512, 0x7c7a7a, 0.6), rug=1.
 MONTE_C = material('ladera-abetos', de_polyhaven('sparse_grass', 512, 0x6a6e4e, 0.5), rug=1.0)
 ENSENADA = material('ensenada', tex_ensenada(), rug=0.1)
 VAGON = material('vagon', tex_vagon((0.06, 0.14, 0.4), (0.9, 0.66, 0.08)), rug=0.5)
-TOTEM = material('totem', tex_totem(), rug=0.9)
+# Los tótems que hubo aquí tiraban seis veces del azar; se tira lo mismo sin
+# usarlo, o los montes y los abetos salen de otra forma (salió un cerro tapando
+# media carretera).
+for _ in range(4):
+    random.choice(((0.6, 0.1, 0.07), (0.08, 0.4, 0.42)))
+CARTEL_V = material('cartel-verde', tex_cartel('cartel-verde', (0.02, 0.26, 0.12), (0.9, 0.92, 0.88), ((12, 70), (26, 96), (40, 58))), rug=0.6)
+CARTEL_M = material('cartel-marron', tex_cartel('cartel-marron', (0.28, 0.17, 0.08), (0.86, 0.8, 0.62), ((10, 92), (22, 104), (34, 80), (46, 98))), rug=0.8)
 # OJO: los colores lisos van en LINEAL.
 ACERO = material('acero', color=(0.3, 0.31, 0.33), rug=0.4)
 AZUL_T = material('azul-tren', color=(0.02, 0.06, 0.24), rug=0.5)
@@ -127,7 +130,6 @@ AMARILLO = material('amarillo', color=(0.8, 0.45, 0.03), rug=0.5)
 NEGRO = material('negro', color=(0.012, 0.012, 0.014))
 VIDRIO = material('vidrio', color=(0.03, 0.04, 0.05), rug=0.2)
 MADERA = material('madera', color=(0.14, 0.08, 0.04), rug=0.9)
-ROJO_T = material('rojo-totem', color=(0.36, 0.05, 0.03), rug=0.8)
 HIELO = material('hielo', color=(0.74, 0.8, 0.86), rug=0.5)
 RESINA = material('resina', color=(0.02, 0.03, 0.022), rug=0.5)
 VERDE = material('brillo-verde', color=(0.25, 1.0, 0.45), emite=2.2)
@@ -200,13 +202,20 @@ def vagon (z0, largo=22.0, loco=False):
 vagon(-56.0, 18.0, loco=True)
 vagon(-75.0); vagon(-98.0); vagon(-121.0)
 vagon(24.0); vagon(1.0, 20.0)                                                       # y dos coches sueltos, más acá
-# Los tótems, junto al arcén.
-def totem (x, z, alto=5.6):
-    torno('P', TOTEM, en(x, z), [(0.5, 0.0), (0.46, alto)], lados=10, u_rep=2.0, v_m=alto / 1.0, tapas=(False, True))
-    cara('EV', ROJO_T, [P(x - 2.0, z, alto * 0.74), P(x + 2.0, z, alto * 0.74), P(x + 1.7, z, alto * 0.74 + 0.9), P(x - 1.7, z, alto * 0.74 + 0.9)], hacia=V((0, -1, 0)))   # las alas del cuervo
-    cara('EV', ROJO_T, [P(x - 2.0, z + 0.03, alto * 0.74), P(x - 1.7, z + 0.03, alto * 0.74 + 0.9), P(x + 1.7, z + 0.03, alto * 0.74 + 0.9), P(x + 2.0, z + 0.03, alto * 0.74)], hacia=V((0, 1, 0)))
-for z in (-12.0, -27.0):
-    totem(9.6, z, random.uniform(5.0, 6.2))
+# El mirador de Beluga Point, junto al arcén: el panel marrón de los parques,
+# bajo su tejadillo, y el cartel verde de la carretera.
+def panel (x, z):
+    for dz in (-1.2, 1.2):
+        barra('EV', MADERA, P(x, z + dz, 0.0), P(x, z + dz, 2.3), 0.12)
+    cara('P', CARTEL_M, [P(x - 0.05, z + 1.1, 0.9), P(x - 0.05, z - 1.1, 0.9), P(x - 0.05, z - 1.1, 2.0), P(x - 0.05, z + 1.1, 2.0)], uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], hacia=V((-1, 0, 0)))
+    cara('EV', MADERA, [P(x - 0.6, z + 1.5, 2.25), P(x - 0.6, z - 1.5, 2.25), P(x + 0.4, z - 1.5, 2.6), P(x + 0.4, z + 1.5, 2.6)], hacia=V((-0.3, 0, 1)))
+def cartel_verde (x, z):
+    for dz in (-0.9, 0.9):
+        barra('EV', ACERO, P(x, z + dz, 0.0), P(x, z + dz, 3.4), 0.07)
+    cara('P', CARTEL_V, [P(x - 0.05, z + 1.3, 2.1), P(x - 0.05, z - 1.3, 2.1), P(x - 0.05, z - 1.3, 3.4), P(x - 0.05, z + 1.3, 3.4)], uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], hacia=V((-1, 0, 0)))
+panel(9.8, -12.0)
+cartel_verde(9.8, -27.0)
+random.uniform(5.0, 6.2); random.uniform(5.0, 6.2)                                  # (el azar de los tótems; ver arriba)
 # El ruedo de la base alien: un paso a nivel de tablones, sobre la vía.
 TABLONES = material('tablones', de_polyhaven('plywood', 256, 0x7a5a3c, 0.6), rug=0.95)
 torno('P', TABLONES, en(BASE[0], BASE[1]), [(5.1, -0.1), (5.1, 0.3), (4.8, 0.3)], lados=28, u_rep=10, v_m=1.5, tapas=(False, True))

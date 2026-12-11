@@ -2325,8 +2325,9 @@ const CHONGQING_PLANOS = [
 // Moscú (10/10): San Basilio de cerca, con sus cúpulas contra el cielo; la cámara
 // retrocede por la plaza subiendo a su sitio.
 const MOSCU_PLANOS = [
-  { k: 0, pos: [3, 3.5, -40], mira: [0, 8.5, -86] },
-  { k: 0.3, pos: [2, 10, -6], mira: [0, 7, -86] },
+  // 11/12: San Basilio a su tamaño (47 m): la postal, desde la plaza.
+  { k: 0, pos: [4, 4, 10], mira: [0, 26, -100] },
+  { k: 0.3, pos: [2, 16, 40], mira: [0, 22, -100] },
   { k: 0.56, pos: [3, 24, 46], mira: [0, 5, -72] },
   { k: 0.76, pos: [5, 34, 74], mira: [0, 5, -64] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
@@ -2450,7 +2451,7 @@ const PUERTOPLATA_PLANOS = [
 // Río (10/10): el Cristo de cerca y desde abajo, con los brazos abiertos contra
 // el cielo; la cámara retrocede por la terraza, sube y se abre a la bahía.
 const RIO_PLANOS = [
-  { k: 0, pos: [5, 16, -62], mira: [0, 18, -100] },
+  { k: 0, pos: [5, 14, -38], mira: [0, 22, -100] },   // 11/12: el Cristo a su tamaño (38 m)
   { k: 0.3, pos: [2, 9, -22], mira: [0, 11, -100] },
   { k: 0.56, pos: [3, 30, 50], mira: [0, 4, -100] },
   { k: 0.76, pos: [6, 32, 76], mira: [0, 5, -66] },
