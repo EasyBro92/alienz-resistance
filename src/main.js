@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import './style.css'
-import { FIELD, BASE, NIVELES, SOLDIERS, DEFENSES, STRIKES, ZOMBIES, ECONOMY, carrilAbierto, carrilesAbiertos, estrecharCampo, entrarPorElFondo } from './config.js'
+import { FIELD, BASE, NIVELES, SOLDIERS, DEFENSES, STRIKES, ZOMBIES, ECONOMY, CORAZA, carrilAbierto, carrilesAbiertos, estrecharCampo, entrarPorElFondo } from './config.js'
 import { createWorld, rowZ, laneX } from './world.js'
 import { createSoldier, upgradeCost, NIVEL_MAXIMO, muzzleWorld, ejectorWorld, ponerVecinos, ponerEnemigos } from './entities/soldier.js'
 // El invitado del cooperativo crea copias de los huéspedes que le manda el
@@ -16,7 +16,7 @@ import { crearCuenta, haySesionGuardada } from './systems/cuenta.js'
 import { createAmbient } from './systems/ambient.js'
 import { createAudio } from './audio.js'
 import { crearVoces } from './systems/voces.js'
-import { sexoDe, precargarSoldados } from './assets.js'
+import { sexoDe, precargarSoldados, vestirCoraza } from './assets.js'
 import { fpsGuardado, ponerFps } from './systems/fps.js'
 import { createUI, devolucion } from './ui.js'
 import { crearGuia } from './guia.js'
@@ -212,7 +212,8 @@ const guia = crearGuia(() => ({
   soldados: soldiers.length,
   monedas: economy.pickups.length,
   recolector: economy.autoCollect,
-  apoyoListo: ui.catalog.some(c => c.type === 'strike' && economy.coins >= c.cost && !((recargas.get(c.key)?.resto ?? 0) > 0))
+  apoyoListo: ui.catalog.some(c => c.type === 'strike' && economy.coins >= c.cost && !((recargas.get(c.key)?.resto ?? 0) > 0)),
+  coraza: zombies.some(z => z.coraza > 0 && z.z > -40)
 }))
 
 economy.onChange(v => ui.setCoins(v))
@@ -493,7 +494,7 @@ function useStrike (item, point) {
       if (z.intocable) continue
       const d = z.mesh.position.distanceTo(donde)
       if (d > radio) continue
-      z.hurt(dano * fuerte * (1 - (d / radio) * 0.45), 1)
+      z.hurt(dano * fuerte * (1 - (d / radio) * 0.45), 1, true)
     }
   }
   const quemado = (donde, radio) => marcas.poner(donde.x, donde.z, 'quemado', radio * 1.5)
@@ -1056,7 +1057,7 @@ function splashDamage (center, radius, amount, pierce) {
   for (const z of zombies) {
     if (z.dead || z.intocable) continue
     if (z.mesh.position.distanceTo(center) > radius) continue
-    z.hurt(amount, pierce)
+    z.hurt(amount, pierce, true)
   }
 }
 
@@ -1072,7 +1073,7 @@ function danoEnEstela (centro, radio, largo, amount, pierce) {
     const dz = p.z - centro.z
     const detras = Math.abs(p.x - centro.x) <= radio * 0.85 && dz < 0 && dz > -largo
     if (!cerca && !detras) continue
-    z.hurt(amount * (cerca ? 1 : Math.max(0.35, 1 + dz / largo)), pierce)
+    z.hurt(amount * (cerca ? 1 : Math.max(0.35, 1 + dz / largo)), pierce, true)
   }
 }
 
@@ -1127,7 +1128,7 @@ function soldierFire (soldier, target) {
   }
 
   const shots = spec.pellets ?? 1
-  target.hurt(soldier.damage * shots, pierce)   // la salpicadura la pone el bucle, al acusar el golpe
+  target.hurt(soldier.damage * shots, pierce, !!spec.flame)   // la salpicadura la pone el bucle, al acusar el golpe
 
   // Arquero: la flecha se queda clavada y el huésped cojea.
   if (spec.clava) target.frenar(spec.clava.factor, spec.clava.dura)
@@ -1168,7 +1169,7 @@ function soldierFire (soldier, target) {
     for (const z of zombies) {
       if (z === target || z.dead || z.lane !== target.lane) continue
       if (z0 - z.z > spec.range || z.z > z0) continue
-      z.hurt(soldier.damage, pierce)
+      z.hurt(soldier.damage, pierce, true)
       prender(z)
     }
     prender(target)
@@ -1304,7 +1305,7 @@ function updateBrasas (dt) {
       if (dx * dx + dz * dz > b.radio * b.radio) continue
       // El fuego ignora el blindaje: es lo que hace del lanzallamas la respuesta
       // a los Encostrados y lo que justifica sus doscientas de biomasa.
-      z.hurt(b.daño * dt, 1)
+      z.hurt(b.daño * dt, 1, true)
       prender(z)
     }
     if (Math.random() < dt * 9) effects.smoke(b.malla.position, 1, 0x3a3632)
@@ -1871,8 +1872,22 @@ function simulate (dt) {
       if (z.golpeNuevo) {
         z.golpeNuevo = false
         const alto = 0.55 + (z.spec.scale ?? 1) * 0.5
+        // Contra la coraza la bala rebota: salta resina verde, no sangre.
         effects.burst(tmpB.set(z.mesh.position.x, alto, z.mesh.position.z),
-          0xc0402f, 2 + Math.round(z.golpeFuerza * 5), 0.5 + z.golpeFuerza * 0.7)
+          z.coraza > 0 ? 0xb8ffd0 : 0xc0402f, 2 + Math.round(z.golpeFuerza * 5), 0.5 + z.golpeFuerza * 0.7)
+      }
+
+      // La coraza, rota: estalla en esquirlas verdes y el bicho queda al aire.
+      if (z.corazaRota) {
+        z.corazaRota = false
+        z.quitarCoraza?.()
+        z.quitarCoraza = null
+        const alto = 0.8 + (z.spec.scale ?? 1) * 0.6
+        effects.burst(tmpB.set(z.mesh.position.x, alto, z.mesh.position.z), 0xb8ffd0, 22, 2.4)
+        effects.burst(tmpB, 0x2f9a58, 12, 1.6)
+        audio.mordisco('baba', z.mesh.position.x / 7)
+        effects.floatText(z.mesh.position.clone().setY(alto + 1), 'CORAZA ROTA', '#b8ffd0', 56)
+        guia.hecho('coraza')
       }
 
       if (attacking) {
@@ -3040,6 +3055,7 @@ function win () {
 // México ni con todo al máximo basta: ahí la llave es jugar mejor.
 function consejoDerrota (i) {
   if (i < 3) return 'Coloca antes y no dejes un carril vacío: los primeros alienz marcan la partida.'
+  if ((nivelActivo()?.paisIndice ?? 0) >= CORAZA.desdePais) return 'Las balas no rompen la coraza verde: lleva Mortero, Misilera o Lanzallamas y guarda el apoyo para los acorazados.'
   if (i < 29) return 'Mejora el daño y la cadencia de tus soldados en la Tienda: cada tramo pide un nivel más que el anterior.'
   return 'Ya no basta con mejorar: guarda el apoyo para las últimas oleadas, pon defensas y mejora en partida.'
 }
@@ -3098,6 +3114,19 @@ function limpiarPartida () {
   ui.closeInspector()
 }
 
+// La coraza de resina (ver `CORAZA` en config.js): solo en la campaña (y su
+// cooperativo), del tercer acto en adelante, y a los grandes.
+function acorazar (z) {
+  if (dueloEnCurso || retoEnCurso) return
+  const pais = nivelActivo()?.paisIndice ?? -1
+  const parte = CORAZA.quien[z.key]
+  if (!parte || pais < CORAZA.desdePais) return
+  if (z.key === 'armored' && pais < CORAZA.encostradosDesde) return
+  z.corazaMax = z.coraza = z.maxHp * parte
+  z.bar.coraza(1)
+  z.quitarCoraza = vestirCoraza(z.mesh, z.bar.group)
+}
+
 function alAparecer (z) {
   // Visto queda: su ficha de Enemigos deja de ser una silueta (`vistos.js`).
   if (marcarVisto(z.key)) {
@@ -3111,6 +3140,7 @@ function alAparecer (z) {
   z.suelo = alturaBajoElPie(z)
   z.mesh.position.y = z.suelo
   marcarBrillo(z.mesh)
+  acorazar(z)
   scene.add(z.mesh)
   sombraSoloDeLoGrande(z.mesh)
   zombies.push(z)

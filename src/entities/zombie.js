@@ -1,7 +1,7 @@
 import { buildZombieMesh } from '../assets.js'
 import { laneX } from '../world.js'
 import { createHealthBar } from './healthbar.js'
-import { FIELD } from '../config.js'
+import { FIELD, CORAZA } from '../config.js'
 
 let nextId = 1
 
@@ -156,7 +156,30 @@ export async function createZombie (key, spec, lane, waveScale = 1) {
       this.tLastre = Math.max(this.tLastre, dura)
     },
 
-    hurt (amount, pierce = 0) {
+    // La coraza de resina (ver `CORAZA` en config.js): la pone `acorazar` al
+    // nacer; mientras le quede, las balas pasan a medias y solo lo que revienta
+    // o quema (`rompe`) la va gastando.
+    coraza: 0,
+    corazaMax: 0,
+    corazaRota: false,
+
+    hurt (amount, pierce = 0, rompe = false) {
+      if (this.coraza > 0) {
+        // Lo que le quita a la coraza este golpe, y lo que sobra si la rompe
+        // (devuelto a daño normal: la proporción inversa).
+        const k = rompe ? CORAZA.revienta : CORAZA.balas
+        const gasta = Math.min(this.coraza, amount * k)
+        this.coraza -= gasta
+        amount -= gasta / k
+        if (this.coraza <= 0.0001) { this.coraza = 0; this.corazaRota = true }
+        this.bar.coraza(this.coraza / this.corazaMax)
+        if (amount <= 0) {
+          this.golpe = GOLPE_DURA
+          this.golpeFuerza = 0.3
+          this.golpeNuevo = true
+          return 0
+        }
+      }
       // El blindaje reduce el daño salvo que el arma perfore.
       const armor = (this.spec.armor ?? 0) * (1 - pierce)
       const real = amount * (1 - armor)

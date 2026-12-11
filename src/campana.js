@@ -112,9 +112,13 @@ export const CURVA = {
   // entrada, lo lejos que nacen. Tabla en «Equilibrio medido» de CLAUDE.md.
   // 10/12: todo un 20 % más (menos Marsella) al arreglar la puntería de los
   // soldados (`amenazaDe` en main.js), que los hizo bastante más eficaces.
+  // 11/12: del tercer acto en adelante (tramo 22) un 8 % menos, porque desde
+  // Rusia los grandes traen la coraza de resina (`CORAZA` en config.js), y un
+  // 8 % más en Novosibirsk, Anchorage, Ciudad de México y Manaos, que el
+  // jugador automático perdía con todo al máximo aun sin coraza.
   vida: [2, 2, 2, 4.21, 3.06, 3.91, 3.95, 2.93, 3.61, 3.14, 3.24, 3.64, 3.83,
-    3.76, 3.22, 3.83, 4.06, 2.83, 3.18, 2.99, 3.9, 3.05, 4.99, 3.46, 4.43, 3.36,
-    3.53, 2.47, 3.56, 3.86, 2.48, 3.08, 3.35, 2.32, 3.12, 2.48, 2.04, 2.81],
+    3.76, 3.22, 3.83, 4.06, 2.83, 3.18, 2.99, 3.9, 3.05, 4.59, 2.93, 4.08, 2.84,
+    3.25, 2.27, 3.28, 3.55, 2.28, 2.4, 3.08, 2.13, 2.87, 2.28, 1.88, 2.19],
   dureza: [0.04, 0.22],
   botin: [0.75, 0.75],
   tope: 60,

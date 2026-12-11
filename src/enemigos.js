@@ -18,6 +18,7 @@
 
 import * as THREE from 'three'
 import { buildZombieMesh } from './assets.js'
+import { CORAZA } from './config.js'
 
 const ROL = {
   walker: 'Fase inicial',
@@ -34,8 +35,10 @@ const ROL = {
 const hex = n => '#' + n.toString(16).padStart(6, '0')
 
 // Lo que tiene de especial, en etiquetas cortas.
-function dones (spec) {
+function dones (spec, clave) {
   const d = []
+  // La coraza de resina del tercer acto (11/12; ver `CORAZA` en config.js).
+  if (CORAZA.quien[clave] && (clave !== 'armored' || CORAZA.encostradosDesde < 99)) d.push('Coraza desde Rusia')
   if (spec.armor) d.push(`Blindaje ${Math.round(spec.armor * 100)} %`)
   if (spec.rangedAttack) d.push(`Ataca a ${spec.rangedAttack} m`)
   if (spec.salta) d.push('Salta barreras')
@@ -80,7 +83,7 @@ function fichaHuesped (zombies, textos, claves, visto = () => true) {
         ]
       : ['Vida', 'Velocidad', 'Daño', 'Botín'].map(n => [n, 0, 0, '?']),
     texto: clave => visto(clave) ? (textos[clave] ?? '') : 'Todavía no te la has encontrado. Su ficha se abre la primera vez que la veas en una partida.',
-    dones: (spec, clave) => visto(clave) ? dones(spec) : [],
+    dones: (spec, clave) => visto(clave) ? dones(spec, clave) : [],
     pieTexto: (k, N) => k < N - 1 ? 'Desliza la carta hacia la izquierda para pasar la página.' : 'Última forma confirmada. Desliza a la derecha para volver.',
     async construir (clave, spec) {
       const malla = await buildZombieMesh(clave, spec)

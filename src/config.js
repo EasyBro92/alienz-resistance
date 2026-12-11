@@ -403,6 +403,29 @@ export const UPGRADES = {
 // El 2026-09-21, a petición: los pequeños (Portador, Corredor, Sembrador,
 // Saltador) un 10% más rápidos y los grandes (Encostrado, Coloso,
 // Revientaesporas, LA MADRE) un 15% más duros. Ese orden sí cambia a propósito.
+// La CORAZA DE RESINA (11/12/2026). Isidro pidió que al final de la campaña ya no
+// bastara con mejorar a los soldados y hubiera que «buscar alguna estrategia».
+// Medido el 10/12: el apoyo no compensaba nunca, porque una mejora dura toda
+// la partida y un avión se gasta en un momento; ni abaratándolo un 40 %. Así
+// que en vez de tocar números se le da al apoyo algo que SOLO él (y lo que
+// revienta o quema) sabe hacer: desde `desdePais` los grandes llegan con una
+// costra de resina (su vida es `quien[forma]` veces la del bicho) que hay que
+// romper antes de hacerle nada: las balas la gastan despacio (`balas`: la
+// parte de su daño que le quitan) y las explosiones y el fuego deprisa
+// (`revienta`) —apoyo aéreo, granada, bombardeo, misil, dron, minas, Mortero,
+// Misilera, Claire, Lanzallamas y la carga—; lo que sobra al romperla, al bicho.
+// Primera prueba: balas al 20 % que no la gastaban, y también los Encostrados
+// (que ya llevan blindaje): el jugador automático perdía los 16 tramos del
+// tercer acto con estrategia y sin ella. Era un muro, no una estrategia.
+export const CORAZA = {
+  desdePais: 8,           // Rusia: el tercer acto, «La traición»
+  encostradosDesde: 99,   // nunca, de momento
+  quien: { tank: 0.5, boss: 0.35, armored: 0.3 },
+  balas: 0.5,
+  revienta: 3,
+  ...(import.meta.env?.DEV && typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('alienz-coraza') ?? '{}') : {})
+}
+
 export const ZOMBIES = {
   walker: {
     name: 'Portador', hp: 26, speed: 3.75, damage: 18, attackRate: 1.3,

@@ -50,6 +50,9 @@ export const apoyoDe = n => APOYO_EN.filter(([desde]) => desde <= n).at(-1)[1]
 export default async ({ evaluar, espera, recargar }) => {
   await evaluar(`__zr.desbloquearTodo()`)
   await evaluar(process.env.CURVA ? `localStorage.setItem('alienz-curva', ${JSON.stringify(process.env.CURVA)})` : `localStorage.removeItem('alienz-curva')`)
+  // `CORAZA='{"balas":0.4}'` prueba otros números de la coraza de resina (config.js);
+  // `CORAZA='{"desdePais":99}'` la quita. `LISTO=1`: el jugador juega contra ella.
+  await evaluar(process.env.CORAZA ? `localStorage.setItem('alienz-coraza', ${JSON.stringify(process.env.CORAZA)})` : `localStorage.removeItem('alienz-coraza')`)
   const total = await evaluar(`return __zr.niveles.length`)
   const lista = process.env.NIVELES ? process.env.NIVELES.split(',').map(Number) : [...Array(total).keys()]
   const veces = Number(process.env.VECES ?? 1)
@@ -67,7 +70,7 @@ export default async ({ evaluar, espera, recargar }) => {
       await recargar()
       await espera(600)
       await evaluar(`await fetch('/herramientas/navegador/jugador.js').then(r => r.text()).then(eval)`)
-      const r = await evaluar(`return JSON.stringify(await __jugar(${n}, { arsenal: ${JSON.stringify(forzado ?? arsenalDe(n))}, apoyo: ${JSON.stringify(process.env.APOYO ? apoyoDe(n) : [])} }))`)
+      const r = await evaluar(`return JSON.stringify(await __jugar(${n}, { arsenal: ${JSON.stringify(forzado ?? arsenalDe(n))}, apoyo: ${JSON.stringify(process.env.APOYO ? apoyoDe(n) : [])}, listo: ${!!process.env.LISTO} }))`)
       const d = JSON.parse(r)
       if (!d.gana && d.base > 0) d.nombre = (d.nombre + ' (tiempo)').slice(0, 16)
       console.log(`${String(d.nivel).padStart(2)} ${d.nombre.padEnd(16)} ${d.gana ? 'GANA  ' : 'PIERDE'} m${nivel} base ${String(d.base).padStart(3)} %  oleada ${d.oleada}/${d.de}  ${String(d.t).padStart(4)} s  1er daño ${String(d.primerDaño ?? '-').padStart(4)}  vivos ${String(d.vivos).padStart(5)}  sold ${String(d.soldados).padStart(2)} bajas ${String(d.bajas).padStart(2)} encima ${String(d.encima).padStart(2)} % mej ${String(d.mejoras).padStart(2)} apoyo ${String(d.apoyos).padStart(2)}  sobran ${String(d.sobran).padStart(4)}  ${Object.entries(d.compras).map(([k, c]) => k + '×' + c).join(' ')}`)

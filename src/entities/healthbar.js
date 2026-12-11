@@ -2,6 +2,7 @@ import * as THREE from 'three'
 
 const BAR_GEO = new THREE.PlaneGeometry(1, 0.2)
 const MARCO_GEO = new THREE.PlaneGeometry(1.1, 0.32)
+const CAPA_GEO = new THREE.PlaneGeometry(1, 0.12)
 
 // Distancia a la que la barra se ve a su tamaño nominal. Más cerca se encoge y
 // más lejos se agranda, de forma que en pantalla mide SIEMPRE lo mismo.
@@ -30,10 +31,19 @@ export function createHealthBar (width = 1, y = 2) {
   const fill = new THREE.Mesh(BAR_GEO, new THREE.MeshBasicMaterial({
     color: 0x5fd97a, depthTest: false, transparent: true
   }))
+  // La coraza de resina (11/12): una tira verde pálida ENCIMA de la barra, que
+  // se gasta con las explosiones. Mientras la tenga, la barra se ve siempre,
+  // aunque no le hayan tocado: así se sabe de lejos a quién hay que reventar.
+  const capa = new THREE.Mesh(CAPA_GEO, new THREE.MeshBasicMaterial({
+    color: 0xb8ffd0, depthTest: false, transparent: true
+  }))
+  capa.position.y = 0.26
+  capa.visible = false
   marco.renderOrder = 9
   back.renderOrder = 10
   fill.renderOrder = 11
-  group.add(marco, back, fill)
+  capa.renderOrder = 12
+  group.add(marco, back, fill, capa)
   group.position.y = y
   group.visible = false
 
@@ -41,6 +51,7 @@ export function createHealthBar (width = 1, y = 2) {
   // que se vea que ha PASADO algo, y no solo que hay menos verde que antes.
   let golpe = 0
   let ratio = 1
+  let costra = 0
 
   return {
     group,
@@ -49,10 +60,20 @@ export function createHealthBar (width = 1, y = 2) {
       const v = Math.max(0, Math.min(1, r))
       if (v < ratio - 0.0001) golpe = 1
       ratio = v
-      group.visible = v < 0.999
+      group.visible = v < 0.999 || costra > 0
       fill.scale.x = v
       fill.position.x = -(1 - v) / 2
       fill.material.color.setHex(v > 0.55 ? 0x5fd97a : v > 0.25 ? 0xf0c445 : 0xe8523f)
+    },
+
+    coraza (r) {
+      const v = Math.max(0, Math.min(1, r))
+      if (v < costra - 0.0001) golpe = 1
+      costra = v
+      capa.visible = v > 0
+      capa.scale.x = v
+      capa.position.x = -(1 - v) / 2
+      group.visible = ratio < 0.999 || v > 0
     },
 
     face (camera, dt = 0) {

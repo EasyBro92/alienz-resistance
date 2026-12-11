@@ -25,9 +25,13 @@
 // microtareas) los alienz y los soldados no llegan a nacer —se crean con promesas
 // que pasan por el cargador de modelos— y se mide un campo vacío.
 
-window.__jugar = async (nivel, { arsenal = ['archer'], apoyo = [], cobra = 1.5, ahorra = 90, mejora = true, tope = 1100, dt = 1 / 40 } = {}) => {
+window.__jugar = async (nivel, { arsenal = ['archer'], apoyo = [], listo = false, cobra = 1.5, ahorra = 90, mejora = true, tope = 1100, dt = 1 / 40 } = {}) => {
   const z = window.__zr
-  const { SOLDIERS, BASE, STRIKES } = await import('/src/config.js')
+  const { SOLDIERS, BASE, STRIKES, CORAZA } = await import('/src/config.js')
+  // Desde Rusia hay coraza de resina (11/12): quien juega con cabeza lo sabe y
+  // valora el doble lo que revienta o quema (solo si `listo`, para poder medir
+  // también al que no se entera).
+  const conCoraza = listo && (z.niveles[nivel].paisIndice ?? 0) >= CORAZA.desdePais
   let apoyos = 0
   const espera = ms => new Promise(r => setTimeout(r, ms))
   z.start(nivel); await espera(1200); z.start(nivel)
@@ -40,7 +44,7 @@ window.__jugar = async (nivel, { arsenal = ['archer'], apoyo = [], cobra = 1.5, 
   // si llega lejos, si atraviesa el caparazón o si revienta en corro. No es una
   // cuenta fina: es lo que hace que, pudiendo pagar un Fusilero, nadie siga
   // comprando Arqueros (que es lo que hacía la primera versión de este jugador).
-  const vale = s => s.damage * s.fireRate * (s.pellets ?? 1) * (0.6 + 0.4 * Math.min(s.range, 20) / 20) * (1 + 0.5 * (s.armorPierce ?? 0)) * (s.splash ? 1.5 : 1)
+  const vale = s => s.damage * s.fireRate * (s.pellets ?? 1) * (0.6 + 0.4 * Math.min(s.range, 20) / 20) * (1 + 0.5 * (s.armorPierce ?? 0)) * (s.splash ? 1.5 : 1) * (conCoraza && (s.splash || s.flame) ? 2 : 1)
   const lista = arsenal.map(k => ({ key: k, type: 'soldier', cost: SOLDIERS[k].cost, spec: SOLDIERS[k], vale: vale(SOLDIERS[k]) })).sort((a, b) => b.vale - a.vale)
   const barata = [...lista].sort((a, b) => a.cost - b.cost)[0]
   // Y lo que rinde por moneda: con la línea a medio hacer se compra por esto (dos
@@ -73,12 +77,22 @@ window.__jugar = async (nivel, { arsenal = ['archer'], apoyo = [], cobra = 1.5, 
     // al menos dos veces y media lo que quita. (La primera versión lo soltaba en
     // cuanto podía y perdía más que sin apoyo: se quedaba sin soldados.)
     const urge = z.zombies.some(b => !b.dead && !b.bajoTierra && b.z > -10)
+    // Un acorazado a tiro: el apoyo es lo que rompe la coraza, se suelta ahí.
+    // Solo con la línea ya montada (ocho o más) o con el agua al cuello: las
+    // monedas del apoyo son las de los soldados.
+    const acorazado = listo && (e.soldiers.length >= 8 || urge) && z.zombies.find(b => !b.dead && !b.bajoTierra && b.coraza > b.corazaMax * 0.4 && b.z > -38)
     for (const k of apoyo) {
       const s = STRIKES[k]
       if (!s || z.economy.coins < s.cost) continue
       // Solo en un apuro (10/12): soltándolo con la línea hecha se gastaba las
       // monedas de las mejoras en partida y en las oleadas del final se quedaba
       // sin soldados (Punta Cana, Santo Domingo y Manaos: 0-2 mejoras).
+      if (acorazado) {
+        const antes = z.economy.coins
+        z.strikeAt(acorazado.mesh.position.x, acorazado.z, k)
+        if (z.economy.coins < antes) { apoyos++; gastado += s.cost }
+        continue
+      }
       if (!urge) continue
       // Lo que quita de verdad: desde el 10/12 el apoyo crece con la vida de la horda.
       const golpe = (s.brasas ? s.brasas.daño * 8 : s.proyectiles ? s.damage * 3 : s.damage) * (z.fuerzaDeApoyo?.() ?? 1)

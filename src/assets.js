@@ -3362,6 +3362,63 @@ async function alienAnimado (key, spec) {
   return g
 }
 
+// La coraza de resina que se VE (11/12/2026; las cuentas, en `CORAZA` de
+// config.js). Una segunda piel verde y translúcida, algo más gorda que el
+// cuerpo, que sigue al mismo esqueleto: cada malla del alien tiene una gemela
+// con la misma geometría (y, si es de esqueleto, los mismos huesos) inflada
+// por su normal en el sombreador. Transparente, así que se dibuja después de
+// lo opaco, cuando los huesos ya están puestos en ese fotograma. Una por
+// geometría: lo que se infla va en unidades de cada modelo, que no son iguales.
+const materialesCoraza = new Map()
+function materialCoraza (geo) {
+  if (materialesCoraza.has(geo)) return materialesCoraza.get(geo)
+  if (!geo.boundingSphere) geo.computeBoundingSphere()
+  const grosor = geo.boundingSphere.radius * 0.05
+  const m = new THREE.MeshStandardMaterial({
+    color: 0x8dffb0, emissive: 0x2fb862, emissiveIntensity: 0.8,
+    roughness: 0.15, metalness: 0, transparent: true, opacity: 0.5, depthWrite: false
+  })
+  // Más opaca en el contorno que de frente (como un caramelo): de frente deja
+  // ver al bicho y el borde dibuja la costra, que es lo que se lee de lejos.
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>',
+      `#include <begin_vertex>\n  transformed += normalize(objectNormal) * ${grosor.toFixed(5)};`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
+      `float borde = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+  diffuseColor.a = mix(diffuseColor.a, 0.95, borde * borde);
+  #include <opaque_fragment>`)
+  }
+  m.customProgramCacheKey = () => 'coraza' + grosor.toFixed(5)
+  materialesCoraza.set(geo, m)
+  return m
+}
+
+// Le pone la coraza a la figura de un alien y devuelve con qué quitársela.
+// `fuera` es lo que no hay que forrar (la barra de vida cuelga de la figura).
+export function vestirCoraza (raiz, fuera) {
+  const mallas = []
+  raiz.traverse(o => {
+    // Lo de material sin luz (la mancha de sombra a los pies) no se forra.
+    if (!o.isMesh || o.userData.coraza || o.material?.isMeshBasicMaterial) return
+    for (let p = o; p; p = p.parent) if (p === fuera) return
+    mallas.push(o)
+  })
+  const pieles = []
+  for (const o of mallas) {
+    const piel = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, materialCoraza(o.geometry)) : new THREE.Mesh(o.geometry, materialCoraza(o.geometry))
+    if (o.isSkinnedMesh) piel.bind(o.skeleton, o.bindMatrix)
+    piel.position.copy(o.position)
+    piel.quaternion.copy(o.quaternion)
+    piel.scale.copy(o.scale)
+    piel.userData.coraza = true
+    piel.castShadow = false
+    piel.frustumCulled = false
+    o.parent.add(piel)
+    pieles.push(piel)
+  }
+  return () => { for (const p of pieles) p.removeFromParent() }
+}
+
 export async function buildZombieMesh (key, spec) {
   if (MODELS[key]) {
     const m = await loadModel(MODELS[key])

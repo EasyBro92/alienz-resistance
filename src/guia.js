@@ -17,7 +17,11 @@ const PASOS = [
   { clave: 'mover', texto: 'Para mover a un soldado, arrástralo con el dedo, o tócalo y luego toca dónde ir.',
     cuando: (e, hecho) => hecho.has('carta') && e.soldados >= 2 },
   { clave: 'apoyo', texto: 'Las cartas de apoyo (avión, napalm…) se eligen y luego se toca dónde caen.',
-    cuando: e => e.apoyoListo }
+    cuando: e => e.apoyoListo },
+  // Desde Rusia (11/12): los grandes con coraza de resina. Se da por aprendido
+  // al romper la primera.
+  { clave: 'coraza', texto: 'Los de coraza verde aguantan las balas: rómpela con apoyo, Mortero, Misilera o fuego.',
+    cuando: e => e.coraza }
 ]
 
 export function crearGuia (estado) {
