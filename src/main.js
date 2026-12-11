@@ -2278,8 +2278,9 @@ const BOMBAY_PLANOS = [
 // a 0,17 de su tamaño: de lejos y desde arriba se nota); la cámara retrocede por
 // el eje, entre los cipreses, subiendo hasta su sitio.
 const AGRA_PLANOS = [
-  { k: 0, pos: [0, 4.5, -30], mira: [0, 7.5, -80] },
-  { k: 0.3, pos: [1, 9, 0], mira: [0, 6.5, -80] },
+  // 11/12: el Taj a su tamaño (73 m). La postal desde el canal, y luego se eleva.
+  { k: 0, pos: [0, 3, 25], mira: [0, 32, -140] },
+  { k: 0.3, pos: [2, 16, 60], mira: [0, 22, -120] },
   { k: 0.56, pos: [3, 24, 46], mira: [0, 5, -70] },
   { k: 0.76, pos: [6, 36, 78], mira: [0, 5, -66] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
@@ -2464,8 +2465,9 @@ const PORTAAVIONES_PLANOS = [
 // Manaos (10/10): el teatro de cerca y desde abajo, con la cúpula de azulejos
 // contra la tormenta; la cámara retrocede por la plaza subiendo a su sitio.
 const MANAOS_PLANOS = [
-  { k: 0, pos: [2, 3, -44], mira: [0, 9, -80] },
-  { k: 0.3, pos: [1, 10, -8], mira: [0, 7, -80] },
+  // 11/12: el teatro a su tamaño (34 m con la cúpula): la postal desde la plaza.
+  { k: 0, pos: [3, 4, 22], mira: [0, 17, -95] },
+  { k: 0.3, pos: [6, 18, 36], mira: [0, 12, -90] },
   { k: 0.56, pos: [3, 26, 48], mira: [0, 5, -70] },
   { k: 0.76, pos: [4, 34, 74], mira: [0, 5, -62] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }

@@ -9,9 +9,11 @@
 # ATARDECER, con el último sol entrando por debajo de una tormenta.
 #
 # Cómo está puesto. Se mira al teatro:
-#   · EL TEATRO VA A 0,3 DE SU TAMAÑO (13 m hasta lo alto de la cúpula): la
-#     fachada rosa con sus columnas blancas y su frontón, y la cúpula de azulejos
-#     verdes, amarillos y azules —los colores de la bandera—;
+#   · EL TEATRO VA A SU TAMAÑO (11/12; antes a 0,3): unos 47 m de fachada y 34
+#     hasta lo alto de la cúpula. Se dibuja como estaba y crece desde el pie de
+#     su fachada (`K_TEATRO`). La fachada rosa con sus columnas blancas y su
+#     frontón, y la cúpula de azulejos verdes, amarillos y azules —los colores
+#     de la bandera—, que jugando asoma por encima;
 #   · la plaza es su mosaico de olas blancas y negras (el encuentro de las aguas);
 #     farolas de hierro, bancos y, a la izquierda, el monumento; la base alien, en
 #     un ruedo a la derecha;
@@ -224,6 +226,8 @@ for i in range(28):
 # ==================================================================================
 # 3. EL TEATRO AMAZONAS
 # ==================================================================================
+K_TEATRO = 2.6                                                                      # de 0,3 a su tamaño
+m_teatro = marca()
 Y_Z = 0.8                                                                           # el zócalo, con su escalinata
 viga('P', PIEDRA_C, -MT - 1.4, MT + 1.4, ZF - FONDO_T - 1.0, ZF + 1.4, 0.0, Y_Z, u_m=2.0, techo=PIEDRA_C)
 for k in range(3):
@@ -243,7 +247,8 @@ viga('P', ROSA, -4.4, 4.4, ZD - 4.4, ZD + 4.4, YD, YD + 1.0, u_m=4.0, techo=AZOT
 torno('P', ROSA, en(0.0, ZD, YD + 1.0), [(3.6, 0.0), (3.6, 1.1), (3.8, 1.2)], lados=18, u_rep=6, v_m=2.0, tapas=(False, False))
 torno('P', CUPULA, en(0.0, ZD, YD + 2.2), [(3.8, 0.0), (3.6, 0.9), (3.0, 1.8), (2.0, 2.5), (0.9, 2.9), (0.5, 3.0)], lados=20, u_rep=5.0, v_m=1.6, tapas=(False, True))
 torno('EV', ORO, en(0.0, ZD, YD + 5.2), [(0.5, 0.0), (0.5, 0.5), (0.3, 0.8), (0.0, 1.3)], lados=8, tapas=(False, False))
-print('TEATRO', YD + 6.5, 'm')
+crecer(m_teatro, (0.0, ZF), K_TEATRO)
+print('TEATRO', round((YD + 6.5) * K_TEATRO, 1), 'm de alto,', round(2 * MT * K_TEATRO, 1), 'de fachada')
 
 comprobar_paso(('E', 'EP', 'P', 'EV', 'GN'))
 

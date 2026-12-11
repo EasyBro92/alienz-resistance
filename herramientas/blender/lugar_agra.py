@@ -8,19 +8,22 @@
 # rosada y con llegada larga.
 #
 # Cómo está puesto. Se mira al mausoleo desde el jardín, por el eje del canal:
-#   · EL TAJ VA A 0,35 DE SU TAMAÑO (25 m hasta el remate; mide 73). Iba a 0,17
-#     para que cupiera entero jugando y se veía pequeño (Isidro, 20/10): ahora
-#     jugando se ve su parte baja con el gran arco, y entero en la llegada.
+#   · EL TAJ VA A SU TAMAÑO (11/12: 73 m hasta el remate, zócalo de 95 × 95 y
+#     6,7 de alto, alminares de 40). Iba a 0,17 y luego a 0,35; Isidro: «hay
+#     mapas que no son muy fieles a la vida real… intenta que sea idéntico a la
+#     realidad». Jugando se ve el zócalo y el gran arco; entero, en la llegada.
+#     El zócalo va centrado bajo el mausoleo (antes el cuerpo crecía desde su
+#     fachada y quedaba adelantado), y detrás, pegado, el Yamuna.
 #     `K_TAJ`: el zócalo crece a lo ancho y a lo largo desde su canto delantero,
 #     el cuerpo con la cúpula desde el pie de su fachada (la puerta no se mueve:
 #     por ahí salen) y los alminares hasta las esquinas del zócalo nuevo.
-#   · Está sobre su zócalo de mármol (1,2 m). Los alienz nacen dentro, a oscuras,
-#     salen por la puerta del gran arco y bajan la escalinata: `hueco` con el
-#     suelo LEVANTADO (como el Partenón) y `entrada` con `abanico` (la puerta mide
-#     2,4 m) en la misión.
-#   · El canal del eje se ha vuelto una vena de resina negra que sale del
-#     mausoleo: los alienz lo pisan. A los lados, los paseos de arenisca roja, el
-#     césped y las hileras de cipreses.
+#   · Está sobre su zócalo de mármol (6,7 m). Los alienz nacen dentro, a oscuras,
+#     salen por la puerta del gran arco, cruzan el zócalo y bajan una escalinata
+#     de 22 m: `hueco` con el suelo LEVANTADO (como el Partenón) y `entrada` con
+#     `abanico` en la misión.
+#   · El canal del eje, CON AGUA y sus surtidores, como el de verdad (antes era
+#     una vena de resina). A los lados, los paseos de arenisca roja, el césped y
+#     las hileras de cipreses.
 #   · EL SOL VA CASI A LA ESPALDA: de verdad sale por la derecha (el este), pero
 #     con el sol tan bajo los cipreses de ese lado tapaban tres carriles de sombra.
 #   · Solo en el vuelo: la gran puerta de arenisca a la espalda, la mezquita y su
@@ -35,13 +38,15 @@ import horneado as H
 SOL = (0.18, 0.32, 0.9)                  # recién salido: bajo, a la espalda y un punto a la derecha
 iniciar('agra', 2917, eje=(0.0, -80.0), encendidas=0.0, reflejo=(0.3, 0.2, 0.2))
 
-Z_ESC, Z_ZOC = -68.0, -72.0              # donde empieza la escalinata y donde llega arriba (el canto del zócalo)
-Y_ZOC = 1.2
-MZ = 8.8                                 # medio zócalo
-ZB = -81.0                               # el centro del mausoleo
-MB, CH = 5.2, 1.5                        # medio cuerpo y su chaflán
-HB = 5.6                                 # alto del cuerpo
-ZF = ZB + MB                             # su cara de delante
+Z_ESC, Z_ZOC = -66.0, -88.0              # donde empieza la escalinata y donde llega arriba (el canto del zócalo)
+Y_ZOC = 6.7                              # el zócalo de mármol, a su altura
+K_TAJ = 5.4                              # todo se dibuja a 0,185 y crece a su tamaño (95 m de zócalo)
+MZ = 8.8                                 # medio zócalo (antes de crecer)
+MB, CH = 5.2, 1.5                        # medio cuerpo y su chaflán (antes de crecer)
+HB = 5.6                                 # alto del cuerpo (antes de crecer)
+ZC = Z_ZOC - MZ * K_TAJ                  # el centro del zócalo ya crecido
+ZF = ZC + MB * K_TAJ                     # la cara de delante del mausoleo: no se mueve al crecer
+ZB = ZF - MB                             # el centro del mausoleo antes de crecer
 PUERTA, H_PUERTA = 1.2, 3.4
 BASE = (12.6, -44.0)
 
@@ -77,16 +82,18 @@ def tex_pista ():
         a[:, c0:c1] = marmol[:, c0:c1]
         a[:, c0:c0 + 1] *= 0.7; a[:, c1 - 1:c1] *= 0.7
         a[::int(1.6 * KZ), c0:c1] *= 0.7
-    (c0, _), (c1, _) = a_px(-1.0, 0), a_px(1.0, 0)                                # el canal: resina negra con sus venas
+    (c0, _), (c1, _) = a_px(-1.0, 0), a_px(1.0, 0)                                # el canal, con su agua (11/12; era resina)
     n = c1 - c0
     vena = nube(PH_, n, 90, 3)
-    resina = np.stack([0.05 + 0.04 * vena, 0.1 + 0.1 * vena, 0.08 + 0.06 * vena], axis=-1)
+    agua = np.stack([0.34 + 0.08 * vena, 0.5 + 0.08 * vena, 0.56 + 0.07 * vena], axis=-1)   # el cielo del amanecer en el agua
     hilo = (np.abs(nube(PH_, n, 40, 2) - 0.5) < 0.02)
-    resina[hilo] = (0.1, 0.42, 0.2)
-    a[:, c0:c1] = resina
+    agua[hilo] = (0.46, 0.6, 0.65)                                              # los reflejos, suaves
+    agua[:, :2] *= 0.6; agua[:, -2:] *= 0.6                                      # la sombra del brocal
+    a[:, c0:c1] = agua
     cm = (c0 + c1) // 2
-    for f in range(0, PH_, int(4.0 * KZ)):                                        # los surtidores, que ya no echan agua
-        a[f:f + 5, cm - 2:cm + 3] = (0.5, 0.48, 0.44)
+    for f in range(0, PH_, int(4.0 * KZ)):                                        # los surtidores, con su salpicadura
+        a[f:f + 5, cm - 2:cm + 3] = (0.6, 0.58, 0.54)
+        a[max(0, f - 6):f + 11, cm - 6:cm + 7] = np.clip(a[max(0, f - 6):f + 11, cm - 6:cm + 7] * 1.25, 0, 1)
     def mancha (x, z, r_, k, forma=1.0):
         c, f_ = a_px(x, z)
         rc, rf = int(r_ * KX * forma) + 2, int(r_ * KZ) + 2
@@ -225,13 +232,14 @@ print('TEXTURAS', round(time.time() - H.E.t0, 1), 's')
 config_suelo(-1500, 1500, -1500, 1500, (-90, 90), (-200, 96))
 rect('P', PISTA, PX0, PX1, PZ0, PZ1, 0.0, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
 RECINTO = 150.0                                                                    # medio jardín
+Z_RIO = Z_ZOC - 2 * MZ * K_TAJ - 12.0                                            # el Yamuna, pegado detrás del zócalo
 Z_PUERTA = 150.0                                                                   # la gran puerta, a la espalda
 Z_TERRAZA = -64.0                                                                  # de aquí al río, la terraza de arenisca
 suelo('GN', CESPED, -RECINTO, PX0, Z_TERRAZA, Z_PUERTA, 0.0, 6.0)
 suelo('GN', CESPED, PX1, RECINTO, Z_TERRAZA, Z_PUERTA, 0.0, 6.0)
 suelo('GN', LOSA_ROJA, PX0, PX1, PZ1, Z_PUERTA, 0.0, 3.0)
 suelo('GN', LOSA_ROJA, PX0, PX1, Z_TERRAZA, PZ0, 0.0, 3.0)
-suelo('GN', LOSA_ROJA, -RECINTO, RECINTO, -112.0, Z_TERRAZA, 0.0, 3.0)                # la terraza
+suelo('GN', LOSA_ROJA, -RECINTO, RECINTO, Z_RIO, Z_TERRAZA, 0.0, 3.0)                 # la terraza
 # Los caminos que cruzan el jardín, con material propio (van encima del césped).
 CAMINO = material('camino', imagen_de(LOSA_ROJA), rug=0.95)
 for z in (-20.0, 60.0):
@@ -239,6 +247,15 @@ for z in (-20.0, 60.0):
         rect('GN', CAMINO, min(s * 9.2, s * RECINTO), max(s * 9.2, s * RECINTO), z - 3.0, z + 3.0, 0.05, 3.0)
 for x in (-75.0, 75.0):
     rect('GN', CAMINO, x - 3.0, x + 3.0, Z_TERRAZA, Z_PUERTA, 0.05, 3.0)
+# El canal sigue a la espalda hasta el estanque de mármol del centro del jardín
+# (el Hawd al-Kawthar, donde se cruzan los dos canales), y de ahí a la puerta.
+Z_ESTANQUE = 60.0
+rect('CP', RIO, -1.0, 1.0, PZ1, Z_ESTANQUE - 6.0, 0.03, 4.0)
+rect('CP', RIO, -1.0, 1.0, Z_ESTANQUE + 6.0, Z_PUERTA - 12.0, 0.03, 4.0)
+for s in (-1, 1):
+    rect('CP', RIO, min(s * 6.0, s * RECINTO), max(s * 6.0, s * RECINTO), Z_ESTANQUE - 1.0, Z_ESTANQUE + 1.0, 0.08, 4.0)
+viga('C', MARMOL, -6.0, 6.0, Z_ESTANQUE - 6.0, Z_ESTANQUE + 6.0, 0.0, 0.8, u_m=2.0, techo=MARMOL)
+rect('CP', RIO, -5.4, 5.4, Z_ESTANQUE - 5.4, Z_ESTANQUE + 5.4, 0.82, 4.0)
 
 for z in np.arange(8.0, -62.0, -6.4):                                               # las dos hileras de cipreses del canal
     for s in (-1, 1):
@@ -273,17 +290,20 @@ for s in (-1, 1):                                                               
 # 3. EL MAUSOLEO
 # ==================================================================================
 # El zócalo y su escalinata (en el juego es una rampa: `hueco` con el suelo levantado).
-K_TAJ = 2.0
 m_zocalo = marca()
-viga('P', ZOCALO, -MZ, MZ, ZB - MZ, Z_ZOC, 0.0, Y_ZOC, u_m=1.6, techo=MARMOL)
+viga('P', ZOCALO, -MZ, MZ, Z_ZOC - 2 * MZ, Z_ZOC, 0.0, Y_ZOC, u_m=1.6, techo=MARMOL)
 crecer(m_zocalo, (0.0, Z_ZOC), K_TAJ, solo_planta=True)
-N_ESC = 6
+N_ESC = 30
 for k in range(N_ESC):
     y = Y_ZOC * (k + 1) / N_ESC
     z1 = Z_ESC - (Z_ESC - Z_ZOC) * k / N_ESC
     viga('P', MARMOL, -7.6, 7.6, Z_ZOC, z1, y - Y_ZOC / N_ESC, y, u_m=2.0, techo=MARMOL)
-for s in (-1, 1):                                                                   # las zancas
-    viga('P', ZOCALO, min(s * 7.6, s * MZ), max(s * 7.6, s * MZ), Z_ZOC, Z_ESC, 0.0, Y_ZOC + 0.25, u_m=1.6, techo=MARMOL)
+for s in (-1, 1):                                                                   # las zancas, que bajan con los peldaños
+    for k in range(N_ESC):
+        y = Y_ZOC * (k + 1) / N_ESC
+        z1 = Z_ESC - (Z_ESC - Z_ZOC) * k / N_ESC
+        z0 = Z_ESC - (Z_ESC - Z_ZOC) * (k + 1) / N_ESC
+        viga('P', ZOCALO, min(s * 7.6, s * MZ), max(s * 7.6, s * MZ), z0, z1, 0.0, y + 0.5, u_m=1.6, techo=MARMOL)
 
 m_cuerpo = marca()
 # El cuerpo: un cuadrado con las esquinas en chaflán. Cada cara lleva su dibujo.
@@ -319,10 +339,9 @@ cara('EP', NEGRO, [P(-PUERTA, ZF, Y0 + H_PUERTA), P(PUERTA, ZF, Y0 + H_PUERTA), 
 cara('EP', NEGRO, [P(-PUERTA, ZF, Y0 + 0.01), P(PUERTA, ZF, Y0 + 0.01), P(PUERTA, ZF - 5.0, Y0 + 0.01), P(-PUERTA, ZF - 5.0, Y0 + 0.01)], hacia=ARRIBA)
 for x, y, r in ((-0.6, 1.0, 0.34), (0.5, 2.1, 0.26), (0.1, 0.5, 0.2), (-0.3, 2.7, 0.16)):
     cara('EP', BRILLO_HONDO if r > 0.3 else VERDE, [P(x + r * math.cos(a_), ZF - 4.96, Y0 + y + r * 0.8 * math.sin(a_)) for a_ in np.linspace(0, 2 * math.pi, 9, endpoint=False)], hacia=V((0, -1, 0)))
-for k in range(5):                                                                 # las raíces que bajan la escalinata hasta el canal
-    x = -1.0 + k * 0.5
-    barra('EV', RESINA, P(x, ZF - 0.5, Y0 + 0.05), P(x * 1.2 + random.uniform(-0.2, 0.2), Z_ZOC, Y0 + 0.06), 0.22)
-    barra('EV', RESINA, P(x * 1.2, Z_ZOC, Y0 + 0.06), P(x * 1.1, Z_ESC - 0.2, 0.12), 0.2)
+# (Las raíces de resina que bajaban hasta el canal se quitaron el 11/12: el canal
+# vuelve a tener agua, y dentro de la marca del cuerpo crecían al 5,4 y cruzaban
+# el campo como vigas.)
 
 # La cúpula: tambor, bulbo y remate dorado.
 torno('P', MARMOL, en(0.0, ZB, Y1), [(1.8, 0.0), (1.8, 1.0), (1.98, 1.12), (2.28, 2.0), (2.3, 2.6), (2.05, 3.4), (1.5, 4.1), (0.85, 4.6), (0.3, 4.9), (0.0, 5.0)], lados=22, u_rep=6, v_m=3.0, tapas=(False, False))
@@ -344,14 +363,14 @@ m_alminares = marca()
 # Los cuatro alminares, en las esquinas del zócalo.
 for sx in (-1, 1):
     for sz in (-1, 1):
-        x, z = sx * (MZ - 0.6), ZB + sz * (MZ - 0.6)
+        x, z = sx * (MZ - 0.6), Z_ZOC - MZ + sz * (MZ - 0.6)
         torno('P', MARMOL, en(x, z, Y_ZOC), [(0.62, 0.0), (0.62, 0.2), (0.5, 0.22), (0.45, 2.4), (0.62, 2.46), (0.62, 2.6), (0.44, 2.62), (0.4, 4.7), (0.57, 4.76), (0.57, 4.9), (0.4, 4.92), (0.36, 6.5), (0.56, 6.56), (0.56, 6.7)],
               lados=12, u_rep=3, v_m=2.4, tapas=(False, True))
         templete(x, z, Y_ZOC + 6.7, 0.46, 0.7, 6)
 crecer(m_alminares, (0.0, Z_ZOC), K_TAJ, y0=Y_ZOC)
 print('TAJ', round(Y_ZOC + (Y1 + 5.9 - Y_ZOC) * K_TAJ, 2), 'm; alminares', round(Y_ZOC + (6.7 + 0.7 + 0.46 * 1.75) * K_TAJ, 2))
 
-comprobar_paso(('E', 'EP', 'P', 'EV'), z_lejos=-67.5)
+comprobar_paso(('E', 'EP', 'P', 'EV'), z_lejos=Z_ESC + 0.5)
 
 # ==================================================================================
 # 4. LO QUE SOLO SE VE EN EL VUELO: LA MEZQUITA Y SU GEMELA, LA GRAN PUERTA, EL RÍO, AGRA
@@ -359,15 +378,16 @@ comprobar_paso(('E', 'EP', 'P', 'EV'), z_lejos=-67.5)
 def cupula_blanca (x, z, y, r):
     torno('T', BLANCO, en(x, z, y), [(r * 0.9, 0.0), (r * 0.9, r * 0.3), (r * 1.08, r * 0.7), (r * 1.0, r * 1.2), (r * 0.6, r * 1.7), (0.0, r * 2.0)], lados=14, tapas=(False, False))
     barra('T', ORO, P(x, z, y + r * 2.0), P(x, z, y + r * 2.5), r * 0.06)
+# A su tamaño (11/12): 56 × 23 m, a los lados del zócalo y a la altura de su centro.
 for s in (-1, 1):                                                                   # la mezquita (izquierda) y el jawab (derecha), iguales
-    x0, x1 = min(s * 52.0, s * 70.0), max(s * 52.0, s * 70.0)
-    viga('C', ARENISCA, x0, x1, ZB - 15.0, ZB + 15.0, 0.0, 7.5, u_m=7.5, techo=AZOTEA)
-    viga('C', ARENISCA, min(s * 51.0, s * 55.0), max(s * 51.0, s * 55.0), ZB - 4.5, ZB + 4.5, 0.0, 10.0, u_m=7.5, techo=AZOTEA)     # su arco central
-    for dz, r in ((-9.0, 2.4), (0.0, 3.3), (9.0, 2.4)):
-        cupula_blanca(s * 62.0, ZB + dz, 7.5, r)
-    for dz in (-15.0, 15.0):
-        torno('T', ROJO, en(s * 53.0, ZB + dz), [(1.3, 0.0), (1.3, 9.0)], lados=8, tapas=(False, True))
-        cupula_blanca(s * 53.0, ZB + dz, 9.0, 1.2)
+    x0, x1 = min(s * 82.0, s * 105.0), max(s * 82.0, s * 105.0)
+    viga('C', ARENISCA, x0, x1, ZC - 28.0, ZC + 28.0, 0.0, 17.0, u_m=7.5, techo=AZOTEA)
+    viga('C', ARENISCA, min(s * 80.5, s * 86.0), max(s * 80.5, s * 86.0), ZC - 9.0, ZC + 9.0, 0.0, 23.0, u_m=7.5, techo=AZOTEA)     # su arco central
+    for dz, r in ((-17.0, 5.0), (0.0, 7.5), (17.0, 5.0)):
+        cupula_blanca(s * 93.5, ZC + dz, 17.0, r)
+    for dz in (-28.0, 28.0):
+        torno('T', ROJO, en(s * 82.0, ZC + dz), [(2.4, 0.0), (2.4, 21.0)], lados=8, tapas=(False, True))
+        cupula_blanca(s * 82.0, ZC + dz, 21.0, 2.3)
 # La gran puerta, a la espalda: arenisca roja con su arco blanco y la hilera de cupulines.
 viga('C', ARENISCA, -22.0, 22.0, Z_PUERTA, Z_PUERTA + 16.0, 0.0, 24.0, u_m=12.0, v_rep=2.0, techo=AZOTEA)
 cara('C', MARMOL, [P(-8.0, Z_PUERTA - 0.05, 0.0), P(8.0, Z_PUERTA - 0.05, 0.0), P(8.0, Z_PUERTA - 0.05, 20.0), P(-8.0, Z_PUERTA - 0.05, 20.0)], hacia=V((0, -1, 0)), baldosa=4.0)
@@ -381,8 +401,8 @@ for sx in (-1, 1):
 # El muro del recinto, a tramos (de una pieza salía negro: las esquinas quedan dentro de otras).
 for s in (-1, 1):
     z = Z_PUERTA
-    while z > -112.0:
-        z1 = max(-112.0, z - 44.0)
+    while z > Z_RIO:
+        z1 = max(Z_RIO, z - 44.0)
         caja('T', ARENISCA, min(s * RECINTO, s * (RECINTO + 3.0)), max(s * RECINTO, s * (RECINTO + 3.0)), z1 + 0.4, z - 0.4, 0.0, 8.0, baldosa=8.0)
         z = z1
     x = 24.0
@@ -390,12 +410,12 @@ for s in (-1, 1):
         caja('T', ARENISCA, min(s * x, s * (x + 40.0)) + 0.4, max(s * x, s * (x + 40.0)) - 0.4, Z_PUERTA + 4.0, Z_PUERTA + 7.0, 0.0, 8.0, baldosa=8.0)
         x += 42.0
 # El Yamuna, detrás, y su otra orilla; y Agra a la espalda.
-rect('CP', RIO, -3200.0, 3200.0, -420.0, -112.0, -3.0, 200.0)
+rect('CP', RIO, -3200.0, 3200.0, Z_RIO - 330.0, Z_RIO, -3.0, 200.0)
 for x0 in np.arange(-RECINTO - 3.0, RECINTO, 51.0):
-    caja('T', ARENISCA, float(x0) + 0.3, float(x0) + 50.7, -113.5, -112.0, -3.4, 0.0, baldosa=8.0)
-suelo('G', CAMPO, -1500.0, 1500.0, -1500.0, -420.0, -2.0, 12.0)
-suelo('G', SOLAR, -1500.0, -RECINTO - 3.0, -112.0, 1500.0, 0.0, 8.0)
-suelo('G', SOLAR, RECINTO + 3.0, 1500.0, -112.0, 1500.0, 0.0, 8.0)
+    caja('T', ARENISCA, float(x0) + 0.3, float(x0) + 50.7, Z_RIO - 1.5, Z_RIO, -3.4, 0.0, baldosa=8.0)
+suelo('G', CAMPO, -1500.0, 1500.0, -1500.0, Z_RIO - 330.0, -2.0, 12.0)
+suelo('G', SOLAR, -1500.0, -RECINTO - 3.0, Z_RIO, 1500.0, 0.0, 8.0)
+suelo('G', SOLAR, RECINTO + 3.0, 1500.0, Z_RIO, 1500.0, 0.0, 8.0)
 suelo('G', SOLAR, -RECINTO - 3.0, RECINTO + 3.0, Z_PUERTA, 1500.0, 0.0, 8.0)
 n_ed = 0
 for gx in np.arange(-1250.0, 1250.0, 34.0):
@@ -409,7 +429,7 @@ for gx in np.arange(-1250.0, 1250.0, 34.0):
 print('EDIFICIOS', n_ed)
 for _ in range(260):                                                                # arboledas fuera del recinto y en la otra orilla
     if random.random() < 0.5:
-        x, z = random.uniform(-900.0, 900.0), random.uniform(-900.0, -440.0)
+        x, z = random.uniform(-900.0, 900.0), random.uniform(-1100.0, Z_RIO - 350.0)
         arbol('T', TRONCO, HOJAS, x, z, random.uniform(1.4, 2.4), y=-2.0)
     else:
         s = random.choice((-1, 1))

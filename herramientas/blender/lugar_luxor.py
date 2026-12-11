@@ -10,14 +10,15 @@
 # Cómo está puesto. Se mira al este, hacia el templo, con el sol casi en lo alto:
 #   · a los LADOS, las dos filas de esfinges con cabeza de carnero (las de Karnak),
 #     cada una en su pedestal y mirando a la calzada, y detrás las palmeras;
-#   · al FONDO, el pilono: las dos torres en talud con sus relieves pintados y su
-#     gola de colores, la puerta entre ellas con el disco solar alado en el dintel,
-#     dos colosos sentados a los lados y un obelisco de granito rosa. Va a la
-#     medida del juego (12,3 m de alto: lo que cabe en un móvil); el primer pilono
-#     de Karnak mide 43.
-#   · Los alienz nacen dentro, detrás de la puerta a oscuras, y salen por ella en
-#     abanico cerrado (es estrecha: `entrada.abanico` en la misión); se abren a
-#     sus carriles al pasar los colosos.
+#   · al FONDO, el PRIMER PILONO DE KARNAK COMO ES (11/12): 113 m de ancho, 15 de
+#     grueso y 31 de alto, de sillares de arenisca SIN LABRAR —nunca se acabó: ni
+#     relieves, ni gola, ni dintel—, con el paso abierto entre las dos torres.
+#     Antes era un pilono de 12 m con relieves pintados, dos colosos y un
+#     obelisco: eso es la entrada del templo de LUXOR, a tres kilómetros, y aquí
+#     no había ninguna de las tres cosas. Isidro: «hay mapas que no son muy fieles
+#     a la vida real… intenta que sea idéntico a la realidad».
+#   · Los alienz nacen dentro, en el primer patio, y salen por el paso (7,6 m) en
+#     abanico (`entrada.abanico` en la misión).
 #   · La base alien, a la derecha, en un claro de la fila de esfinges.
 #   · Solo en el vuelo: Karnak entero detrás del pilono —el patio, la sala de las
 #     columnas gigantes, los obeliscos, el lago sagrado, la muralla de adobe—, el
@@ -34,10 +35,10 @@ iniciar('luxor', 1350, eje=(0.0, -65.0), encendidas=0.0, reflejo=(0.2, 0.18, 0.1
 
 CALZADA = 8.4                            # media anchura de la calzada de losas
 Z_P = -62.0                              # la cara del pilono
-FONDO_P = 6.0                            # su grosor
-ALTO_P = 12.3
-VANO, ALTO_VANO = 2.2, 7.2               # la puerta: media anchura y alto
-X_TORRE0, X_TORRE1 = 4.0, 15.5           # cada torre, de dentro afuera
+FONDO_P = 15.0                           # su grosor
+ALTO_P = 31.0                            # lo que mide hoy (se pensó para 43)
+VANO = 3.8                               # el paso: media anchura (abierto hasta arriba)
+X_TORRE0, X_TORRE1 = VANO, 56.5          # cada torre, de dentro afuera
 BASE = (12.6, -44.0)
 RIO_Z = 430.0                            # la orilla del Nilo, a la espalda
 
@@ -248,6 +249,8 @@ ORO = material('oro', color=(0.8, 0.52, 0.1), rug=0.3)
 MASTIL = material('mastil', color=(0.24, 0.13, 0.06), rug=0.8)
 GALLARDETES = [material(f'gallardete-{i}', color=c, rug=0.9) for i, c in enumerate([(0.55, 0.05, 0.04), (0.8, 0.78, 0.7), (0.05, 0.16, 0.42), (0.06, 0.3, 0.14)])]
 NEGRO = material('negro', color=(0.008, 0.01, 0.01))
+SILLARES = ARENISCA                                                                 # el pilono: los sillares sin labrar
+SOMBRA = material('surco', color=(0.3, 0.24, 0.16))                                  # el fondo de los surcos (sin luz)
 VERDE = material('brillo-verde', color=(0.25, 1.0, 0.45), emite=2.2)
 BRILLO_HONDO = material('brillo-hondo', color=(0.06, 0.42, 0.18), emite=1.0)
 PALMA = [material(f'palma-{i}', color=c, rug=1.0) for i, c in enumerate([(0.08, 0.17, 0.05), (0.11, 0.2, 0.06)])]
@@ -323,77 +326,40 @@ cara('P', LOSA, [P(BASE[0] + 4.7 * math.cos(2 * math.pi * i / 28), BASE[1] + 4.7
 # 3. EL PILONO: LAS DOS TORRES, LA PUERTA, LOS COLOSOS Y EL OBELISCO
 # ==================================================================================
 Z_ATRAS = Z_P - FONDO_P
-H_C = ALTO_P - 1.0                                                                   # hasta donde arranca la gola
+TALUD = 2.4                                                                         # lo que se mete cada cara de abajo arriba
 def torre (s):
-    """Una torre del pilono: en talud por las cuatro caras, con su relieve delante."""
+    """Una torre del pilono: en talud por las cuatro caras, de sillares sin labrar
+    (la cara de delante, con los cuatro surcos de los mástiles que nunca llegaron)."""
     b = [(s * X_TORRE0, Z_P), (s * X_TORRE1, Z_P), (s * X_TORRE1, Z_ATRAS), (s * X_TORRE0, Z_ATRAS)]            # la base
-    t = [(s * (X_TORRE0 + 0.25), Z_P - 0.9), (s * (X_TORRE1 - 0.9), Z_P - 0.9), (s * (X_TORRE1 - 0.9), Z_ATRAS + 0.9), (s * (X_TORRE0 + 0.25), Z_ATRAS + 0.9)]
-    centro = P(s * (X_TORRE0 + X_TORRE1) / 2, (Z_P + Z_ATRAS) / 2, H_C / 2)
+    t = [(s * (X_TORRE0 + 0.5), Z_P - TALUD), (s * (X_TORRE1 - TALUD), Z_P - TALUD), (s * (X_TORRE1 - TALUD), Z_ATRAS + TALUD), (s * (X_TORRE0 + 0.5), Z_ATRAS + TALUD)]
+    centro = P(s * (X_TORRE0 + X_TORRE1) / 2, (Z_P + Z_ATRAS) / 2, ALTO_P / 2)
     for i in range(4):
         j = (i + 1) % 4
-        q = [P(b[i][0], b[i][1], 0.0), P(b[j][0], b[j][1], 0.0), P(t[j][0], t[j][1], H_C), P(t[i][0], t[i][1], H_C)]
-        if i == 0:
-            cara('P', RELIEVE, q, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], hacia=V((0, -1, 0.15)))
-        else:
-            cara('P', ARENISCA, q, hacia=(q[0] + q[2]) / 2 - centro, baldosa=3.0)
-    # La gola: se abre hacia fuera sobre la moldura.
-    g = [(s * (X_TORRE0 - 0.25), Z_P - 0.35), (s * (X_TORRE1 - 0.35), Z_P - 0.35), (s * (X_TORRE1 - 0.35), Z_ATRAS + 0.35), (s * (X_TORRE0 - 0.25), Z_ATRAS + 0.35)]
-    for i in range(4):
-        j = (i + 1) % 4
-        q = [P(t[i][0], t[i][1], H_C), P(t[j][0], t[j][1], H_C), P(g[j][0], g[j][1], ALTO_P), P(g[i][0], g[i][1], ALTO_P)]
-        largo = math.hypot(t[j][0] - t[i][0], t[j][1] - t[i][1])
-        cara('P', GOLA, q, uvs=[(0, 0), (largo / 0.9, 0), (largo / 0.9, 1), (0, 1)], hacia=(q[0] + q[2]) / 2 - centro)
-    cara('P', ARENISCA_O, [P(x, z, ALTO_P) for x, z in g], hacia=ARRIBA, baldosa=3.0)
-    for i in range(4):                                                               # el bocel de las aristas y el de debajo de la gola
-        j = (i + 1) % 4
-        barra('EV', PIEDRA_LISA, P(b[i][0], b[i][1], 0.0), P(t[i][0], t[i][1], H_C), 0.26)
-        barra('EV', PIEDRA_LISA, P(t[i][0], t[i][1], H_C), P(t[j][0], t[j][1], H_C), 0.26)
-    for x in (s * 8.6, s * 13.3):                                                    # los mástiles, entre las figuras del relieve, con el gallardete arriba
-        pie, tope = P(x, Z_P + 0.28, 0.5), P(x, Z_P - 0.86, 15.2)
-        barra('EV', MASTIL, pie, tope, 0.24)
-        cara('EV', random.choice(GALLARDETES), [tope + V((0, 0, -0.2)), tope + V((2.3, -0.2, -0.55)), tope + V((0, 0, -0.95))], hacia=V((0, -1, 0)))
+        q = [P(b[i][0], b[i][1], 0.0), P(b[j][0], b[j][1], 0.0), P(t[j][0], t[j][1], ALTO_P), P(t[i][0], t[i][1], ALTO_P)]
+        cara('P', SILLARES, q, hacia=(q[0] + q[2]) / 2 - centro, baldosa=4.0)
+    # Arriba, desigual: las hiladas de lo alto se quedaron a medio poner.
+    cara('P', ARENISCA_O, [P(x, z, ALTO_P) for x, z in t], hacia=ARRIBA, baldosa=3.0)
+    x = s * (X_TORRE0 + 3.0)
+    while abs(x) < X_TORRE1 - TALUD - 4.0:
+        if random.random() < 0.55:
+            largo = random.uniform(2.4, 6.0)
+            bloque('P', SILLARES, en(x + s * largo / 2, Z_P - TALUD - random.uniform(1.0, 9.0), ALTO_P), (largo, random.uniform(2.0, 5.0), random.uniform(1.0, 2.2)), baldosa=4.0, mella=0.04)
+        x += s * random.uniform(3.0, 7.0)
+    for x in (s * 11.0, s * 19.0):                                                   # los surcos de los mástiles, de arriba abajo
+        cara('EP', SOMBRA, [P(x - 0.7, Z_P - 0.02, 0.0), P(x + 0.7, Z_P - 0.02, 0.0), P(x + 0.7, Z_P - TALUD - 0.02, ALTO_P), P(x - 0.7, Z_P - TALUD - 0.02, ALTO_P)], hacia=V((0, -1, TALUD / ALTO_P)))
 for s in (-1, 1):
     torre(s)
 print('PILONO', ALTO_P, 'm')
-# La puerta: jambas escritas, el dintel con su disco alado y su propia gola, más baja que las torres.
-for s in (-1, 1):
-    x0, x1 = (VANO, X_TORRE0 + 0.4) if s > 0 else (-X_TORRE0 - 0.4, -VANO)
-    viga('P', JAMBA, x0, x1, Z_ATRAS + 0.4, Z_P + 0.22, 0.0, ALTO_VANO, u_m=1.2, v_rep=ALTO_VANO / 4.8, tapas=False)
-viga('P', ARENISCA, -X_TORRE0 - 0.4, X_TORRE0 + 0.4, Z_ATRAS + 0.4, Z_P + 0.22, ALTO_VANO, ALTO_VANO + 1.35, u_m=3.0)
-cara('P', DISCO, [P(-3.9, Z_P + 0.25, ALTO_VANO + 0.12), P(3.9, Z_P + 0.25, ALTO_VANO + 0.12), P(3.9, Z_P + 0.25, ALTO_VANO + 1.3), P(-3.9, Z_P + 0.25, ALTO_VANO + 1.3)],
-     uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], hacia=V((0, -1, 0)))
-Y_D = ALTO_VANO + 1.35
-gd = [(-X_TORRE0 - 0.4, Z_P + 0.22), (X_TORRE0 + 0.4, Z_P + 0.22), (X_TORRE0 + 0.4, Z_ATRAS + 0.4), (-X_TORRE0 - 0.4, Z_ATRAS + 0.4)]
-ga = [(-X_TORRE0 - 0.4, Z_P + 0.72), (X_TORRE0 + 0.4, Z_P + 0.72), (X_TORRE0 + 0.4, Z_ATRAS - 0.1), (-X_TORRE0 - 0.4, Z_ATRAS - 0.1)]
-for i in (0, 2):
-    j = i + 1
-    cara('P', GOLA, [P(gd[i][0], gd[i][1], Y_D), P(gd[j][0], gd[j][1], Y_D), P(ga[j][0], ga[j][1], Y_D + 0.85), P(ga[i][0], ga[i][1], Y_D + 0.85)],
-         uvs=[(0, 0), (9.8, 0), (9.8, 1), (0, 1)], hacia=V((0, -1 if i == 0 else 1, 0.4)))
-cara('P', ARENISCA_O, [P(x, z, Y_D + 0.85) for x, z in ga], hacia=ARRIBA, baldosa=3.0)
+# El paso entre las torres, abierto hasta arriba: el pilono nunca tuvo dintel.
 rect('P', LOSA, -VANO, VANO, Z_ATRAS, Z_P, 0.03, 3.0)                                # el suelo del paso (un dedo sobre la arena del recinto)
-# El paso, a oscuras, y lo que alumbra dentro.
-cara('EP', NEGRO, [P(-VANO, Z_ATRAS + 0.9, 0.0), P(VANO, Z_ATRAS + 0.9, 0.0), P(VANO, Z_ATRAS + 0.9, ALTO_VANO), P(-VANO, Z_ATRAS + 0.9, ALTO_VANO)], hacia=V((0, -1, 0)))
-for x, y, r in ((-1.1, 1.2, 0.32), (0.7, 2.6, 0.4), (1.3, 0.9, 0.22), (-0.4, 4.2, 0.26), (0.2, 0.7, 0.18), (-1.4, 5.6, 0.2), (1.0, 5.0, 0.16)):
-    cara('EP', BRILLO_HONDO if r > 0.25 else VERDE, [P(x + r * math.cos(a_), Z_ATRAS + 0.93, y + r * 0.85 * math.sin(a_)) for a_ in np.linspace(0, 2 * math.pi, 8, endpoint=False)], hacia=V((0, -1, 0)))
+# Al fondo del paso, el patio lleno de lo que han hecho dentro: a oscuras, con lo que alumbra.
+cara('EP', NEGRO, [P(-VANO, Z_ATRAS + 0.9, 0.0), P(VANO, Z_ATRAS + 0.9, 0.0), P(VANO, Z_ATRAS + 0.9, ALTO_P), P(-VANO, Z_ATRAS + 0.9, ALTO_P)], hacia=V((0, -1, 0)))
+for x, y, r in ((-1.9, 1.6, 0.5), (1.2, 4.0, 0.62), (2.3, 1.2, 0.34), (-0.7, 7.0, 0.4), (0.3, 1.0, 0.28), (-2.4, 9.6, 0.3), (1.7, 8.2, 0.26), (0.0, 14.0, 0.5), (-1.5, 19.0, 0.36)):
+    cara('EP', BRILLO_HONDO if r > 0.35 else VERDE, [P(x + r * math.cos(a_), Z_ATRAS + 0.93, y + r * 0.85 * math.sin(a_)) for a_ in np.linspace(0, 2 * math.pi, 8, endpoint=False)], hacia=V((0, -1, 0)))
+# (Los dos colosos sentados y el obelisco se quitaron el 11/12: son de la entrada
+# del templo de Luxor, no de Karnak.)
 
-def coloso (x, z):
-    """Un coloso sentado de granito, mirando a la avenida. De MESHY (10/10, 30
-    créditos; Isidro: «haz todas estas con Meshy»): el de antes era de cajas (está
-    en el historial). Con el frente de la peana donde estaba, que por delante
-    pasan los alienz al abrirse."""
-    o = importar(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos', 'coloso.glb'), 'KV', 6.9, x, z)
-    vs = np.array([v.co[:] for v in o.data.vertices])
-    o.data.transform(M.Translation((0, -(z + 1.5) - float(vs[:, 1].min()), 0)))       # en Blender, hacia la cámara es -Y
-    print('COLOSO: ancho', round(float(vs[:, 0].max() - vs[:, 0].min()), 2), 'fondo', round(float(vs[:, 1].max() - vs[:, 1].min()), 2))
-for s in (-1, 1):
-    coloso(s * 4.95, Z_P + 2.0)
-# El obelisco de granito rosa, a la izquierda, con la punta dorada.
-OX, OZ = -9.5, Z_P + 3.3
-bloque('P', ARENISCA_O, en(OX, OZ), (2.2, 2.2, 0.7), mella=0.02)
-torno('P', OBELISCO, en(OX, OZ, 0.7, math.pi / 4), [(1.02, 0.0), (0.7, 9.6)], lados=4, u_rep=4, v_m=9.6, tapas=(False, False))
-torno('P', ORO, en(OX, OZ, 10.3, math.pi / 4), [(0.7, 0.0), (0.0, 1.15)], lados=4, tapas=(False, False))
-
-comprobar_paso(('E', 'EP', 'P', 'EV'), z_lejos=-58.2)
+comprobar_paso(('E', 'EP', 'P', 'EV'), z_lejos=Z_P + 0.5)
 
 # ==================================================================================
 # 4. LO QUE SOLO SE VE EN EL VUELO: KARNAK, EL PALMERAL, EL NILO Y LA MONTAÑA TEBANA
@@ -405,11 +371,11 @@ def columna_papiro (grupo, x, z, alto, r, abierta=False):
 
 suelo('G', ARENA, -300.0, 300.0, -470.0, Z_P, 0.0, 8.0)                               # el recinto, por dentro
 # El primer patio: las columnatas de los lados, la columna de Taharqa y el templete de Ramsés III.
-for z in np.arange(-74.0, -146.0, -5.2):
+for z in np.arange(Z_ATRAS - 3.0, -146.0, -5.2):
     for s in (-1, 1):
         columna_papiro('T', s * 44.0, float(z), 7.4, 1.0)
 for s in (-1, 1):
-    viga('T', ARENISCA, min(s * 43.0, s * 45.0), max(s * 43.0, s * 45.0), -148.0, -72.0, 7.4, 8.5, u_m=3.0)
+    viga('T', ARENISCA, min(s * 43.0, s * 45.0), max(s * 43.0, s * 45.0), -148.0, Z_ATRAS - 1.0, 7.4, 8.5, u_m=3.0)
     caja('T', ARENISCA, min(s * 46.0, s * 52.0), max(s * 46.0, s * 52.0), -150.0, Z_ATRAS, 0.0, 9.4, baldosa=3.0)
 columna_papiro('T', -7.0, -108.0, 19.0, 1.5, abierta=True)
 caja('T', ARENISCA, 30.0, 52.0, -128.0, -96.0, 0.0, 8.0, techo=ARENISCA_O, baldosa=3.0)

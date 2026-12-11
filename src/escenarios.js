@@ -555,10 +555,10 @@ function bombayPuerta () {
 }
 
 // Agra: los jardines del Taj Mahal, al amanecer
-// (herramientas/blender/lugar_agra.py, 09/10). El mausoleo entero al fondo, a 0,17
-// de su tamaño, sobre su zócalo de mármol: los alienz nacen dentro, salen por la
+// (herramientas/blender/lugar_agra.py, 09/10). El mausoleo entero al fondo, a su tamaño desde el 11/12 (antes a 0,17
+// de su tamaño), sobre su zócalo de mármol: los alienz nacen dentro, salen por la
 // puerta del gran arco y bajan la escalinata. `hueco` con `hondo` negativo es
-// ese suelo levantado (1,2 m) con su rampa, como en el Partenón.
+// ese suelo levantado (6,7 m) con su rampa, como en el Partenón.
 function agraTaj () {
   const g = new THREE.Group()
   g.name = 'lugar:agraTaj'
@@ -570,8 +570,9 @@ function agraTaj () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
-    hueco: { x: 7.6, zFondo: -72.0, zBorde: -68.0, hondo: -1.2 },
+    lejos: 900,
+    // 11/12: el zócalo a su altura (6,7 m) con una escalinata de 22 m.
+    hueco: { x: 7.6, zFondo: -88.0, zBorde: -66.0, hondo: -6.7 },
     baseX: 12.6,
     baseZ: -44,
   })

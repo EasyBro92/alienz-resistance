@@ -524,10 +524,10 @@ export const PAISES = [
         // La avenida hecha en Blender (herramientas/blender/lugar_luxor.py): las dos
         // filas de esfinges y el pilono del templo al fondo, a mediodía.
         escenario: 'luxorEsfinges', suelo: 'arena', tonoSuelo: 0xd9c08f, hitos: [],
-        // Salen del templo: nacen detrás de la puerta del pilono y la cruzan en
-        // abanico cerrado (es estrecha); se abren al pasar los colosos.
-        entrada: { z: -69, fondo: 6, abanico: { ancho: 0.7, hasta: -58.2 } },
-        fondo: { hora: 'alto', cielo: 0x7fb6e6, niebla: 0xe9dcc0, nieblaCerca: 140, nieblaLejos: 460 },
+        // Salen del templo: nacen en el primer patio y cruzan el paso del pilono
+        // (7,6 m) en abanico; desde el 11/12 el pilono es el de Karnak, a su tamaño.
+        entrada: { z: -82, fondo: 6, abanico: { ancho: 1.2, hasta: -60 } },
+        fondo: { hora: 'alto', cielo: 0x7fb6e6, niebla: 0xe9dcc0, nieblaCerca: 160, nieblaLejos: 560 },
         sinPajaros: true, sinNubes: true,
         resumen: 'El valle está lleno de formas nuevas.',
         parte: ['El valle del Nilo es donde crían las formas del desierto. Aguantan el calor mejor que nosotros.',
@@ -611,11 +611,11 @@ export const PAISES = [
         // Era Delhi (el Rajpath). Isidro eligió el Taj Mahal, que está en Agra.
         name: 'Agra', llegada: 'agra', lugar: 'Taj Mahal · el jardín', mapa: sitio(27.17, 78.04),
         // Hecho en Blender (herramientas/blender/lugar_agra.py), al amanecer con bruma
-        // rosada. Salen del mausoleo: la puerta mide 2,4 m, así que la cruzan en abanico
-        // cerrado y se abren al pie de la escalinata.
-        fondo: { hora: 'manana', cielo: 0xe7b9a8, niebla: 0xeecbc0, nieblaCerca: 120, nieblaLejos: 430, cupula: [0x8fa0d8, 0xf3c0b0], sol: 0xffd9c4 },
+        // rosada. Desde el 11/12 el Taj va a su tamaño: salen por el gran arco (13 m),
+        // cruzan el zócalo y se abren al bajar la escalinata.
+        fondo: { hora: 'manana', cielo: 0xe7b9a8, niebla: 0xeecbc0, nieblaCerca: 200, nieblaLejos: 900, cupula: [0x8fa0d8, 0xf3c0b0], sol: 0xffd9c4 },
         escenario: 'agraTaj', suelo: 'losas', tonoSuelo: 0xc08468, hitos: [],
-        entrada: { z: -79, fondo: 3, abanico: { ancho: 0.45, hasta: -67.5 } },
+        entrada: { z: -110, fondo: 3, abanico: { ancho: 1.0, hasta: -86 } },
         sinPajaros: true, sinNubes: true,
         resumen: 'Se curan, se blindan, y son muchos.',
         parte: ['El campamento está montado dentro del Taj Mahal. El jardín es la única entrada.',
