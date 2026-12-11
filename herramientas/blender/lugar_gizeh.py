@@ -9,16 +9,19 @@
 # llegada larga. Misma receta que los demás lugares de luz horneada.
 #
 # Cómo está puesto. Se mira a la cara de la Esfinge:
-#   · La Esfinge va a 0,6 de su tamaño (12 m hasta lo alto de la cabeza, 44 de
-#     largo): jugando solo caben trece metros de alto al fondo, y la cabeza cae en
-#     el centro de arriba, que es el hueco que deja el marcador.
+#   · La Esfinge va A SU TAMAÑO (11/12; antes a 0,6): 20 m hasta lo alto de la
+#     cabeza y 73 de largo. Isidro: «hay mapas que no son muy fieles a la vida
+#     real… intenta que sea idéntico a la realidad». Jugando se le ven las patas y
+#     el pecho; entera, con la cara, en la llegada.
 #   · Delante de sus patas se abre una rampa de ±7,6 que baja 4,6 m hasta una boca
 #     a oscuras bajo las patas: por ahí suben los alienz y LA MADRE, que por entre
 #     las patas (cuatro metros) no cabría. `hueco` y `entrada` en el juego.
-#   · Detrás, pegada (a 70 m: de verdad está a medio kilómetro), la pirámide de
-#     Kefrén: jugando no cabe entera —mide 86 m— y lo que se ve son sus hiladas
-#     llenando todo lo alto de la pantalla. Entera, con su remate liso, se ve en
-#     la llegada.
+#   · Las tres pirámides DONDE ESTÁN (11/12; antes Kefrén iba pegada detrás, a
+#     70 m y a 0,6): medidas sobre el mapa desde la Esfinge, con el juego mirando
+#     al oeste (x = norte, -z = oeste). Kefrén 670 m detrás y 90 a la derecha,
+#     215 m de base y 136 de alto, con su remate liso; Keops 347 detrás y 433 a la
+#     derecha (230 × 139); Micerino 916 detrás y 311 a la izquierda (102 × 61).
+#     La calzada de Kefrén baja de su templo al de la Esfinge.
 #   · EL SOL VA DONDE CONVIENE, no donde toca: la Esfinge mira al este y el sol
 #     se pone por detrás de ella; al atardecer de verdad, su cara está a
 #     contraluz. Aquí viene de la espalda de los soldados y algo a la izquierda:
@@ -44,7 +47,12 @@ Z_BOCA, Z_PIE = -62.0, -78.0             # donde empieza a bajar y donde llega a
 HONDO = 4.6
 Z_PATAS, Z_PECHO, Z_GRUPA = -79.4, -87.0, -123.8
 BASE = (12.6, -44.0)
-KEFREN = (0.0, -214.5, 64.5, 86.0)       # centro, media base y alto (a 0,6)
+# Desde la cabeza de la Esfinge (z ≈ -99), en metros del mapa (OpenStreetMap):
+# x = hacia el norte, -z = hacia el oeste. Centro, media base y alto de hoy.
+Z_CABEZA = -99.0
+KEFREN = (90.0, Z_CABEZA - 670.0, 107.5, 136.0)
+KEOPS = (433.0, Z_CABEZA - 347.0, 115.0, 138.5)
+MICERINO = (-311.0, Z_CABEZA - 916.0, 51.0, 61.0)
 
 # ==================================================================================
 # 1. TEXTURAS Y MATERIALES
@@ -242,11 +250,26 @@ for k in range(9):                                                              
 # bola con los rasgos pegados— está en el historial de git. El modelo trae su
 # zócalo de sillares; va en un grupo `vert` (su textura, y la luz en los vértices),
 # con las patas donde estaban: en el borde de la rampa.
-esfinge = importar(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos', 'esfinge.glb'), 'SV', 12.4, 0.0, -100.0)
+esfinge = importar(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos', 'esfinge.glb'), 'SV', 20.0, 0.0, -100.0)
 vs = np.array([v.co[:] for v in esfinge.data.vertices])
 esfinge.data.transform(M.Translation((0, -Z_PATAS - float(vs[:, 1].min()), 0)))      # en Blender, hacia la cámara es -Y
 print('ESFINGE: ancho', round(float(vs[:, 0].max() - vs[:, 0].min()), 1), 'largo', round(float(vs[:, 1].max() - vs[:, 1].min()), 1), len(esfinge.data.polygons), 'caras')
-print('ESFINGE', 12.0, 'm')
+# El de Meshy es un león corto (34 m de largo para 20 de alto; la de verdad mide
+# 73): se estira a lo largo POR TRAMOS, sin tocar la cabeza. Medido su perfil, las
+# patas son el primer 15 % del largo, la cabeza y el pecho hasta el 50 % y el lomo
+# el resto; de verdad, las patas salen 15 m, la cabeza ocupa unos 12 y el lomo 46.
+vs = np.array([v.co[:] for v in esfinge.data.vertices])
+y0_, L_ = float(vs[:, 1].min()), float(vs[:, 1].max() - vs[:, 1].min())
+TRAMOS = ((0.0, 0.0), (0.15, 15.0), (0.5, 27.0), (1.0, 73.0))
+for v in esfinge.data.vertices:
+    t = (v.co.y - y0_) / L_
+    for (ta, ma), (tb, mb) in zip(TRAMOS, TRAMOS[1:]):
+        if t <= tb or tb == 1.0:
+            v.co.y = y0_ + ma + (t - ta) / (tb - ta) * (mb - ma)
+            break
+vs = np.array([v.co[:] for v in esfinge.data.vertices])
+Z_GRUPA = -float(vs[:, 1].max())                                                    # la grupa, ya a su tamaño
+print('ESFINGE', 20.0, 'm; grupa a z =', round(Z_GRUPA, 1))
 
 # ==================================================================================
 # 4. LOS LADOS DEL PATIO Y EL FOSO DE LA ESFINGE
@@ -277,9 +300,9 @@ for s in (-1, 1):
     z = Z_BOCA - 1.0
     while z > Z_GRUPA - 8.0:
         largo = random.uniform(5.0, 9.0)
-        caja('E', CALIZA, min(s * 15.0, s * 30.0), max(s * 15.0, s * 30.0), z - largo, z, -0.1, random.uniform(3.4, 5.6), techo=ARENA, baldosa=4.0)
+        caja('E', CALIZA, min(s * 16.0, s * 34.0), max(s * 16.0, s * 34.0), z - largo, z, -0.1, random.uniform(3.4, 5.6), techo=ARENA, baldosa=4.0)
         z -= largo
-caja('E', CALIZA, -30.0, 30.0, Z_GRUPA - 22.0, Z_GRUPA - 7.0, -0.1, 5.2, techo=ARENA, baldosa=4.0)
+caja('E', CALIZA, -34.0, 34.0, Z_GRUPA - 24.0, Z_GRUPA - 9.0, -0.1, 5.2, techo=ARENA, baldosa=4.0)
 
 comprobar_paso(('E', 'EP', 'P', 'EV'), z_lejos=-61.5)
 
@@ -304,16 +327,28 @@ def piramide (grupo, cx, cz, medio, alto, mat=None, remate=False):
             (ax, az), (bx, bz) = e2[i], e2[(i + 1) % 4]
             q = [P(ax, az, y0), P(bx, bz, y0), P(cx, cz, alto + 0.4)]
             cara(grupo, REMATE, q, hacia=(q[0] + q[1]) / 2 - P(cx, cz, y0) + V((0, 0, medio * 0.2)))
-piramide('E', *KEFREN, remate=True)                                                 # Kefrén, detrás de la Esfinge: la que se ve jugando
+# Las tres van en el modelo de juego: con la niebla abierta se ven jugando detrás
+# de la Esfinge, como desde su templo.
+piramide('E', *KEFREN, remate=True)
+piramide('E', *KEOPS)
+piramide('E', *MICERINO)
 print('KEFRÉN: el pie a z =', KEFREN[1] + KEFREN[2])
-piramide('T', 250.0, -330.0, 69.0, 83.0)                                             # Keops, la grande, a la derecha
-piramide('T', -230.0, -470.0, 31.0, 39.0)                                            # Micerino, más allá
-for k in range(3):                                                                   # y las de las reinas
-    piramide('T', 345.0, -300.0 - k * 34.0, 12.0, 14.0)
-    piramide('T', -285.0 + k * 30.0, -545.0, 9.0, 10.0)
-# Las mastabas: las tumbas de los nobles, en hileras, al pie de Keops.
-for x in np.arange(110.0, 180.0, 16.0):
-    for z in np.arange(-420.0, -250.0, 12.0):
+for k in range(3):                                                                   # las de las reinas: al este de Keops y al sur de Micerino
+    piramide('T', KEOPS[0] - 60.0 - k * 30.0, KEOPS[1] + 150.0, 12.0, 14.0)
+    piramide('T', MICERINO[0] - 85.0, MICERINO[1] - 40.0 + k * 40.0, 9.0, 10.0)
+# La calzada de Kefrén: de su templo (al pie de su cara este) al templo del valle,
+# a la izquierda de la Esfinge. Un terraplén de caliza.
+ax_, az_ = -24.0, -70.0
+bx_, bz_ = KEFREN[0], KEFREN[1] + KEFREN[2] + 40.0
+caja('T', CALIZA, bx_ - 30.0, bx_ + 30.0, bz_ - 40.0, bz_, 0.0, 6.0, techo=ARENA, baldosa=4.0)   # el templo funerario
+for i in range(24):
+    t0, t1 = i / 24, (i + 1) / 24
+    x0, z0 = ax_ + (bx_ - ax_) * t0, az_ + (bz_ - az_) * t0
+    x1, z1 = ax_ + (bx_ - ax_) * t1, az_ + (bz_ - az_) * t1
+    caja('T', CALIZA, min(x0, x1) - 3.0, max(x0, x1) + 3.0, min(z0, z1), max(z0, z1), 0.0, 1.6, techo=ARENA, baldosa=4.0)
+# Las mastabas: las tumbas de los nobles, en hileras, al este y al oeste de Keops.
+for x in list(np.arange(KEOPS[0] - 140.0, KEOPS[0] - 60.0, 16.0)) + list(np.arange(KEOPS[0] + 20.0, KEOPS[0] + 160.0, 16.0)):
+    for z in np.arange(KEOPS[1] - 330.0, KEOPS[1] - 140.0, 12.0) if x > KEOPS[0] else np.arange(KEOPS[1] + 130.0, KEOPS[1] + 230.0, 12.0):
         if random.random() < 0.8:
             caja('T', CALIZA, float(x), float(x) + 11.0, float(z), float(z) + 7.0, 0.0, random.uniform(2.0, 3.4), techo=ARENA, baldosa=4.0)
 

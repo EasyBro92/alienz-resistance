@@ -540,7 +540,7 @@ export const PAISES = [
         // La Esfinge y la pirámide hechas en Blender (herramientas/blender/lugar_gizeh.py),
         // al atardecer, que es cuando la piedra tiene ese color.
         // `cupula` y `sol`: el cielo y la luz de esa hora, como en el vuelo.
-        fondo: { hora: 'ocaso', cielo: 0xe9a367, niebla: 0xe4bb93, nieblaCerca: 150, nieblaLejos: 470, cupula: [0x7d7fb0, 0xf2a878], sol: 0xffc890 },
+        fondo: { hora: 'ocaso', cielo: 0xe9a367, niebla: 0xe4bb93, nieblaCerca: 260, nieblaLejos: 1500, cupula: [0x7d7fb0, 0xf2a878], sol: 0xffc890 },
         escenario: 'gizehEsfinge', suelo: 'arena', tonoSuelo: 0xd8bf92, hitos: [],
         // Salen de debajo de la Esfinge: nacen en la sala de abajo, a oscuras, y suben
         // la rampa deprisa hasta el patio. LA MADRE también, por el centro.

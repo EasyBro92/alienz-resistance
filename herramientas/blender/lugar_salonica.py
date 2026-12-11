@@ -16,12 +16,12 @@
 #   · a la IZQUIERDA la calzada de Nikis con sus coches (los taxis de Salónica son
 #     azules con el techo blanco), la acera de las terrazas y los bloques;
 #   · al FONDO, casi en el eje, la TORRE BLANCA en su jardín.
-#   · LA TORRE VA A 0,36 DE SU TAMAÑO (12,3 m en vez de 34). Jugando solo caben
-#     unos trece metros de alto al fondo, a la distancia que sea (ver CLAUDE.md), y
-#     la torre sin sus almenas y su torreón es un cilindro cualquiera. Va casi en
-#     el eje porque arriba, en el centro, es donde el marcador deja un hueco: la
-#     nave se posa delante y la torre asoma por encima. La base alien, por eso, va
-#     a un lado, plantada en la bocacalle de la izquierda.
+#   · LA TORRE VA A SU TAMAÑO (11/12: 34 m y 22,8 de diámetro; antes a 0,36).
+#     Isidro: «hay mapas que no son muy fieles a la vida real… intenta que sea
+#     idéntico a la realidad». Jugando se ve su pie y el arranque del cuerpo;
+#     entera, con el adarve y el torreón, en la llegada. Algo a la izquierda del
+#     eje: de verdad queda tierra adentro, con su explanada hasta el agua. La base
+#     alien va a un lado, plantada en la bocacalle de la izquierda.
 #   · Solo en el vuelo: la plaza de Aristóteles abierta al mar, la ciudad subiendo
 #     a la Ciudad Alta con sus murallas, la Rotonda, la torre de la OTE, el
 #     puerto, los Paraguas del paseo nuevo y el monte Jortiatis.
@@ -40,8 +40,9 @@ MAR_Y = -1.7
 BORD = -8.8                              # donde acaba el paseo y empieza el bordillo
 CALLE0, CALLE1 = -9.2, -16.4             # la calzada de Nikis
 FX = -19.6                               # la línea de fachadas
-TORRE = (-1.2, -86.0)
-ESC = 0.36                               # la torre, a esta escala
+TORRE = (-6.0, -86.0)
+ESC = 1.0                                # la torre, a su tamaño (era 0,36)
+KT = ESC / 0.36                          # los detalles (almenas, adarve…) se escribieron a 0,36
 BASE = (-12.8, -44.0)                    # la base alien, en la bocacalle
 BOCA = (-55.0, -33.0)                    # esa bocacalle: de z a z. Por ella tuerce la avenida tierra adentro…
 Z_FIN = BOCA[0]                          # …y de ahí en adelante, a la izquierda, ya es el jardín de la torre
@@ -644,29 +645,30 @@ comprobar_paso(('E', 'EP', 'P', 'EV'), z_lejos=-61.0)
 TX, TZ = TORRE
 R0, R1 = 11.4 * ESC, 11.0 * ESC                                                  # el cuerpo: algo más ancho abajo
 H_C = 26.5 * ESC                                                                  # hasta el adarve
-torno('P', PIEDRA_T, en(TX, TZ), [(R0 + 0.55, 0.0), (R0 + 0.55, 0.22), (R0 + 0.2, 0.3)], lados=24, u_rep=10, v_m=2.4, tapas=(False, False))    # el zócalo
-torno('P', TORRE_M, en(TX, TZ, 0.0), [(R0 * 1.03, 0.0), (R0, H_C * 0.12), (R1, H_C - 0.9)], lados=28, u_rep=1.0, v_m=H_C, tapas=(False, False))
-torno('P', MATACAN, en(TX, TZ, H_C - 0.9), [(R1, 0.0), (R1 + 0.4, 0.45), (R1 + 0.4, 1.3)], lados=28, u_rep=28, v_m=1.3, tapas=(False, False))   # el adarve volado y su pretil
-cara('P', PIEDRA_T, [P(TX + (R1 + 0.4) * math.cos(2 * math.pi * i / 28), TZ + (R1 + 0.4) * math.sin(2 * math.pi * i / 28), H_C + 0.4) for i in range(28)], hacia=ARRIBA, baldosa=2.0)
+torno('P', PIEDRA_T, en(TX, TZ), [(R0 + 0.55 * KT, 0.0), (R0 + 0.55 * KT, 0.22 * KT), (R0 + 0.2 * KT, 0.3 * KT)], lados=24, u_rep=10, v_m=2.4, tapas=(False, False))    # el zócalo
+torno('P', TORRE_M, en(TX, TZ, 0.0), [(R0 * 1.03, 0.0), (R0, H_C * 0.12), (R1, H_C - 0.9 * KT)], lados=28, u_rep=1.0, v_m=H_C, tapas=(False, False))
+torno('P', MATACAN, en(TX, TZ, H_C - 0.9 * KT), [(R1, 0.0), (R1 + 0.4 * KT, 0.45 * KT), (R1 + 0.4 * KT, 1.3 * KT)], lados=28, u_rep=28, v_m=1.3 * KT, tapas=(False, False))   # el adarve volado y su pretil
+cara('P', PIEDRA_T, [P(TX + (R1 + 0.4 * KT) * math.cos(2 * math.pi * i / 28), TZ + (R1 + 0.4 * KT) * math.sin(2 * math.pi * i / 28), H_C + 0.4 * KT) for i in range(28)], hacia=ARRIBA, baldosa=2.0)
 def almenas (r, y, n, tam):
     for i in range(n):
         a_ = 2 * math.pi * (i + 0.5) / n
-        bloque('EV', PIEDRA_T, en(TX + r * math.cos(a_), TZ + r * math.sin(a_), y, -a_ + math.pi / 2), tam, baldosa=1.2, mella=0.02)
-almenas(R1 + 0.25, H_C + 0.4, 22, (0.62, 0.3, 0.42))
+        bloque('EV', PIEDRA_T, en(TX + r * math.cos(a_), TZ + r * math.sin(a_), y, -a_ + math.pi / 2), tuple(t * KT for t in tam), baldosa=1.2, mella=0.02)
+almenas(R1 + 0.25 * KT, H_C + 0.4 * KT, 22, (0.62, 0.3, 0.42))
 RT = 6.0 * ESC                                                                    # el torreón de arriba
 H_T = 6.4 * ESC
-torno('P', PIEDRA_T, en(TX, TZ, H_C + 0.4), [(RT, 0.0), (RT * 0.98, H_T - 0.35), (RT + 0.2, H_T - 0.15), (RT + 0.2, H_T + 0.22)], lados=18, u_rep=7, v_m=2.2, tapas=(False, True))
-almenas(RT + 0.08, H_C + 0.4 + H_T + 0.22, 12, (0.44, 0.24, 0.32))
+torno('P', PIEDRA_T, en(TX, TZ, H_C + 0.4 * KT), [(RT, 0.0), (RT * 0.98, H_T - 0.35 * KT), (RT + 0.2 * KT, H_T - 0.15 * KT), (RT + 0.2 * KT, H_T + 0.22 * KT)], lados=18, u_rep=7, v_m=2.2, tapas=(False, True))
+almenas(RT + 0.08 * KT, H_C + (0.4 + 0.22) * KT + H_T, 12, (0.44, 0.24, 0.32))
 for k in range(5):                                                                # las ventanas del torreón
     a_ = 2 * math.pi * k / 5 + math.pi * 1.5
     c, s = math.cos(a_), math.sin(a_)
     px, pz = TX + (RT + 0.01) * c, TZ - (RT + 0.01) * s
-    cara('EP', NEGRO, [P(px + 0.16 * s, pz + 0.16 * c, H_C + 1.1), P(px - 0.16 * s, pz - 0.16 * c, H_C + 1.1), P(px - 0.16 * s, pz - 0.16 * c, H_C + 1.7), P(px + 0.16 * s, pz + 0.16 * c, H_C + 1.7)],
+    w_, y1_, y2_ = 0.16 * KT, H_C + 1.1 * KT, H_C + 1.7 * KT
+    cara('EP', NEGRO, [P(px + w_ * s, pz + w_ * c, y1_), P(px - w_ * s, pz - w_ * c, y1_), P(px - w_ * s, pz - w_ * c, y2_), P(px + w_ * s, pz + w_ * c, y2_)],
          hacia=V((c, s, 0)))
-Y_TOPE = H_C + 0.4 + H_T + 0.22
-barra('EV', BLANCO, P(TX, TZ, Y_TOPE), P(TX, TZ, Y_TOPE + 3.4), 0.09)                # el asta y la bandera
+Y_TOPE = H_C + (0.4 + 0.22) * KT + H_T
+barra('EV', BLANCO, P(TX, TZ, Y_TOPE), P(TX, TZ, Y_TOPE + 6.0), 0.12)                # el asta y la bandera
 for dz, d in ((0.0, 1), (0.02, -1)):
-    cara('EV', BANDERA, [P(TX + 0.06, TZ + dz, Y_TOPE + 2.1), P(TX + 1.9, TZ + dz + 0.2, Y_TOPE + 2.05), P(TX + 1.9, TZ + dz + 0.2, Y_TOPE + 3.3), P(TX + 0.06, TZ + dz, Y_TOPE + 3.35)],
+    cara('EV', BANDERA, [P(TX + 0.08, TZ + dz, Y_TOPE + 3.6), P(TX + 3.4, TZ + dz + 0.3, Y_TOPE + 3.5), P(TX + 3.4, TZ + dz + 0.3, Y_TOPE + 5.7), P(TX + 0.08, TZ + dz, Y_TOPE + 5.8)],
          uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], hacia=V((0, -d, 0)))
 print('TORRE', round(Y_TOPE, 2), 'm de alto')
 
@@ -675,25 +677,26 @@ suelo('GN', CESPED, -70.0, MUELLE, -140.0, -74.0, 0.0, 6.0)
 cara('GN', LOSAS, [P(x, z, 0.0) for x, z in PANZA], hacia=ARRIBA, baldosa=2.4)                 # la panza del muelle, a la derecha de la torre
 suelo('GN', CESPED, -70.0, CALLE0, -74.0, Z_FIN, 0.0, 6.0)                              # el jardín llega hasta la bocacalle
 suelo('GN', LOSAS, CALLE0, BORD, -74.0, PZ0, 0.0, 2.4)
-plazuela = [(TX + 12.5 * math.cos(2 * math.pi * i / 32), TZ + 12.5 * math.sin(2 * math.pi * i / 32)) for i in range(32)]
+R_PLAZA = R0 + 8.4                                                               # la explanada de alrededor
+plazuela = [(TX + R_PLAZA * math.cos(2 * math.pi * i / 32), TZ + R_PLAZA * math.sin(2 * math.pi * i / 32)) for i in range(32)]
 cara('GN', ADOQUIN, [P(x, z, 0.06) for x, z in plazuela], hacia=ARRIBA, baldosa=3.0)
 # Los caminos van con un material PROPIO, creado ahora: en el mapa de luz del suelo
 # gana la última capa, pero el orden es el de los MATERIALES, no el de las
 # llamadas. Con el material de las losas del paseo (creado antes que el césped),
 # el césped de debajo se horneaba después y el camino salía negro.
 CAMINO = material('camino', imagen_de(LOSAS), rug=0.9)
-rect('GN', CAMINO, -3.0, MUELLE, -140.0, -98.0, 0.06, 2.4)                             # el paseo sigue junto al mar
-rect('GN', CAMINO, -40.0, TX - 12.0, TZ - 2.2, TZ + 2.2, 0.06, 2.4)                    # y un camino hacia la ciudad
+rect('GN', CAMINO, TX + R0 + 1.0, MUELLE, -140.0, TZ - R0 - 1.0, 0.06, 2.4)                             # el paseo sigue junto al mar
+rect('GN', CAMINO, -60.0, TX - R_PLAZA + 0.5, TZ - 2.2, TZ + 2.2, 0.06, 2.4)                    # y un camino hacia la ciudad
 for i in range(10):                                                                # bancos alrededor de la plazuela
     a_ = 2 * math.pi * i / 10 + 0.31
-    x, z = TX + 11.3 * math.cos(a_), TZ + 11.3 * math.sin(a_)
+    x, z = TX + (R_PLAZA - 1.2) * math.cos(a_), TZ + (R_PLAZA - 1.2) * math.sin(a_)
     if abs(x) < 8.2 and z > TZ:                                                     # ninguno en el camino de los alienz
         continue
     cubo('EV', MADERA_CLARA, P(x, z, 0.46), (0.5, 1.8, 0.07), giro=math.pi - a_)
     cubo('EV', FUNDICION, P(x, z, 0.22), (0.44, 1.5, 0.44), giro=math.pi - a_)
 for i in range(6):                                                                 # y cuatro farolas
     a_ = 2 * math.pi * i / 6 + 0.9
-    x, z = TX + 12.0 * math.cos(a_), TZ + 12.0 * math.sin(a_)
+    x, z = TX + (R_PLAZA - 0.5) * math.cos(a_), TZ + (R_PLAZA - 0.5) * math.sin(a_)
     if abs(x) < 8.4 and z > TZ:
         continue
     farola_paseo(x, z, 4.4)
@@ -701,7 +704,7 @@ for i in range(6):                                                              
 def en_jardin (x, z):
     """Dónde cabe un árbol: fuera de la plazuela, de los caminos y de lo que se pisa."""
     # Del lado del mar, ninguno: desde el agua (el primer plano del vuelo) tapaban la torre.
-    if math.hypot(x - TX, z - TZ) < 15.0 or (x > 3.0 and z > -99.0) or x > MUELLE - 2.0:
+    if math.hypot(x - TX, z - TZ) < R_PLAZA + 2.5 or (x > 3.0 and z > -99.0) or x > MUELLE - 2.0:
         return False
     if -5.0 < x < MUELLE and z < -96.0:                                             # el paseo de la orilla
         return False

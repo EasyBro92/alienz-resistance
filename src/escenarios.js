@@ -479,9 +479,10 @@ function luxorEsfinges () {
 }
 
 // El Cairo: a los pies de la Esfinge, al atardecer
-// (herramientas/blender/lugar_gizeh.py, 07/10). La Esfinge de frente al fondo (a
-// 0,6 de su tamaño: la cabeza cae en el hueco que deja el marcador) y la pirámide
-// de Kefrén pegada detrás. Los alienz, y LA MADRE, salen DE DEBAJO de ella: una
+// (herramientas/blender/lugar_gizeh.py, 07/10). La Esfinge de frente al fondo y,
+// desde el 11/12, A SU TAMAÑO y con las tres pirámides donde están de verdad
+// (Kefrén a 670 m detrás): por eso `lejos` y la niebla de la misión llegan a
+// kilómetro y medio. Los alienz, y LA MADRE, salen DE DEBAJO de ella: una
 // rampa que baja 4,6 m hasta una boca a oscuras bajo las patas (`hueco`, como en
 // Cnosos y en París; `entrada` en la misión dice dónde nacen).
 function gizehEsfinge () {
@@ -495,7 +496,7 @@ function gizehEsfinge () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
+    lejos: 1500,
     hueco: { x: 7.6, zFondo: -78.0, zBorde: -62.0, hondo: 4.6 },
     baseX: 12.6,
     baseZ: -44

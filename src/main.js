@@ -2206,7 +2206,7 @@ const ATENAS_PLANOS = [
 // Nikis y la ciudad subiendo a la muralla detrás; la cámara se abre sobre el
 // golfo, rodea el paseo y baja a la espalda de los soldados, mirando a la torre.
 const SALONICA_PLANOS = [
-  { k: 0, pos: [64, 9, -97], mira: [-1.2, 6.5, -86] },
+  { k: 0, pos: [96, 12, -100], mira: [-6, 17, -86] },                 // 11/12: la torre a su tamaño, desde el agua
   { k: 0.3, pos: [140, 46, -24], mira: [-24, 8, 30] },
   { k: 0.56, pos: [66, 50, 104], mira: [0, 6, -44] },
   { k: 0.76, pos: [6, 36, 76], mira: [0, 5, -62] },
@@ -2246,8 +2246,10 @@ const LUXOR_PLANOS = [
 // con la Esfinge delante y las tres pirámides detrás; la cámara baja hacia ella
 // y se posa a su espalda… a la de los soldados: de cara a la Esfinge.
 const GIZEH_PLANOS = [
-  { k: 0, pos: [130, 64, 330], mira: [0, 22, -200] },
-  { k: 0.3, pos: [96, 50, 160], mira: [0, 10, -130] },
+  // 11/12: las pirámides en su sitio. La postal de siempre, desde el este y a ras
+  // de arena: la cara de la Esfinge con Kefrén detrás y Keops a la derecha.
+  { k: 0, pos: [-40, 9, 40], mira: [60, 34, -500] },
+  { k: 0.3, pos: [70, 46, 120], mira: [20, 14, -160] },
   { k: 0.56, pos: [44, 44, 112], mira: [0, 6, -76] },
   { k: 0.76, pos: [6, 36, 78], mira: [0, 5, -66] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
