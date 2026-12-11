@@ -613,7 +613,8 @@ function pekinMuralla () {
     modelo: 'lugar-pekin',
     modeloCiudad: 'lugar-pekin-ciudad',
     luz: 'lugar-pekin',
-    carriles: 5,
+    // 11/12: tres carriles, el adarve casi como el de verdad (antes 18 m).
+    carriles: 3,
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
@@ -737,7 +738,7 @@ function novosibirskObi () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
+    lejos: 1400,
     hueco: { x: 7.6, zFondo: -78.0, zBorde: -64.0, hondo: 3.6 },
     baseX: 12.6,
     baseZ: -44,

@@ -19,6 +19,13 @@
 #     izquierda y la base alien en un ruedo a la derecha;
 #   · solo en el vuelo: el arco entero, las dos orillas y la ciudad con la cúpula
 #     de la Ópera.
+#
+# 11/12, A SU TAMAÑO (Isidro: «hay mapas que no son muy fieles a la vida real»):
+# el Obi mide aquí unos 760 m de orilla a orilla (era 260) y el puente de
+# Bugrinski es como el de verdad: UN arco rojo de 380 m de luz que sube 70 m
+# sobre el tablero, a 16 m del hielo, con las péndolas cruzadas en red y SIN
+# pilas debajo del arco (antes había dos en medio del campo: el arco salta el
+# río entero). La Ópera, tierra adentro, a un par de kilómetros.
 
 import os, sys, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -34,8 +41,8 @@ Z_BOCA, Z_PIE = -64.0, -78.0
 HONDO = 3.6
 BASE = (12.6, -44.0)
 ZP = -104.0                              # el puente
-Y_TABLERO = 10.5
-ORILLA = 130.0                           # medio río (más estrecho que el de verdad: así las orillas se ven)
+Y_TABLERO = 16.0
+ORILLA = 380.0                           # medio río: el Obi a su anchura
 
 # 04/12 (lavado completo: «Novosibirsk es un campo de hielo casi vacío»). Lo de los
 # lados se apunta aquí arriba porque la pista lo necesita antes de construirlo:
@@ -74,7 +81,7 @@ def hielo (h, w, semilla_y=20, semilla_x=6):
     # luces cálidas.)
     limpio = np.array((0.2, 0.31, 0.45), np.float32) * (0.85 + 0.25 * nube(h, w, semilla_y, semilla_x))[..., None]
     nieve = np.array((0.74, 0.8, 0.91), np.float32) * (0.93 + 0.09 * nube(h, w, semilla_y * 2, semilla_x * 2))[..., None]
-    m = np.clip((nube(h, w, semilla_y + 6, semilla_x + 2) - 0.18) / 0.08, 0, 1)[..., None]      # casi todo nieve, con calvas de hielo barrido de orilla neta (a medias era una piel de vaca)
+    m = np.clip((nube(h, w, semilla_y + 6, semilla_x + 2) - 0.13) / 0.08, 0, 1)[..., None]     # 11/12: menos calvas (el Obi es blanco: el viento solo barre algún trozo)      # casi todo nieve, con calvas de hielo barrido de orilla neta (a medias era una piel de vaca)
     return limpio * (1 - m) + nieve * m, m[..., 0]
 
 def grietas (a, cuantas, largo=(40, 220)):
@@ -492,22 +499,22 @@ while x < ORILLA + 60.0:
     caja(g, HORMIGON, x + 0.2, x1 - 0.2, z0, z1, Y_TABLERO, Y_TABLERO + 2.0, baldosa=6.0)
     cara('EP' if g == 'P' else 'CP', LUZ_P, [P(x, z1 + 0.05, Y_TABLERO + 1.5), P(x1, z1 + 0.05, Y_TABLERO + 1.5), P(x1, z1 + 0.05, Y_TABLERO + 1.8), P(x, z1 + 0.05, Y_TABLERO + 1.8)], hacia=V((0, -1, 0)))
     x = x1
-for px in (-116.0, -38.0, 38.0, 116.0):               # las pilas, en el hielo
-    g = 'P' if abs(px) < 60.0 else 'T'
+for px in (-310.0, -250.0, -190.0, 190.0, 250.0, 310.0):   # las pilas, en el hielo: las del arco en ±190 y las del viaducto
+    g = 'T'
     caja(g, HORMIGON, px - 3.0, px + 3.0, ZP - 6.0, ZP + 6.0, -1.0, Y_TABLERO, baldosa=6.0)
     if g == 'P':
         bloques_hielo(px - 6.0, px + 6.0, ZP + 6.5, ZP + 10.0, 5, (0.8, 2.0))
-# El arco rojo: una red de tubos entre -190 y 190, 70 m por encima del tablero.
-LUZ_ARCO, FLECHA = 116.0, 52.0
+# El arco rojo: entre -190 y 190, 70 m por encima del tablero.
+LUZ_ARCO, FLECHA = 190.0, 70.0
 arco_y = lambda x: Y_TABLERO + 2.0 + FLECHA * (1 - (x / LUZ_ARCO) ** 2)
-xs = np.linspace(-LUZ_ARCO, LUZ_ARCO, 25)
+xs = np.linspace(-LUZ_ARCO, LUZ_ARCO, 37)
 for a, b in zip(xs, xs[1:]):
     for dz in (-7.0, 7.0):
         k = 1 - 0.75 * (1 - (((a + b) / 2) / LUZ_ARCO) ** 2)                         # los dos arcos se juntan arriba
-        barra('CP' if abs((a + b) / 2) > 50.0 else 'EP', ROJO_P, P(float(a), ZP + dz * (1 - 0.75 * (1 - (a / LUZ_ARCO) ** 2)), arco_y(a)), P(float(b), ZP + dz * (1 - 0.75 * (1 - (b / LUZ_ARCO) ** 2)), arco_y(b)), 2.2)
+        barra('CP' if abs((a + b) / 2) > 60.0 else 'EP', ROJO_P, P(float(a), ZP + dz * (1 - 0.75 * (1 - (a / LUZ_ARCO) ** 2)), arco_y(a)), P(float(b), ZP + dz * (1 - 0.75 * (1 - (b / LUZ_ARCO) ** 2)), arco_y(b)), 2.2)
 for i, x in enumerate(xs[1:-1]):                                                     # las péndolas, cruzadas
     for dz in (-7.0, 7.0):
-        barra('T', HIERRO, P(float(x), ZP + dz * (1 - 0.75 * (1 - (x / LUZ_ARCO) ** 2)), arco_y(x)), P(float(x) + (14.0 if i % 2 else -14.0), ZP + dz, Y_TABLERO + 2.0), 0.3)
+        barra('T', HIERRO, P(float(x), ZP + dz * (1 - 0.75 * (1 - (x / LUZ_ARCO) ** 2)), arco_y(x)), P(float(x) + (14.0 if i % 2 else -14.0), ZP + dz, Y_TABLERO + 2.0), 0.16)
 print('PUENTE: tablero a', Y_TABLERO, 'm; arco hasta', Y_TABLERO + 2.0 + FLECHA)
 
 # ==================================================================================
@@ -520,18 +527,19 @@ for s in (-1, 1):
         caja('T', BLANCO, min(x, x + s * 4.0), max(x, x + s * 4.0), float(zz) + 0.3, float(zz) + 59.7, -0.5, 2.0, baldosa=8.0)
     for _ in range(170):
         pino('T', TRONCO, ABETO, s * random.uniform(ORILLA + 8.0, ORILLA + 90.0), random.uniform(-900.0, 900.0), random.uniform(1.6, 2.8), y=2.0)
+OX, OZ = 1050.0, -520.0                                                              # la Ópera, tierra adentro
 n_ed = 0
-for gx in np.arange(ORILLA + 100.0, 1250.0, 44.0):                                   # la ciudad, en la orilla derecha
+for gx in np.arange(ORILLA + 100.0, 1500.0, 50.0):                                   # la ciudad, en la orilla derecha
     for gz in np.arange(-1100.0, 1100.0, 44.0):
         if random.random() < 0.25:
             continue
         cx, cz = gx + 22 + random.uniform(-5, 5), gz + 22 + random.uniform(-5, 5)
-        if math.hypot(cx - 330.0, cz + 200.0) < 80.0:
+        if math.hypot(cx - OX, cz - OZ) < 90.0:
             continue
         a = random.uniform(11.0, 16.0)
-        caja('CP', random.choice(TORRES), cx - a, cx + a, cz - a, cz + a, 2.0, 2.0 + random.choice([18, 24, 30, 45, 70]), techo=AZOTEA, baldosa=17.0)
+        caja('CP', random.choice(TORRES), cx - a, cx + a, cz - a, cz + a, 2.0, 2.0 + random.choice([30, 45, 54, 70, 85]), techo=AZOTEA, baldosa=17.0)
         n_ed += 1
-for gx in np.arange(-1250.0, -ORILLA - 100.0, 44.0):                                 # y la izquierda, más baja
+for gx in np.arange(-1500.0, -ORILLA - 100.0, 50.0):                                 # y la izquierda, más baja
     for gz in np.arange(-1100.0, 1100.0, 44.0):
         if random.random() < 0.5:
             continue
@@ -541,7 +549,6 @@ for gx in np.arange(-1250.0, -ORILLA - 100.0, 44.0):                            
         n_ed += 1
 print('EDIFICIOS', n_ed)
 # El Teatro de Ópera: el pórtico de columnas y la gran cúpula plateada, iluminada.
-OX, OZ = 330.0, -200.0
 caja('T', BLANCO, OX - 50.0, OX + 50.0, OZ - 40.0, OZ + 40.0, 2.0, 24.0, techo=AZOTEA)
 for k in range(12):
     barra('CP', ORO, P(OX - 51.0, OZ - 22.0 + k * 4.0, 2.0), P(OX - 51.0, OZ - 22.0 + k * 4.0, 22.0), 1.6)

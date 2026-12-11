@@ -15,8 +15,10 @@
 #     dos abanicos, lo enseña la llegada.
 #   · A los lados, las aceras con su pretil y sus farolas, y los danfos amarillos
 #     (los microbuses de Lagos) que se quedaron parados. Siete metros más abajo, la
-#     laguna, con casas sobre pilotes y canoas (las de Makoko: de verdad están
-#     junto a otro puente, pero son Lagos tanto como este).
+#     laguna abierta con las canoas de los pescadores. (Hasta el 11/12 había
+#     debajo un barrio de casas sobre pilotes, las de Makoko; pero Makoko está
+#     junto al Third Mainland, a ocho kilómetros, y bajo este puente solo hay
+#     agua: se quitó para que el sitio sea el de verdad.)
 #   · La base alien, en un mirador redondo que sale del tablero a la derecha.
 #   · EL SOL VA A LA ESPALDA, como en Gizeh: el pilono y las torres del fondo
 #     quedan dorados y las sombras se van hacia delante.
@@ -360,27 +362,21 @@ def canoa (grupo, x, z, giro, largo=5.2):
         cara(grupo, m, q, hacia=H._girado((q[0] + q[2]) / 2 - centro))
     cara(grupo, MADERA, [g(px * 0.9, pz * 0.8, AGUA + 0.16) for px, pz in borde], hacia=ARRIBA)
 
-n_casas = 0
-for s in (-1, 1):                                                                   # las que se ven jugando, a los dos lados
-    for z in np.arange(-84.0, 6.0, 8.6):
-        for fila in range(3):
-            x = s * (17.5 + fila * 8.4 + random.uniform(-0.8, 0.8))
-            if s > 0 and fila == 0 and abs(z - BASE[1]) < 10.0:
+# Las canoas de los pescadores, sueltas por el agua: unas pocas cerca del puente
+# (las que se ven jugando) y más por la laguna, para el vuelo.
+n_canoas = 0
+for s in (-1, 1):
+    for z in np.arange(-82.0, 6.0, 11.0):
+        if random.random() < 0.55:
+            x = s * random.uniform(15.0, 34.0)
+            if s > 0 and abs(z - BASE[1]) < 9.0 and x < 22.0:
                 continue
-            if random.random() < 0.86:
-                palafito('EV', x, float(z) + random.uniform(-1.4, 1.4)); n_casas += 1
-    for z in np.arange(-78.0, 4.0, 13.0):
-        canoa('EV', s * (14.6 + random.uniform(0, 1.2)), float(z) + random.uniform(-3, 3), math.pi / 2 + random.uniform(-0.5, 0.5))
-for x in np.arange(-330.0, -44.0, 12.5):                                             # el barrio entero, a la izquierda, para el vuelo
-    for z in np.arange(-190.0, 150.0, 12.0):
-        if (z > -90.0 and z < 12.0 and x > -46.0) or random.random() < 0.22:
-            continue
-        palafito('T', float(x) + random.uniform(-1.5, 1.5), float(z) + random.uniform(-1.5, 1.5)); n_casas += 1
-for _ in range(90):
+            canoa('EV', x, float(z) + random.uniform(-3, 3), random.uniform(0, 6.28), random.uniform(4.6, 6.4)); n_canoas += 1
+for _ in range(140):
     x, z = random.uniform(-420.0, 420.0), random.uniform(-380.0, 280.0)
-    if abs(x) > 15.0 and not (-336.0 < x < 46.0 and -196.0 < z < 156.0):
-        canoa('T', x, z, random.uniform(0, 6.28), random.uniform(5.0, 9.0))
-print('PALAFITOS', n_casas)
+    if abs(x) > 40.0:
+        canoa('T', x, z, random.uniform(0, 6.28), random.uniform(5.0, 9.0)); n_canoas += 1
+print('CANOAS', n_canoas)
 
 # ==================================================================================
 # 6. LAS ORILLAS: IKOYI AL FONDO Y LEKKI A LA ESPALDA

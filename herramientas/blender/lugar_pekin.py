@@ -8,12 +8,17 @@
 # famoso de China; los alienz SALEN DE LA TORRE de vigilancia; DE DÍA, en otoño.
 #
 # Cómo está puesto. Se juega ENCIMA de la muralla, por su camino de ronda:
-#   · El adarve va ensanchado (18 m; el de verdad mide seis) para que quepan los
-#     cinco carriles: almenas altas a la izquierda, pretil bajo a la derecha.
-#   · Al fondo, la torre (16 × 11,6 m: a su tamaño, cabe entera) con su puerta de
-#     arco de 3 m: los alienz nacen dentro y salen en abanico (`abanico`).
-#   · A los lados, la ladera cae con el bosque de otoño. La base alien, en un
-#     cubo redondo que sale de la muralla a la derecha.
+#   · EL ADARVE, CASI COMO EL DE VERDAD (11/12): 8,1 m entre pretiles y TRES
+#     carriles, como el puente de Vladivostok. Antes iba ensanchado a 18 m
+#     para los cinco carriles y parecía una plaza, no la muralla (Isidro: «hay
+#     mapas que no son muy fieles a la vida real»). En Badaling mide unos cinco;
+#     más estrecho no caben tres carriles. Almenas altas con su aspillera a la
+#     izquierda (el lado de fuera, el de los mongoles), pretil bajo a la derecha.
+#   · Al fondo, la torre (12 × 11,6 m, más ancha que el muro, como las de
+#     verdad) con su puerta de arco de 3 m: los alienz nacen dentro y salen en
+#     abanico (`abanico`).
+#   · A los lados, la ladera cae con el bosque de otoño. La base alien, en una
+#     plataforma que sale del muro a la derecha y acaba en un cubo redondo.
 #   · Solo en el vuelo: la muralla serpenteando por las crestas, con sus torres,
 #     hasta perderse.
 
@@ -26,19 +31,19 @@ import horneado as H
 SOL = (0.3, 0.7, 0.65)                   # media mañana: alto, a la espalda y algo a la derecha
 iniciar('pekin', 3120, eje=(0.0, -80.0), encendidas=0.0, reflejo=(0.1, 0.1, 0.12))
 
-ADARVE = 9.4                             # medio camino de ronda
-MURO = 10.3                              # la cara de fuera de la muralla
+ADARVE = 4.05                            # medio camino de ronda (hasta la cara de dentro del pretil)
+MURO = 4.65                              # la cara de fuera de la muralla
 ALTO_M = 7.0                             # lo que levanta sobre la ladera
 VALLE = -70.0
 ZT0, ZT1 = -70.0, -82.0                  # la torre: su cara y su espalda
-MT, HT = 8.0, 7.4                        # media torre y su alto hasta el adarve de arriba
+MT, HT = 6.0, 7.4                        # media torre y su alto hasta el adarve de arriba
 BASE = (12.6, -44.0)
 R_CUBO = 5.9
 
 # ==================================================================================
 # 1. TEXTURAS Y MATERIALES
 # ==================================================================================
-PX0, PX1, PZ0, PZ1 = -9.2, 9.2, -61.6, 12.4
+PX0, PX1, PZ0, PZ1 = -ADARVE, ADARVE, -61.6, 12.4
 PW, PH_ = 512, 2048
 KX, KZ = PW / (PX1 - PX0), PH_ / (PZ1 - PZ0)
 def a_px (x, z):
@@ -64,11 +69,11 @@ def tex_pista ():
         fila += 1; f += lz
     xs = np.linspace(PX0, PX1, PW, dtype=np.float32)[None, :]
     a *= (0.9 + 0.16 * nube(PH_, PW, 18, 5))[..., None]
-    a *= (1.06 - 0.1 * np.clip(np.abs(xs) / 9.0, 0, 1) ** 2)[..., None]             # más claro donde se pisa
+    a *= (1.06 - 0.1 * np.clip(np.abs(xs) / ADARVE, 0, 1) ** 2)[..., None]          # más claro donde se pisa
     verde = np.array((0.34, 0.42, 0.2), np.float32)
-    musgo = np.clip((nube(PH_, PW, 30, 9) + 0.5 * np.clip((np.abs(xs) - 6.0) / 3.2, 0, 1) - 0.72) / 0.12, 0, 1)[..., None]
+    musgo = np.clip((nube(PH_, PW, 30, 9) + 0.5 * np.clip((np.abs(xs) - 2.6) / 1.4, 0, 1) - 0.72) / 0.12, 0, 1)[..., None]
     a = a * (1 - 0.4 * musgo) + verde * 0.4 * musgo
-    for x in (-8.7, 8.7):                                                # el canalillo de desagüe
+    for x in (-3.75, 3.75):                                              # el canalillo de desagüe
         (c, _) = a_px(x, 0)
         a[:, c - 2:c + 3] *= 0.6
     def mancha (x, z, r_, k, forma=1.0):
@@ -80,7 +85,7 @@ def tex_pista ():
         my, mx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
         d = np.hypot((mx - c) / (r_ * KX * forma), (my - f_) / (r_ * KZ))
         a[y0:y1, x0:x1] *= (1 - (1 - k) * np.clip(1 - d, 0, 1) ** 1.5)[..., None]
-    for x, z, r_ in ((4.4, -14.0, 1.5), (-4.8, -33.0, 1.6), (1.6, -52.0, 1.4)):       # la guerra
+    for x, z, r_ in ((2.0, -14.0, 1.2), (-2.2, -33.0, 1.3), (0.8, -52.0, 1.1)):       # la guerra
         mancha(x, z, r_ * 1.5, 0.8, 1.1)
         mancha(x, z, r_, 0.42)
         for _ in range(40):
@@ -89,7 +94,7 @@ def tex_pista ():
             if 1 < c < PW - 2 and 1 < f < PH_ - 2:
                 a[f:f + 2, c:c + 2] = random.choice(((0.1, 0.1, 0.1), (0.66, 0.62, 0.56)))
     for _ in range(46):
-        mancha(random.uniform(-9, 9), random.uniform(PZ0, PZ1), random.uniform(0.3, 1.0), random.uniform(0.8, 0.92), random.uniform(0.6, 1.5))
+        mancha(random.uniform(-3.8, 3.8), random.uniform(PZ0, PZ1), random.uniform(0.3, 1.0), random.uniform(0.8, 0.92), random.uniform(0.6, 1.5))
     for _ in range(500):                                                 # hojas caídas
         c, f = random.randrange(1, PW - 3), random.randrange(1, PH_ - 3)
         a[f:f + 2, c:c + 2] = random.choice(((0.7, 0.3, 0.08), (0.75, 0.5, 0.1), (0.5, 0.14, 0.06)))
@@ -145,11 +150,11 @@ rect('P', PISTA, PX0, PX1, PZ0, PZ1, 0.0, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
 rect('P', SOLADO, PX0, PX1, ZT0, PZ0, 0.0, 3.2)
 rect('P', SOLADO, PX0, PX1, PZ1, Z_ATRAS, 0.0, 3.2)
 def en_cubo (z):
-    return abs(z - BASE[1]) < R_CUBO - 0.6
+    return abs(z - BASE[1]) < 3.2                                                    # la boca de la plataforma
 for s in (-1, 1):
     # la cara de fuera, de arriba abajo, y lo que queda de adarve bajo el pretil
     cara('P', LADRILLO, [P(s * MURO, Z_ATRAS, -ALTO_M - 1.0), P(s * MURO, ZT1, -ALTO_M - 1.0), P(s * MURO, ZT1, 0.0), P(s * MURO, Z_ATRAS, 0.0)], hacia=V((s, 0, 0)), baldosa=4.0)
-    rect('P', SOLADO, min(s * 9.2, s * MURO), max(s * 9.2, s * MURO), ZT0, Z_ATRAS, 0.0, 3.2)
+    rect('P', SOLADO, min(s * ADARVE, s * MURO), max(s * ADARVE, s * MURO), ZT0, Z_ATRAS, 0.0, 3.2)
     # el pretil: almenas altas a la izquierda (el lado de fuera), murete con aspilleras a la derecha
     alto = 1.9 if s < 0 else 1.0
     z = Z_ATRAS
@@ -161,7 +166,11 @@ for s in (-1, 1):
                 viga('P', LADRILLO, -MURO, -MURO + 0.6, z1 + 0.5, z - 0.5, 0.9, alto, u_m=2.0, techo=LADRILLO)   # la almena
         z = z1
 
-# El cubo de la base alien: un torreón macizo, redondo, a ras del adarve.
+# La base alien: una plataforma que sale del muro (las hay cada pocos cientos de
+# metros en Badaling) y acaba en un cubo redondo, macizo, a ras del adarve.
+viga('P', LADRILLO, MURO - 0.6, BASE[0] - 2.0, BASE[1] - 3.2, BASE[1] + 3.2, -ALTO_M - 3.0, 0.05, u_m=4.0, techo=SOLADO)
+for z in (BASE[1] - 3.2, BASE[1] + 2.6):
+    viga('P', LADRILLO, MURO, BASE[0] - 2.0, z, z + 0.6, 0.05, 0.9, u_m=2.0, techo=LADRILLO)
 N_C = 28
 circ = [(BASE[0] + R_CUBO * math.cos(2 * math.pi * i / N_C), BASE[1] + R_CUBO * math.sin(2 * math.pi * i / N_C)) for i in range(N_C)]
 SOLADO_C = material('solado-cubo', imagen_de(SOLADO), rug=0.95)
@@ -185,7 +194,7 @@ PUERTA = 1.5
 contorno = [(-MT, 0.0), (-PUERTA, 0.0)] + [(x, y) for x, y in reversed(medio_punto(PUERTA, 2.2))] + [(PUERTA, 0.0), (MT, 0.0), (MT, HT), (-MT, HT)]
 extruido('P', LADRILLO, en(0.0, ZTC), contorno, ZT0 - ZT1, baldosa=4.0)
 viga('P', LADRILLO, -MT - 0.25, MT + 0.25, ZT1 - 0.25, ZT0 + 0.25, HT - 0.5, HT, u_m=4.0, techo=SOLADO)         # la cornisa
-for cx in (-5.6, -3.2, 3.2, 5.6):                                                  # las ventanas de arco de la cámara
+for cx in (-4.4, -2.7, 2.7, 4.4):                                                  # las ventanas de arco de la cámara
     for zc, d in ((ZT0 + 0.03, 1), (ZT1 - 0.03, -1)):
         cara('EP', SOMBRA, [P(cx + x, zc, y) for x, y in [(-0.55, 3.4), (0.55, 3.4)] + [(0.55 * math.cos(t), 4.6 + 0.55 * math.sin(t)) for t in np.linspace(0, math.pi, 7)]], hacia=V((0, -d, 0)))
 for lado in (-1, 1):
@@ -215,7 +224,7 @@ for k in range(5):
     barra('EV', RESINA, P(x, ZT0 - 1.0, 0.05), P(x * 2.2 + random.uniform(-0.3, 0.3), ZT0 + random.uniform(3.0, 6.5), 0.04), 0.22)
 print('TORRE', HT + 2.3 + 1.7, 'm')
 
-comprobar_paso(('E', 'EP', 'P', 'EV'), z_lejos=-66.0)
+comprobar_paso(('E', 'EP', 'P', 'EV'), ancho=3.6, z_lejos=-66.0)
 
 # ==================================================================================
 # 4. LA LADERA Y EL BOSQUE DE AL LADO

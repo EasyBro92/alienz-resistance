@@ -2365,8 +2365,9 @@ const INTERLAGOS_PLANOS = [
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
 ]
 const NOVOSIBIRSK_PLANOS = [
-  { k: 0, pos: [60, 30, 190], mira: [0, 50, -104] },
-  { k: 0.3, pos: [40, 40, 140], mira: [0, 26, -104] },
+  // 11/12: el arco a su tamaño (380 m de luz, 88 de alto): la postal, más lejos.
+  { k: 0, pos: [70, 34, 360], mira: [0, 50, -104] },
+  { k: 0.3, pos: [40, 44, 180], mira: [0, 30, -104] },
   { k: 0.56, pos: [20, 42, 104], mira: [0, 6, -78] },
   { k: 0.76, pos: [5, 36, 78], mira: [0, 5, -64] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
