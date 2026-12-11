@@ -155,22 +155,33 @@ html, body {
 }
 .cortina-lugar.puesta { opacity: 1; transition: none; }
 
-/* La guía de la primera partida (guia.js): una píldora bajo el marcador. */
+/* La guía de la primera partida (guia.js). Isidro, 11/12: «las letras del
+   tutorial no quedan bien, tienen otra estética». Era letra fina de sistema en
+   una tarjeta propia, y todo lo demás del marcador es letra gruesa con sombra
+   dura en píldoras de `--panel` con borde de `--stroke`: va con eso, con un
+   antetítulo verde como los de los menús. Y baja al 30 %: a 200 px tapaba el
+   rótulo «OLEADA 1» (`.banner`, al 22 %). */
 .guia {
-  position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 200px); z-index: 2;
+  position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 30%); z-index: 2;
   transform: translate(-50%, -8px); width: min(88vw, 340px);
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 10px 10px 14px; border-radius: 14px;
-  background: rgba(14, 20, 16, 0.88); border: 1px solid rgba(61, 220, 106, 0.55);
-  color: #e9f5ec; font-size: 14px; line-height: 1.3;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  padding: 9px 9px 10px 16px; border-radius: 20px;
+  background: var(--panel); border: 2px solid var(--stroke);
+  color: var(--tinta); font-size: 14px; font-weight: 700; line-height: 1.3;
+  text-shadow: 0 2px 0 var(--sombra-media);
+  box-shadow: 0 6px 18px var(--sombra-media);
   opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease;
 }
 .guia.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .guia-texto { flex: 1; }
+.guia-texto::before {
+  content: 'CONSEJO'; display: block; margin-bottom: 2px;
+  color: var(--green, #3ddc6a); font-size: 10px; font-weight: 900; letter-spacing: 0.14em;
+}
 .guia-cerrar {
-  flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0;
-  background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 18px; line-height: 1;
+  flex: none; width: 32px; height: 32px; border-radius: 50%;
+  border: 2px solid var(--stroke); background: var(--panel);
+  color: var(--tinta); font-size: 18px; font-weight: 900; line-height: 1;
 }
 
 /* Velocidad ×1 / ×2, junto a la pausa. */
@@ -839,7 +850,8 @@ html, body {
 :root[data-tema="claro"] .armory-rail,
 :root[data-tema="claro"] .armed,
 :root[data-tema="claro"] .inspector,
-:root[data-tema="claro"] .banner {
+:root[data-tema="claro"] .banner,
+:root[data-tema="claro"] .guia {
   --panel: rgba(14, 19, 26, 0.86);
   --stroke: rgba(255, 255, 255, 0.14);
   --velo-1: rgba(255,255,255,0.03);
