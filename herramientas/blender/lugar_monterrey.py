@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from horneado import *
 import horneado as H
+from vida import *
 
 SOL = (0.5, 0.42, 0.76)                   # recién salido: bajo, a la espalda y a la derecha
 iniciar('monterrey', 3827, eje=(0.0, -80.0), encendidas=0.0, reflejo=(0.3, 0.2, 0.16))
@@ -147,7 +148,16 @@ def tex_pista ():
             c, f = a_px(x + d_ * math.cos(ang_), z + d_ * math.sin(ang_))
             if 1 < c < PW - 2 and 1 < f < PH_ - 2:
                 a[f:f + 2, c:c + 2] = random.choice(((0.1, 0.1, 0.1), (0.74, 0.7, 0.62)))
-    return guardar('pista', np.clip(a, 0, 1), 88)
+    q = Huellas(a, PX0, PX1, PZ0, PZ1)                                        # 14/12: pisada, agrietada y con hojas del otoño
+    for _ in range(18):
+        q.grieta(random.uniform(-8, 8), random.uniform(PZ0, PZ1), random.uniform(0, 6.28), random.uniform(1.5, 5.0), 0.45, 0.04)
+    q.rastro(9, -6, 6)
+    q.motas(900, ((0.62, 0.42, 0.14), (0.5, 0.28, 0.12), (0.42, 0.44, 0.16)), 5.0, 9.2); q.motas(900, ((0.62, 0.42, 0.14), (0.8, 0.3, 0.5), (0.42, 0.44, 0.16)), -9.2, -5.0)
+    for s_ in (-1, 1):                                                        # la hierba que se come el borde
+        for z in np.arange(PZ0, PZ1, 0.22):
+            if vn(s_ * 5 + z / 3.0, 2.0) > 0.45:
+                q.tinta(s_ * random.uniform(8.3, 9.2), float(z), random.uniform(0.12, 0.34), random.choice(((0.36, 0.44, 0.18), (0.46, 0.48, 0.22))), 0.8)
+    return guardar('pista', np.clip(q.a, 0, 1), 88)
 
 def tex_faro ():
     """El hormigón del Faro: naranja, con las marcas del encofrado y las chorreras."""
@@ -189,6 +199,7 @@ AZOTEA = material('azotea', tex_azotea((0.62, 0.58, 0.52)))
 # OJO: los colores lisos van en LINEAL.
 LASER = material('brillo-laser', color=(0.2, 1.0, 0.3), emite=2.4)
 BRONCE = material('bronce', color=(0.05, 0.08, 0.06), rug=0.5)
+OSCURO = material('hueco-cat', color=(0.05, 0.04, 0.04), rug=1.0)
 PIEDRA = material('piedra', color=(0.5, 0.42, 0.3), rug=0.9)
 AGUA_F = material('agua-fuente', color=(0.36, 0.5, 0.56), rug=0.1)
 FUNDICION = material('fundicion', color=(0.03, 0.035, 0.03), rug=0.6)
@@ -199,50 +210,103 @@ VERDE = material('brillo-verde', color=(0.25, 1.0, 0.45), emite=2.2)
 HOJAS = [material(f'hojas-{i}', color=c, rug=1.0) for i, c in enumerate([(0.06, 0.14, 0.04), (0.08, 0.17, 0.05), (0.11, 0.2, 0.06)])]
 PALMA = [material(f'palma-{i}', color=c, rug=1.0) for i, c in enumerate([(0.06, 0.15, 0.04), (0.09, 0.18, 0.05)])]
 TRONCO = material('tronco', color=(0.1, 0.07, 0.05))
-SILLA = material('monte-silla', color=(0.2, 0.22, 0.26), rug=1.0)                    # el cerro, a contraluz
+SILLA = material('monte-silla', color=(0.3, 0.27, 0.27), rug=1.0)
+SILLA_V = material('monte-silla-verde', color=(0.115, 0.14, 0.12), rug=1.0)
+MONTE_V = material('monte-lejos-verde', color=(0.28, 0.32, 0.34), rug=1.0)                    # el cerro, a contraluz
 MONTE_L = material('monte-lejos', color=(0.36, 0.34, 0.4), rug=1.0)
 FACHADAS = [material(f'f-mty-{i}', tex_crema(f'mty-{i}', c, balcon=0.2)) for i, c in enumerate([(0.86, 0.8, 0.68), (0.8, 0.76, 0.7), (0.84, 0.7, 0.56)])]
-TORRES = [material('t-vidrio-0', tex_vidrio('mty-0', (0.26, 0.34, 0.42))), material('t-oficina-0', tex_oficina('mty-of', (0.6, 0.56, 0.5), (0.16, 0.22, 0.28)))]
+TORRES = [material('t-vidrio-0', tex_vidrio('mty-0', (0.44, 0.52, 0.6))), material('t-oficina-0', tex_oficina('mty-of', (0.78, 0.74, 0.68), (0.2, 0.28, 0.34))), material('t-oficina-1', tex_oficina('mty-of1', (0.56, 0.5, 0.46), (0.3, 0.36, 0.4)))]
 CIELO = material('cielo', tex_cielo(
     [(0.0, (1.0, 0.78, 0.56)), (0.07, (0.98, 0.72, 0.6)), (0.22, (0.78, 0.68, 0.76)), (0.55, (0.46, 0.58, 0.84)), (1.0, (0.24, 0.4, 0.76))],
     (SOL[0], SOL[2]), 0.08, (0.9, 0.5, 0.2), ((1.0, 0.8, 0.62), (0.8, 0.7, 0.76)), cuanta_nube=0.14), emite=1.0)
 print('TEXTURAS', round(time.time() - H.E.t0, 1), 's')
 
 # ==================================================================================
-# 2. LA EXPLANADA
+# 2. LA EXPLANADA Y SUS JARDINES (14/12: lomas, encinos y sendas donde había cuadros de césped)
 # ==================================================================================
 config_suelo(-1500, 1500, -1500, 1500, (-90, 90), (-200, 96))
-MX, MZ0, MZ1 = 46.0, -150.0, 330.0                                                  # la Macroplaza: larga y estrecha
+PRADOS = ((-25.0, -48.0, 13.0, 13.0), (-26.0, -20.0, 14.5, 12.0), (-27.0, 14.0, 15.0, 19.0), (27.0, -14.0, 15.0, 17.0), (28.0, -50.0, 11.5, 13.0), (26.0, 24.0, 14.0, 15.0),
+          (-24.0, 66.0, 16.0, 26.0), (24.0, 74.0, 16.0, 28.0), (0.0, 128.0, 30.0, 20.0), (-22.0, 190.0, 15.0, 34.0), (22.0, 200.0, 15.0, 36.0), (0.0, 286.0, 30.0, 34.0), (33.0, -124.0, 12.0, 18.0))
+prado, prado_np = manchon(PRADOS, 0.34)
+ve_izq, ve_der = lambda z: -57.0 + 5.0 * np.sin(z / 78.0), lambda z: 57.0 + 6.0 * np.sin(z / 96.0 + 1.4)          # las dos avenidas, que no van a regla
+def plaza (p):
+    """Losas de cantera con sus cenefas de barro, los céspedes, las sendas y las avenidas."""
+    mx, mz = p.mx, p.mz
+    p.a = p.losas(1.6, 1.6, ((0.82, 0.72, 0.62), (0.86, 0.72, 0.64), (0.76, 0.69, 0.6)), 0.05 if p.kx > 8 else 0.12, 0.3)
+    barro = np.array((0.6, 0.34, 0.24), np.float32) * (0.8 + 0.35 * p.nb(0.5))[..., None]
+    cen = np.maximum(np.clip((0.55 - np.abs((mz + 56.0 + 4.8) % 9.6 - 4.8)) * 8, 0, 1), np.clip((0.3 - np.abs(np.abs(mx) - 6.4)) * 8, 0, 1))
+    p.pinta(cen * (np.abs(mx) < 12) * np.clip(p.nb(2.0) * 2.2 - 0.3, 0, 0.9), barro)
+    f = prado_np(mx, mz)
+    p.pinta((f + 0.1) * 12, np.array((0.78, 0.66, 0.5), np.float32) * (0.75 + 0.4 * p.nb(1.0))[..., None])       # el bordillo de cantera
+    p.pinta((f + 0.02) * 22, p.foto('brown_mud_dry', 0x8a6a4a, 0.5))
+    p.pinta((f - 0.03) * 12, p.hierba(0x8aa850, 0x9a9650))
+    tierra = p.foto('gravel_stones', 0xd2ac84, 0.5) * (0.8 + 0.3 * p.nb(2))[..., None]
+    dentro = np.clip(f * 20, 0, 1)
+    for d, w in ((mz + 22 + 9 * np.sin(mx / 8.0), 1.2), (mz - 18 + 8 * np.sin(mx / 10.0 + 1), 1.2), (np.abs(mx) - 27 - 5 * np.sin(mz / 11.0), 1.0), (mz + 52 - 5 * np.sin(mx / 7.0), 1.0), (mx - 14 * np.sin(mz / 24.0), 1.8)):
+        p.senda(d, w, tierra, 0.9, dentro)
+    flor = np.clip((0.05 - np.abs(f - 0.13)) * 40, 0, 1) * np.clip((p.nb(3.5) - 0.5) * 9, 0, 1)                      # los arriates, pegados al borde
+    p.pinta(flor * (p.nb(0.35) > 0.45), (0.8, 0.22, 0.42)); p.pinta(flor * (p.nb(0.4) > 0.62), (0.95, 0.66, 0.16))
+    p.a *= (0.86 + 0.24 * p.nb(16, 12))[..., None]
+    p.calzada(mx - ve_izq(mz), 7.2); p.calzada(mx - ve_der(mz), 7.2)
+    p.calzada(mz + 176 + 10 * np.sin(mx / 60.0), 6.0, False)
+NX, NZ0, NZ1 = 46.0, -116.0, 62.0
+cerca_p = Plano(1024, 1984, -NX, NX, NZ0, NZ1); plaza(cerca_p)
+LX_, LZ0, LZ1 = 138.0, -290.0, 332.0
+lejos_p = Plano(1024, 2048, -LX_, LX_, LZ0, LZ1, 64); plaza(lejos_p)
+CERCA_M = material('plaza-cerca', cerca_p.guardar('plaza-cerca'), rug=1.0)
+LEJOS_M = material('plaza-lejos', lejos_p.guardar('plaza-lejos'), rug=1.0)
+def alto (x, z):
+    if abs(x) < 11 or abs(x) > 45 or not NZ0 < z < NZ1 or math.hypot(x - BASE[0], z - BASE[1]) < 6.2:
+        return 0.0
+    f = prado(x, z)
+    return sm(0.0, 0.14, f) * 0.28 + sm(0.1, 0.5, f) * 1.5 * fbm(x / 10.0, z / 10.0)
 rect('P', PISTA, PX0, PX1, PZ0, PZ1, 0.0, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
-suelo('GN', LOSA, -MX, PX0, MZ0, MZ1, 0.0, 3.2)
-suelo('GN', LOSA, PX1, MX, MZ0, MZ1, 0.0, 3.2)
-suelo('GN', LOSA, PX0, PX1, PZ1, MZ1, 0.0, 3.2)
-suelo('GN', LOSA, PX0, PX1, MZ0, PZ0, 0.0, 3.2)
-JARDIN = material('jardin', imagen_de(CESPED), rug=1.0)                              # encima de las losas: material propio
-def jardinera (x0, x1, z0, z1, grupo='P'):
-    """Un cuadro de césped con su bordillo de cantera."""
-    rect('GN', JARDIN, x0, x1, z0, z1, 0.07, 6.0)
-    for a0, a1, c0, c1 in ((x0 - 0.3, x1 + 0.3, z0 - 0.3, z0), (x0 - 0.3, x1 + 0.3, z1, z1 + 0.3), (x0 - 0.3, x0, z0, z1), (x1, x1 + 0.3, z0, z1)):
-        viga(grupo, CANTERA, a0, a1, c0, c1, 0.0, 0.4, u_m=2.0, techo=CANTERA)
-for s in (-1, 1):
-    for z in (-58.0, -30.0, -2.0):
-        if s > 0 and abs(z + 12.0 - BASE[1]) < 14.0:
-            continue
-        x0, x1 = (12.0, 26.0) if s > 0 else (-26.0, -12.0)
-        jardinera(x0, x1, z, z + 20.0)
-        for _ in range(4):
-            arbol('EV', TRONCO, HOJAS, random.uniform(x0 + 2, x1 - 2), random.uniform(z + 2, z + 18.0), random.uniform(0.9, 1.3))
-def farola (x, z, alto=5.2):
-    torno('EV', FUNDICION, en(x, z), [(0.24, 0.0), (0.18, 0.5), (0.08, 0.8), (0.06, alto)], lados=6, tapas=(False, False))
-    copa('EV', FAROL, x, z, alto + 0.24, 0.26, 0.3, sub=1, baila=0.0)
+for a, b, c, d in ((-NX, PX0, NZ0, NZ1), (PX1, NX, NZ0, NZ1), (PX0, PX1, NZ0, PZ0), (PX0, PX1, PZ1, NZ1)):
+    suelo_grande('GN', CERCA_M, (a, b, c, d), cerca_p.zona, 1.9 if a != PX0 else 9.0, alto)
+suave('GN', CERCA_M)
+for a, b, c, d in ((-LX_, -NX, LZ0, LZ1), (NX, LX_, LZ0, LZ1), (-NX, NX, LZ0, NZ0), (-NX, NX, NZ1, LZ1)):
+    suelo_grande('GN', LEJOS_M, (a, b, c, d), lejos_p.zona, 40.0)
+cabe = lambda x, z, r=0.0: math.hypot(x - BASE[0], z - BASE[1]) > 6.8 + r and not (x < -11 and z < -80 and z > -150) and math.hypot(x - 26, z + 84) > 12 + r and math.hypot(x - FARO[0], z - FARO[1]) > 9 + r
+def farola (x, z, alto_=5.2):
+    farol('EV', x, z, 0.0, alto_, 2, FAROL)
 for z in np.arange(6.0, -62.0, -17.0):
-    farola(-9.0, float(z))
+    farola(-9.2, float(z))
     if abs(z - BASE[1]) > 9.0:
-        farola(9.0, float(z))
-for z in np.arange(10.0, -62.0, -12.0):                                               # las palmeras de la explanada
-    palmera('EV', TRONCO, PALMA, -10.6, float(z) + 4.0, alto=random.uniform(6.5, 8.0))
-    if abs(z + 4.0 - BASE[1]) > 9.0:
-        palmera('EV', TRONCO, PALMA, 10.6, float(z) + 4.0, alto=random.uniform(6.5, 8.0))
+        farola(9.2, float(z))
+for s in (-1, 1):                                                                     # las palmeras (washingtonias), a su aire
+    z = 11.0
+    while z > -74.0:
+        x = s * random.uniform(10.2, 12.6)
+        if cabe(x, z):
+            palma_rica('EV', x, z, alto(x, z) - 0.1, random.uniform(6.5, 11.0), random.random() * 6.28, random.uniform(0.1, 0.9), hojas=14, largo=2.4)
+        z -= random.uniform(5.5, 12.0)
+n = 0
+while n < 118:                                                                        # los encinos y los jacales de sombra, a bosquetes dentro del prado
+    x, z = random.uniform(-44, 44), random.uniform(-140, 320)
+    if z > 62 and random.random() < 0.25 or abs(x) < 12.5 or prado(x, z) < 0.12 or vn(x / 9.0, z / 9.0) < 0.4 or not cabe(x, z, 1.5):
+        n += 0.05; continue
+    cerca = abs(x) < 24 and z < 10
+    copudo('EV' if cerca else 'T', x, z, alto(x, z), random.uniform(0.85, 1.35), 2 if cerca else 1)
+    n += 1
+for _ in range(620):
+    x, z = random.uniform(-42, 42), random.uniform(-72, 40)
+    f = prado(x, z)
+    if abs(x) < 10.2 or not cabe(x, z) or f < 0.02 or f > 0.55:
+        continue
+    g, que = 'EV' if abs(x) < 17 and z < 8 else 'T', random.random()
+    if f < 0.2 and vn(x / 4.0, z / 4.0 + 7) > 0.5:
+        col = uno('mata-flor', 3)
+        for _ in range(3): mata(g, x + random.uniform(-0.6, 0.6), z + random.uniform(-0.6, 0.6), alto(x, z), random.uniform(0.2, 0.42), [col], 1)
+    elif que < 0.14: agave(g, x, z, alto(x, z), random.uniform(0.6, 1.1))
+    elif que < 0.3: barron(g, x, z, alto(x, z), random.uniform(0.4, 0.8), 8)
+    elif que < 0.4: mata(g, x, z, alto(x, z), random.uniform(0.3, 0.6), None, 1)
+for s, z, g in ((-1, -13.0, 1.57), (-1, -33.5, 1.57), (1, -22.0, -1.57), (1, -3.0, -1.57), (-1, 3.0, 1.57)):
+    banco('EV', s * 9.9, z, 0.0 if s > 0 else math.pi)
+puesto('EV', -11.4, -20.5, 0.0, 0.0, mt('v-tela-4')); puesto('EV', 11.2, -29.6, math.pi, 0.0, mt('v-tela-3'))
+mesa('EV', 11.0, -12.0, 0.0, 3); mesa('EV', -11.2, -26.5, 0.0, 3, None, True); cajas('EV', 10.2, -33.2, 0.0, 4)
+coche_vivo('EV', -11.2, -5.4, 0.5, 0.05, mt('v-tela-1'), None); coche_vivo('EV', 11.6, -59.6, -0.4, 0.0, quemado=True)
+sacos('EV', -8.8, 2.0, 1.5); sacos('EV', 8.8, 1.4, 1.6)
+escombro('EV', [CANTERA, PIEDRA], -10.5, -56.0, 1.6, 9); escombro('EV', [CANTERA, PIEDRA], 10.4, -17.5, 1.1, 7)
 # 04/12, lavado: lo que se ve a los lados jugando (z -40 a -64, |x| de 9 a 14)
 # eran dos palmeras y una farola. Ahora, lo que dice «México» sin leer nada:
 # tiras de papel picado de colores colgadas de poste a poste (a lo ANCHO, para
@@ -304,7 +368,7 @@ viga('P', CANTERA, fx - FA - 2.4, fx + FA + 2.4, fz - 3.0, fz + 3.0, 0.0, 0.5, u
 viga('P', FARO_M, fx - FA, fx + FA, fz - FG, fz + FG, 0.5, FH, u_m=4.0, v_rep=16.0, techo=FARO_M)
 viga('P', FARO_M, fx - FA, fx - FA + 1.4, fz + FG, fz + FG + 2.4, 0.5, 18.0, u_m=4.0, v_rep=4.0, techo=FARO_M)  # el contrafuerte del pie
 cubo('EP', LASER, P(fx, fz, FH + 0.3), (1.0, 0.5, 0.5))                                                    # el cañón del láser
-barra('CP', LASER, P(fx, fz, FH + 0.3), P(fx - 900.0, fz + 500.0, FH + 160.0), 0.9)                         # y su rayo, que barre la ciudad
+barra('CP', LASER, P(fx, fz, FH + 0.3), P(fx - 900.0, fz + 500.0, FH + 160.0), 0.4)                         # y su rayo, que barre la ciudad
 print('FARO', FH, 'm')
 # La catedral, a la izquierda: el cuerpo con su portada y la torre.
 CX1, CZ = -14.0, -84.0
@@ -316,6 +380,21 @@ viga('E', CANTERA, CX0 - 5.0, CX0 + 1.0, CZ - 6.0, CZ + 0.4, 0.0, 26.0, u_m=4.0,
 torno('EV', PIEDRA, en(CX0 - 2.0, CZ - 2.8, 26.0), [(2.6, 0.0), (2.6, 3.0), (2.0, 4.6), (0.8, 6.0), (0.0, 6.6)], lados=8, tapas=(False, False))
 barra('EV', ORO, P(CX0 - 2.0, CZ - 2.8, 32.6), P(CX0 - 2.0, CZ - 2.8, 34.6), 0.14)
 torno('EV', PIEDRA, en((CX0 + CX1) / 2, CZ - 22.0, 14.0), [(5.0, 0.0), (5.0, 2.0), (4.4, 4.4), (2.6, 6.2), (0.0, 7.0)], lados=12, tapas=(False, False))   # la cúpula del crucero
+for h, v_ in ((13.6, 0.55), (7.2, 0.3)):                                                # 14/12: cornisas, pilastras, contrafuertes y la espadaña curva
+    viga('E', CANTERA, CX0, CX1 + v_, CZ - 0.2, CZ + v_, h, h + 0.45, u_m=2.0, techo=CANTERA)
+for x in (-33.4, -28.6, -27.2, -20.8, -19.4, -14.6):
+    viga('E', CANTERA, x - 0.35, x + 0.35, CZ - 0.1, CZ + 0.35, 0.0, 13.6, u_m=2.0, techo=CANTERA)
+    torno('EV', PIEDRA, en(x, CZ + 0.1, 14.0), [(0.4, 0.0), (0.22, 0.5), (0.34, 0.8), (0.0, 1.7)], lados=8, tapas=(False, False))
+extruido('E', CANTERA, en(-24.0, CZ - 0.3), [(-6.0, 14.0), (6.0, 14.0), (5.2, 14.8), (3.4, 15.2), (2.6, 16.6), (0.9, 17.4), (0.0, 18.2), (-0.9, 17.4), (-2.6, 16.6), (-3.4, 15.2), (-5.2, 14.8)], 0.8, baldosa=3.0)
+for z in np.arange(CZ - 6.0, CZ - 33.0, -6.0):
+    viga('E', CANTERA, CX1, CX1 + 0.9, float(z) - 0.6, float(z) + 0.6, 0.0, 11.5, u_m=2.0, techo=CANTERA)
+    cara('E', OSCURO, [P(CX1 + 0.04, float(z) - 2.2, 7.6), P(CX1 + 0.04, float(z) - 3.8, 7.6), P(CX1 + 0.04, float(z) - 3.8, 10.4), P(CX1 + 0.04, float(z) - 2.2, 10.4)], hacia=V((1, 0, 0)))
+for y in (9.0, 17.0):                                                                 # los huecos de las campanas
+    for (p, q_) in (((CX0 - 3.0, CZ + 0.45), (CX0 - 1.0, CZ + 0.45)), ((CX0 + 1.05, CZ - 2.0), (CX0 + 1.05, CZ - 4.0))):
+        cara('E', OSCURO, [P(*p, y), P(*q_, y), P(*q_, y + 4.0), P(*p, y + 4.0)], hacia=V((0, -1, 0)) if p[1] > CZ else V((1, 0, 0)))
+for y in (7.4, 15.4, 25.6):
+    viga('E', CANTERA, CX0 - 5.4, CX0 + 1.4, CZ - 6.4, CZ + 0.8, y, y + 0.5, u_m=2.0, techo=CANTERA)
+torno('EV', PIEDRA, en((CX0 + CX1) / 2, CZ - 22.0, 21.0), [(0.9, 0.0), (0.9, 1.4), (1.1, 1.5), (0.0, 2.6)], lados=8, tapas=(False, False))
 crecer(m_cat, (CX1, CZ), 1.6)
 # La fuente de la Vida, a la derecha: el vaso y el grupo de bronce.
 QX, QZ = 26.0, -84.0
@@ -331,38 +410,37 @@ for k in range(4):
 comprobar_paso(('E', 'EP', 'P', 'EV', 'GN'))
 
 # ==================================================================================
-# 4. LO QUE SOLO SE VE EN EL VUELO: LA CIUDAD Y EL CERRO DE LA SILLA
+# 4. LO QUE SOLO SE VE EN EL VUELO: EL MARCO, LA CIUDAD, EL CERRO DE LA SILLA Y LA SIERRA MADRE
 # ==================================================================================
-for s in (-1, 1):                                                                    # las avenidas que flanquean la plaza
-    x0, x1 = min(s * MX, s * (MX + 16.0)), max(s * MX, s * (MX + 16.0))
-    suelo('G', CALZADA, x0, x1, -1500.0, 1500.0, 0.0, carriles=(x0, 4.0, 'z'))
-    suelo('G', SOLAR, min(s * (MX + 16.0), s * 1500.0), max(s * (MX + 16.0), s * 1500.0), -1500.0, 1500.0, 0.0, 8.0)
-suelo('G', SOLAR, -MX, MX, -1500.0, MZ0, 0.0, 8.0)
-suelo('G', SOLAR, -MX, MX, MZ1, 1500.0, 0.0, 8.0)
-n_ed = 0
-for gx in np.arange(-1250.0, 1250.0, 42.0):
-    for gz in np.arange(-900.0, 1250.0, 42.0):
-        cx, cz = gx + 21 + random.uniform(-5, 5), gz + 21 + random.uniform(-5, 5)
-        if (abs(cx) < MX + 34.0 and MZ0 - 20.0 < cz < MZ1 + 20.0) or random.random() < 0.2:
-            continue
-        a = random.uniform(11.0, 15.0)
-        # Con el sol tan bajo, lo que queda a la espalda y a la derecha (de donde viene) da sombras de cien
-        # metros: las torres, solo por delante; de ese lado, casas bajas.
-        del_sol = cz > -150.0 and cx > -60.0
-        if cz < -200.0 and abs(cx) < 420.0 and cx > -40.0 and random.random() < 0.3:
-            caja('T', random.choice(TORRES), cx - a, cx + a, cz - a, cz + a, 0.0, random.uniform(50.0, 150.0), techo=AZOTEA, baldosa=17.0)
-        else:
-            caja('T', random.choice(FACHADAS), cx - a, cx + a, cz - a, cz + a, 0.0, random.choice([6, 9, 12]) if del_sol else random.choice([9, 12, 15, 21, 27]), techo=AZOTEA)
-        n_ed += 1
+for x0, x1, z0, z1 in ((-1500, -LX_, -1500, 1500), (LX_, 1500, -1500, 1500), (-LX_, LX_, -1500, LZ0), (-LX_, LX_, LZ1, 1500)):
+    suelo('G', SOLAR, x0, x1, z0, z1, 0.0, 8.0)
+for k in range(64):                                                                  # el tráfico que se quedó parado en las avenidas
+    z = random.uniform(-170, 300)
+    v = random.choice((ve_izq, ve_der))
+    coche('T', [mt('v-blanco'), mt('v-gris'), mt('v-tela-1'), mt('v-tela-5'), mt('v-hierro')], mt('v-hueco'), float(v(z)) + random.choice((-5.2, -1.7, 1.7, 5.2)), z, math.atan2(float(v(z - 1) - v(z + 1)), 2.0) + random.gauss(0, 0.08), 0.02)
+# El MARCO, el museo de muros color teja de Legorreta, con su Paloma en la puerta.
+TEJA_M = material('teja-marco', de_polyhaven('cracked_concrete_wall', 512, 0xb8543a, 0.5), rug=1.0)
+for x0, x1, z0, z1, h in ((-112, -70, -152, -112, 17), (-104, -84, -140, -124, 24), (-78, -70, -120, -106, 12), (-96, -78, -112, -98, 11)):
+    caja('T', TEJA_M, x0, x1, z0, z1, 0.0, h, techo=AZOTEA, baldosa=6.0)
+elipsoide('T', BRONCE, en(-66, -100, 4.2, 0.6), (1.7, 3.0, 2.0), 3); elipsoide('T', BRONCE, en(-64.6, -98.2, 6.4), (0.9, 0.9, 0.9), 2); barra('T', BRONCE, P(-66, -100, 0), P(-66, -100, 3), 0.7)
+fuera = lambda x, z: not (abs(x) < 72 and -190 < z < 345) and not (-120 < x < -60 and -160 < z < -90)
+n_ed = barrio('T', FACHADAS, (-420, 420, -640, -196), AZOTEA, (), 0, 0.1, 10.0, (13, 24), (12, 18), (9, 12, 15, 18, 24), 0.16, 0.22, fuera)
+n_ed += barrio('T', FACHADAS, (-330, -74, -190, 300), AZOTEA, (), 0, 0.05, 10.0, (13, 22), (12, 17), (9, 12, 15, 18), 0.16, 0.2, fuera)
+n_ed += barrio('T', FACHADAS, (74, 330, -190, 300), AZOTEA, (), 0, -0.06, 10.0, (13, 22), (12, 17), (6, 6, 9, 9), 0.18, 0.25, fuera)
+n_ed += barrio('T', FACHADAS, (-900, 900, -1100, -660), AZOTEA, (), 0, 0.2, 18.0, (26, 44), (20, 30), (9, 12, 18), 0.3, 0.0)
 print('EDIFICIOS', n_ed)
-# El Cerro de la Silla: los dos picos y la silla entre ellos, al sureste (detrás del Faro, a la izquierda).
-SX, SZ = -500.0, -1700.0
-monte('T', SILLA, SX - 330.0, SZ, 420.0, 560.0, y0=0.0, seg=16, anillos=6, pico=1.25)       # el pico norte, el más alto y afilado
-monte('T', SILLA, SX + 300.0, SZ + 40.0, 400.0, 500.0, y0=0.0, seg=16, anillos=6, pico=1.2)  # el pico sur
-monte('T', SILLA, SX - 20.0, SZ + 20.0, 520.0, 330.0, y0=0.0, seg=16, anillos=5, pico=0.8)   # la silla
-monte('T', SILLA, SX + 80.0, SZ + 200.0, 900.0, 170.0, y0=0.0, seg=18, anillos=4, pico=0.7)  # las faldas
-for cx, cz, radio, alto in ((1500.0, -1700.0, 900.0, 300.0), (-1900.0, -600.0, 900.0, 260.0), (1900.0, 600.0, 900.0, 320.0), (600.0, 2200.0, 1100.0, 280.0)):   # la Sierra Madre, alrededor
-    monte('T', MONTE_L, cx, cz, radio, alto, y0=0.0, seg=18, anillos=5, pico=0.9)
+for x, z, w, d, h, red in ((96, -226, 30, 30, 118, 0.0), (138, -300, 34, 28, 164, 0.7), (60, -318, 30, 26, 92, 0.0), (196, -250, 38, 24, 84, 0.4), (176, -400, 36, 36, 205, 0.3), (40, -430, 32, 32, 128, 1.0), (260, -340, 34, 30, 112, 0.0), (104, -470, 40, 30, 142, 0.0), (300, -470, 32, 32, 176, 0.8), (-150, -330, 34, 26, 66, 0.0), (-230, -280, 30, 30, 78, 0.5)):
+    niv = random.choice(([(0, 1), (h, 1)], [(0, 1), (h * 0.7, 1), (h * 0.7, 0.76), (h, 0.76)], [(0, 1.12), (10, 1.12), (10, 1), (h * 0.88, 1), (h, 0.62)]))
+    torre('T', random.choice(TORRES), x, z, w, d, niv, random.uniform(-0.4, 0.4), 0.0, AZOTEA, red, 16.0)
+# El Cerro de la Silla por su silueta: el pico de la Antena, el Norte (el más alto), la silla, el Sur y la Virgen.
+cordillera('T', (SILLA_V, SILLA), [(-640, 20), (-540, 90), (-440, 205), (-400, 222), (-345, 190), (-270, 330), (-215, 452), (-196, 458), (-150, 400), (-70, 286), (0, 262), (60, 290), (120, 408), (146, 420), (200, 350), (250, 268), (290, 276), (360, 190), (460, 96), (600, 40), (720, 10)],
+           -420.0, -1500.0, 560.0, nx=150, nz=16, corte=0.46, espolon=0.8)
+pico = [(-2900, 120)]
+while pico[-1][0] < 2900:
+    pico.append((pico[-1][0] + random.uniform(60, 190), random.uniform(170, 330) if len(pico) % 2 else random.uniform(330, 520)))
+cordillera('T', (MONTE_V, MONTE_L), pico, 300.0, -2500.0, 620.0, nx=170, nz=7, corte=0.4, espolon=0.6)
+for gx, gz, gi in ((2300, -400, -1.3), (-2500, -300, 1.3)):
+    cordillera('T', (MONTE_V, MONTE_L), [(u, 120 + 260 * abs(math.sin(u / 170.0)) * (0.6 + 0.4 * math.sin(u / 60.0))) for u in range(-1500, 1501, 70)], gx, gz, 560.0, nx=60, nz=6, giro=gi, corte=0.4)
 
 cupula('CP', CIELO, 3300.0, 0.0, -80.0)
 
@@ -383,4 +461,4 @@ terminar(
     exportes=[('lugar-monterrey', ['P', 'E', 'GN', 'EV', 'EP']), ('lugar-monterrey-ciudad', ['G', 'T', 'CP'])],
     # Amanecer: como el de Cnosos (sol dorado y fuerte, cielo flojo).
     sol_hacia=SOL, sol_color=(1.0, 0.7, 0.46), sol_fuerza=6.5, sol_ancho=4.0, cielo_fuerza=0.18, cielo_altura=8, cielo_giro=160,
-    escala=0.8, satura=1.0, no_alumbran=('CP',), suaves=('monte-silla', 'monte-lejos'), fundir=True)
+    escala=0.8, satura=1.0, no_alumbran=('CP',), suaves=('monte-lejos', 'monte-lejos-verde', 'bronce'), fundir=True)

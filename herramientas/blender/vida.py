@@ -938,3 +938,70 @@ def hojas_agua (grupo, x, z, y, r, flor=None, n=7):
             for i in range(6):
                 an = i * 1.05
                 cara(grupo, flor, [P(a, b, y + 0.06), P(a + 0.2 * math.cos(an - 0.4), b + 0.2 * math.sin(an - 0.4), y + 0.22), P(a + 0.26 * math.cos(an), b + 0.26 * math.sin(an), y + 0.32), P(a + 0.2 * math.cos(an + 0.4), b + 0.2 * math.sin(an + 0.4), y + 0.22)], hacia=ARRIBA)
+class Plano:
+    """Una textura en planta, pintada en METROS: céspedes, sendas y calles de borde desigual que
+    luego se estiran sobre el suelo con `suelo_grande(grupo, mat, zona, p.zona, …)`."""
+    def __init__ (self, W, Hh, x0, x1, z0, z1, n=128):
+        self.W, self.Hh, self.zona, self.n = W, Hh, (x0, x1, z0, z1), n
+        self.mx, self.mz = np.meshgrid(x0 + (np.arange(W) + 0.5) / W * (x1 - x0), z0 + (np.arange(Hh) + 0.5) / Hh * (z1 - z0))
+        self.kx, self.kz = W / (x1 - x0), Hh / (z1 - z0)
+        self.a = np.zeros((Hh, W, 3), np.float32)
+    def nb (self, dz, dx=None):
+        """Nubes con manchas de dz × dx metros."""
+        x0, x1, z0, z1 = self.zona
+        return nube(self.Hh, self.W, max(3, int((z1 - z0) / dz)), max(3, int((x1 - x0) / (dx or dz))))
+    def foto (self, nombre, color, mezcla=0.5):
+        return tejar(foto(nombre, self.n, color, mezcla), self.Hh, self.W)
+    def losas (self, ancho, largo, tonos, junta=0.04, mancha=0.22):
+        return ajedrez_suelo(self.Hh, self.W, self.kx, self.kz, tonos, junta, ancho, largo, mancha)
+    def pinta (self, m, t):
+        m = np.clip(m, 0, 1).astype(np.float32)[..., None]
+        self.a = self.a * (1 - m) + np.asarray(t, np.float32) * m
+    def hierba (self, c1=0x86a854, c2=0x8f9450):
+        a = a_manchas(self.foto('leafy_grass', c1, 0.8), self.foto('sparse_grass', c2, 0.8), max(3, int(self.Hh / self.kz / 8)), max(3, int(self.W / self.kx / 8)))
+        return a * (0.74 + 0.46 * self.nb(4.5))[..., None]
+    def senda (self, d, ancho, t, tiembla=0.8, donde=1.0):
+        """Todo lo que esté a menos de `ancho` metros de una línea (d: la distancia, matriz)."""
+        self.pinta((ancho - np.abs(d) + tiembla * (self.nb(2.0) - 0.5)) * 2 * donde, t)
+    def calzada (self, d, medio, raya=True, mojada=1.0):
+        """Una calle de 2 × medio metros con su acera, sus rodadas y sus rayas comidas."""
+        self.pinta((medio + 2.6 - np.abs(d)) * 2, self.foto('pavement_02', 0xb4aa9a, 0.5) * (0.85 + 0.25 * self.nb(3))[..., None])
+        self.pinta((0.3 - np.abs(np.abs(d) - medio - 0.1)) * 4, (0.72, 0.69, 0.63))
+        self.pinta((medio - np.abs(d)) * 3, self.foto('asphalt_02', 0x8c8986, 0.6) * mojada * (0.84 + 0.28 * self.nb(6, 3))[..., None])
+        if raya:
+            g = np.clip(self.nb(1.2) * 1.7 - 0.25, 0, 0.85)
+            for o in np.arange(-medio + 3.4, medio - 2.0, 3.4):
+                self.pinta((0.16 - np.abs(d - o)) * self.kx * ((self.mz % 9) < 4) * g, (0.84, 0.83, 0.78))
+    def guardar (self, nombre, calidad=86):
+        return guardar(nombre, np.clip(self.a, 0, 1), calidad)
+def manchon (lista, ruido_=0.3):
+    """`f(x, z)`, por números y por matrices: de 0 (borde) a 1 (dentro) de alguna de esas elipses
+    (x, z, rx, rz), con la orilla a su aire. Vale para céspedes, estanques, islas…"""
+    def num (x, z):
+        return max(1 - math.hypot((x - a) / c, (z - b) / d) for a, b, c, d in lista) + ruido_ * (vn(x / 6.0, z / 6.0) - 0.5) + ruido_ * 0.4 * (vn(x / 2.2, z / 2.2) - 0.5)
+    def mat (mx, mz):
+        return np.max([1 - np.hypot((mx - a) / c, (mz - b) / d) for a, b, c, d in lista], axis=0) + ruido_ * (vn_np(mx / 6.0, mz / 6.0) - 0.5) + ruido_ * 0.4 * (vn_np(mx / 2.2, mz / 2.2) - 0.5)
+    return num, mat
+def cordillera (grupo, mats_, perfil, cx, cz, hondo, y0=0.0, nx=110, nz=11, giro=0.0, corte=0.45, espolon=0.5):
+    """Una sierra por su SILUETA: `perfil` [(metros a lo largo, altura)…], con espolones y barrancos que
+    bajan hacia la cámara (z positiva). `mats_`: (falda, roca[, nieve]), cambiando a `corte` de la altura."""
+    us = np.linspace(perfil[0][0], perfil[-1][0], nx)
+    H_ = np.interp(us, [p[0] for p in perfil], [p[1] for p in perfil])
+    techo = float(H_.max())
+    paso = (us[-1] - us[0]) / nx
+    s0 = random.uniform(0, 500)
+    c, s = math.cos(giro), math.sin(giro)
+    def punto (i, j):
+        u, v = us[i], j / nz
+        r = abs(2 * vn(u / (paso * 7) + s0, v * 1.6 + s0) - 1) * 0.65 + abs(2 * vn(u / (paso * 2.6) + s0, v * 3.5) - 1) * 0.35     # 0 en la arista, 1 en el barranco
+        h = (H_[i] + 0.05 * techo * (vn(u / (paso * 1.7), s0) - 0.5)) * (1 - v) ** 1.25 * (1 - espolon * r * math.sin(math.pi * min(1, v * 1.05)))
+        z = v * hondo * (1.12 - 0.3 * r)
+        return (cx + u * c + z * s, cz - u * s + z * c, max(0.0, h) - (2 if j == nz else 0))
+    m = [[punto(i, j) for j in range(nz + 1)] for i in range(nx)]
+    for i in range(nx - 1):
+        for j in range(nz):
+            q = [m[i][j], m[i + 1][j], m[i + 1][j + 1], m[i][j + 1]]
+            f = sum(p[2] for p in q) / 4 / techo + 0.16 * (vn(us[i] / (paso * 3), j) - 0.5)
+            k = 0 if f < corte else 1 if len(mats_) < 3 or f < corte + (1 - corte) * 0.45 else 2
+            for t in ((0, 1, 2), (0, 2, 3)):
+                cara(grupo, mats_[min(k, len(mats_) - 1)], [P(q[n][0], q[n][1], y0 + q[n][2]) for n in t], hacia=ARRIBA, baldosa=40.0)
