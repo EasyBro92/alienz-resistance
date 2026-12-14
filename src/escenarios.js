@@ -937,7 +937,8 @@ function puertoPlataFortaleza () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
+    lejos: 900,
+    agua: { claro: 0xf0b88c, filo: 0.12 },
     hueco: { x: 7.6, zFondo: -78.0, zBorde: -62.0, hondo: 3.6 },
     baseX: 12.6,
     baseZ: -44

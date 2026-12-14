@@ -1085,3 +1085,32 @@ def calesa (grupo, x, z, giro=0.0, y=0.0, mat=None):
         cara(grupo, mt('v-hueco'), [p(-1, a0), p(1, a0), p(1, a1), p(-1, a1)], hacia=m4.to_3x3() @ V((0, -math.cos(a0), math.sin(a0) + 0.1)))
     for s in (-1, 1):
         barra(grupo, mt('v-madera'), q(s * 0.4, 1.1, 0.6), q(s * 0.35, 3.2, 0.08), 0.06)
+def moto (grupo, x, z, giro=0.0, y=0.0, mat=None, caida=False):
+    m4 = en(x, z, y + (0.2 if caida else 0), giro, (0.0, 1.25 if caida else 0.12)); q = lambda a, b, c: m4 @ V((a, b, c)); n = mt('v-hueco')
+    for b in (-0.62, 0.66):
+        torno(grupo, n, m4 @ M.Translation(V((0, b, 0.31))) @ M.Rotation(math.pi / 2, 4, 'Y'), [(0.31, -0.05), (0.31, 0.05)], lados=11)
+    barra(grupo, n, q(0, -0.75, 0.8), q(0, 0.1, 0.78), 0.2); barra(grupo, mat or TELA(), q(0, 0.05, 0.75), q(0, 0.5, 0.84), 0.26)
+    barra(grupo, n, q(0, 0.66, 0.31), q(0, 0.45, 1.05), 0.07); barra(grupo, n, q(-0.32, 0.42, 1.06), q(0.32, 0.42, 1.06), 0.05); barra(grupo, n, q(0, -0.3, 0.45), q(0, 0.3, 0.4), 0.28)
+def malla_suelo (grupo, mat, xs, zs, zona, alto, hueco=None, corre=None):
+    """Como `suelo_grande`, con las líneas que se le digan. `corre(z)`: cuánto se desplaza en x cada fila (costas curvas)."""
+    c = corre or (lambda z: 0.0)
+    uv = lambda x, z: (min(0.9995, max(0.0005, (x - zona[0]) / (zona[1] - zona[0]))), min(0.9995, max(0.0005, 1 - (z - zona[2]) / (zona[3] - zona[2]))))
+    for z0, z1 in zip(zs, zs[1:]):
+        for x0, x1 in zip(xs, xs[1:]):
+            if hueco and hueco((x0 + x1) / 2, (z0 + z1) / 2):
+                continue
+            e = [(x0 + c(z1), z1), (x1 + c(z1), z1), (x1 + c(z0), z0), (x0 + c(z0), z0)]
+            h = [alto(p, q) for p, q in e]
+            if max(h) < -900:
+                continue
+            cara(grupo, mat, [P(p, q, a) for (p, q), a in zip(e, h)], uvs=[uv(p, q) for p, q in e], hacia=ARRIBA)
+def pasos (*tramos):
+    """Líneas de rejilla: pasos((a, b, paso), …), sin repetir las de los empalmes."""
+    out = []
+    for a, b, p in tramos:
+        n = max(1, round(abs(b - a) / p))
+        for i in range(n + 1):
+            v = a + (b - a) * i / n
+            if not out or abs(v - out[-1]) > 1e-6:
+                out.append(float(v))
+    return out
