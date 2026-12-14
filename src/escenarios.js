@@ -450,7 +450,8 @@ function alejandriaQaitbay () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
+    lejos: 900,
+    agua: { claro: 0xd8f0ee, filo: 0.1 },
     baseX: 12.6,
     baseZ: -44
   })

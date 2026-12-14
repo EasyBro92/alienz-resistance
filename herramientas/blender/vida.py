@@ -1114,3 +1114,90 @@ def pasos (*tramos):
             if not out or abs(v - out[-1]) > 1e-6:
                 out.append(float(v))
     return out
+def barca_viva (grupo, x, z, giro, y, largo=5.6, mat=None, banda=None):
+    """Una barca de pesca: casco de color con su banda, las bancadas y la proa levantada."""
+    m4 = en(x, z, y, giro); q = lambda a, b, c: m4 @ V((a, b, c)); mat = mat or TELA(); n = 9; banda = banda or mt('v-blanco')
+    k_ = largo / 5.6
+    sec = [(-largo / 2 + largo * i / n, 0.85 * k_ * min(1.0, 0.75 + i / n) * (1 - (i / n) ** 4) ** 0.6 + 0.02, k_ * (0.62 + 0.5 * (i / n) ** 3)) for i in range(n + 1)]
+    r3 = m4.to_3x3()
+    for (b0, w0, h0), (b1, w1, h1) in zip(sec, sec[1:]):
+        for s in (-1, 1):
+            cara(grupo, mat, [q(s * w0 * 0.55, b0, -0.15), q(s * w1 * 0.55, b1, -0.15), q(s * w1, b1, h1 - 0.16), q(s * w0, b0, h0 - 0.16)], hacia=r3 @ V((s, 0, -0.2)))
+            cara(grupo, banda, [q(s * w0, b0, h0 - 0.16), q(s * w1, b1, h1 - 0.16), q(s * w1, b1, h1), q(s * w0, b0, h0)], hacia=r3 @ V((s, 0, 0)))
+            cara(grupo, mt('v-madera'), [q(s * w0, b0, h0), q(s * w1, b1, h1), q(0, b1, 0.08), q(0, b0, 0.08)], hacia=ARRIBA)
+    w = sec[0][1]
+    cara(grupo, mat, [q(-w, -largo / 2, -0.1), q(w, -largo / 2, -0.1), q(w, -largo / 2, sec[0][2]), q(-w, -largo / 2, sec[0][2])], hacia=r3 @ V((0, -1, 0)))
+    for k in (0.25, 0.5, 0.7):
+        cubo(grupo, mt('v-madera'), q(0, largo * (k - 0.5), 0.5 * k_), (1.4 * k_, 0.28, 0.05), giro)
+    return q
+def faluca_viva (grupo, x, z, giro, y, largo=9.0, vela=None, mat=None):
+    """La faluca: casco blanco, palo corto y la gran vela latina, hinchada."""
+    q = barca_viva(grupo, x, z, giro, y, largo, mat or mt('v-blanco'), mt('v-tela-1'))
+    L = largo
+    barra(grupo, mt('v-madera'), q(0, L * 0.14, 0.2), q(0, L * 0.14, L * 0.62), 0.16)
+    a, b, c = V((0.12, L * 0.46, L * 0.16)), V((0.12, -L * 0.34, L * 1.18)), V((0.12, -L * 0.42, L * 0.2))
+    barra(grupo, mt('v-madera'), q(*a), q(*b), 0.11)
+    n = 6; panza = lambda u, v: L * 0.11 * math.sin(math.pi * min(1, u * 1.1)) * math.sin(math.pi * min(1, v + 0.12))
+    def p (i, j):                                                     # i: a lo largo de la entena; j: de la entena al puño
+        u, v = i / n, j / n
+        r = a.lerp(b, u).lerp(c, v * (0.25 + 0.75 * u) if i else v * 0.25)
+        return q(r.x + panza(u, v), r.y, r.z)
+    for i in range(n):
+        for j in range(n):
+            for s in (-1, 1):
+                cara(grupo, vela or mt('v-blanco'), [p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)], hacia=en(0, 0, 0, giro).to_3x3() @ V((s, 0, 0)))
+    return q
+def almena (grupo, mat, x, z, y, giro=0.0, w=0.8, h=0.95, grueso=0.45):
+    """Un merlón de punta redonda, como los de las fortalezas mamelucas."""
+    k = w / 2
+    extruido(grupo, mat, en(x, z, y, giro), [(-k, 0), (k, 0), (k, h * 0.55), (k * 0.62, h * 0.86), (0, h), (-k * 0.62, h * 0.86), (-k, h * 0.55)], grueso, baldosa=2.0)
+def tex_silleria (nombre, color, n=1024, lado=256, foto_='sandstone_blocks_08', chorros=0.55, oscuro=(0.5, 0.46, 0.38)):
+    """Sillería grande que no repite a la vista: manchas, churretes y sillares de otro tono."""
+    a = tejar(foto(foto_, lado, color, 0.55), n, n)
+    a *= (0.76 + 0.4 * nube(n, n, 5, 6))[..., None] * (0.9 + 0.2 * nube(n, n, 40, 40))[..., None]
+    c = np.clip((nube(n, n, 3, 22) - 0.54) * 2.2, 0, chorros)[..., None]
+    a = a * (1 - c) + a * np.array(oscuro, np.float32) * 1.15 * c
+    return guardar(nombre, np.clip(a, 0, 1), 88)
+def ruina_muro (grupo, mats_, x0, x1, z0, z1, h, paso=5.0, baja=(0.45, 1.08), baldosa=3.0, mella=0.05, y=0.0):
+    """Un muro viejo: a tramos, cada uno de su alto y algo descuadrado (`mats_`: lista)."""
+    en_x = abs(x1 - x0) >= abs(z1 - z0)
+    n = max(1, round((abs(x1 - x0) if en_x else abs(z1 - z0)) / paso))
+    f = random.uniform(0, 99)
+    for i in range(n):
+        t = (i + 0.5) / n
+        k = baja[0] + (baja[1] - baja[0]) * min(1, max(0, 1.5 * vn(f + i * 0.45, f) - 0.2))
+        cx, cz = (x0 + (x1 - x0) * t, (z0 + z1) / 2) if en_x else ((x0 + x1) / 2, z0 + (z1 - z0) * t)
+        tam = (abs(x1 - x0) / n * 1.03, abs(z1 - z0), h * k) if en_x else (abs(x1 - x0), abs(z1 - z0) / n * 1.03, h * k)
+        bloque(grupo, random.choice(mats_), en(cx + random.gauss(0, 0.05), cz + random.gauss(0, 0.05), y, random.gauss(0, 0.012)), tam, baldosa=baldosa, mella=mella)
+def andamio (grupo, x, z, ancho, alto, giro=0.0, y=0.0, hondo=1.3):
+    """Un andamio de obra con sus tablones."""
+    m4 = en(x, z, y, giro); q = lambda a, b, c: m4 @ V((a, b, c)); nx, ny = max(1, round(ancho / 2.2)), max(1, round(alto / 2.0))
+    for i in range(nx + 1):
+        a = -ancho / 2 + ancho * i / nx
+        for b in (-hondo / 2, hondo / 2):
+            barra(grupo, mt('v-gris'), q(a, b, 0), q(a, b, alto + 0.8), 0.07)
+    for j in range(1, ny + 1):
+        h = alto * j / ny
+        for b in (-hondo / 2, hondo / 2):
+            barra(grupo, mt('v-gris'), q(-ancho / 2, b, h + 0.9), q(ancho / 2, b, h + 0.9), 0.05)
+        cubo(grupo, mt('v-madera'), q(random.uniform(-0.3, 0.3), 0, h), (ancho * random.uniform(0.7, 1), hondo * 0.8, 0.06), giro)
+        barra(grupo, mt('v-gris'), q(-ancho / 2, hondo / 2, h - alto / ny), q(ancho / 2, hondo / 2, h), 0.05)
+_piel_cam = []
+def PIEL_CAMELLO ():
+    if not _piel_cam: _piel_cam.append(material('piel-camello', color=(0.5, 0.33, 0.16), rug=1.0))
+    return _piel_cam[0]
+def camello (grupo, x, z, y=0.0, giro=0.0, echado=True, mat=None, manta=None):
+    """Un dromedario con su silla, echado o de pie (mira a +y de `en`)."""
+    b_ = 0.0 if echado else 0.95
+    mat = mat or PIEL_CAMELLO()
+    m4 = en(x, z, y, giro); e = lambda a, b, c, r: elipsoide(grupo, mat, m4 @ M.Translation(V((a, b, c + b_))), r, 2); q = lambda a, b, c: m4 @ V((a, b, c + b_))
+    e(0, 0, 0.62, (0.42, 0.95, 0.46)); e(0, -0.05, 1.1, (0.28, 0.42, 0.36)); e(0, 1.75, 1.72, (0.13, 0.3, 0.15)); e(0, 2.0, 1.66, (0.1, 0.16, 0.1))
+    for a, b, g in (((0, 0.8, 0.7), (0, 1.35, 0.75), 0.3), ((0, 1.3, 0.72), (0, 1.6, 1.62), 0.22), ((0, -0.9, 0.7), (0, -1.15, 0.3), 0.07)):
+        barra(grupo, mat, q(*a), q(*b), g)
+    for s in (-1, 1):
+        if echado:
+            e(s * 0.36, 0.55, 0.14, (0.14, 0.5, 0.13)); e(s * 0.38, -0.55, 0.16, (0.18, 0.5, 0.16))
+        else:
+            for b in (0.6, -0.65): barra(grupo, mat, m4 @ V((s * 0.24, b, 0)), q(s * 0.24, b * 0.95, 0.5), 0.15)
+        barra(grupo, mat, q(s * 0.08, 1.62, 1.85), q(s * 0.1, 1.6, 1.98), 0.05)
+    elipsoide(grupo, manta or TELA(), m4 @ M.Translation(V((0, -0.05, 0.98 + b_))), (0.45, 0.5, 0.34), 2)

@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from horneado import *
 import horneado as H
+from vida import *
 
 SOL = (0.42, 0.76, 0.5)                  # media mañana: del sureste, a la espalda y algo a la derecha
 iniciar('alejandria', 1477, eje=(0.0, -88.0), encendidas=0.0, reflejo=(0.07, 0.11, 0.2))
@@ -37,115 +38,90 @@ MAR_Y = -2.2
 Z_MURO = -67.0                           # la cara del muro de fuera, la de la puerta
 GROSOR = 2.2
 PUERTA = 2.6                             # media anchura de la puerta
-ALTO_MURO = 4.6
+ALTO_MURO = 5.4
 Z_TORRE = -88.0                          # la cara de la torre del homenaje
 TORRE_X, TORRE_F, TORRE_H = 10.5, 21.0, 10.9
-ISLA = 31.0                              # media anchura del recinto
-Z_FONDO = -113.0
+ISLA = 37.0                              # media anchura del recinto
+Z_FONDO = -127.0
 BASE = (12.6, -44.0)
 BAHIA, RADIO = (650.0, -40.0), 640.0     # el puerto del Este: una bahía casi redonda a la derecha del espigón
 
 # ==================================================================================
 # 1. TEXTURAS Y MATERIALES
 # ==================================================================================
-def tex_mar (nombre, base):
-    Hh = W = 256
-    yy, xx = np.mgrid[0:Hh, 0:W].astype(np.float32)
-    u, v = xx / W, yy / Hh
-    onda = np.zeros((Hh, W), np.float32)
-    for fx, fy, f in ((5, 2, 0.0), (9, 3, 1.3), (14, 5, 2.1)):
-        onda += np.sin(2 * np.pi * (u * fx + v * fy) + f + 0.9 * np.sin(2 * np.pi * (u * 2 + v * 4)))
-    b = np.clip(onda / 3, -1, 1)
-    a = np.stack([base[0] + 0.04 * b, base[1] + 0.05 * b, base[2] + 0.06 * b], axis=-1)
-    a += (np.clip(b - 0.74, 0, 1) * 1.5)[..., None] * np.array((0.6, 0.55, 0.4))
-    return guardar(nombre, a, 88)
-
-# --- la pista: el enlosado del espigón ---------------------------------------------------------
+# --- la planta: el espigón, la isla de roca y la bahía (14/12) ----------------------------------
 PX0, PX1, PZ0, PZ1 = -PASEO, PASEO, -62.0, 12.0
-PW, PH_ = 512, 2048
-KX, KZ = PW / (PX1 - PX0), PH_ / (PZ1 - PZ0)
-def a_px (x, z):
-    return int(round((x - PX0) * KX)), int(round((z - PZ0) * KZ))
-
-def damero (Hh, W, kx, kz, x0, z0, lado=1.25):
-    """Losas cuadradas puestas a cartabón (giradas 45°): devuelve qué losa es cada
-    píxel (su paridad y un número fijo) y cuánto le falta para la junta, en metros."""
-    xs = (x0 + np.arange(W, dtype=np.float32) / kx)[None, :]
-    zs = (z0 + np.arange(Hh, dtype=np.float32) / kz)[:, None]
-    u, v = (xs + zs) / (lado * 1.4142), (xs - zs) / (lado * 1.4142)
-    iu, iv = np.floor(u), np.floor(v)
-    fu, fv = u - iu, v - iv
-    junta = np.minimum(np.minimum(fu, 1 - fu), np.minimum(fv, 1 - fv)) * lado * 1.4142
-    azar = (np.sin(iu * 12.9898 + iv * 78.233) * 43758.5453) % 1.0
-    return ((iu + iv) % 2).astype(bool), azar.astype(np.float32), junta
-
-def tex_pista ():
-    """Caliza clara y caliza miel a cartabón, con la arena que mete el viento, una
-    rosa de los vientos de basalto en medio y lo que deja la guerra."""
-    tejar = lambda t: np.tile(t, (PH_ // t.shape[0] + 1, PW // t.shape[1] + 1, 1))[:PH_, :PW].copy()
-    crema = tejar(foto('concrete_floor_worn_001', 256, 0xdfd3b6, 0.42))
-    miel = tejar(foto('rock_ground', 256, 0xd0bb90, 0.42))
-    arena = tejar(foto('sand_01', 256, 0xdcc79c, 0.35))
-    par, azar, junta = damero(PH_, PW, KX, KZ, PX0, PZ0)
-    a = np.where(par[..., None], crema, miel) * (0.92 + 0.14 * azar[..., None])
-    a *= 1 - 0.42 * np.clip(1 - junta / 0.05, 0, 1)[..., None]
-    a *= (0.94 + 0.12 * nube(PH_, PW, 16, 4))[..., None]
-    # La rosa de los vientos: un aro y una estrella de ocho puntas, de basalto y mármol.
-    yy, xx = np.mgrid[0:PH_, 0:PW].astype(np.float32)
-    cx, cz = 0.0, -26.0
-    dx, dz = (PX0 + xx / KX) - cx, (PZ0 + yy / KZ) - cz
+# Una sola cuenta dice dónde hay tierra: el espigón es recto donde se juega y detrás se abre y se curva
+# hacia la ciudad; la fortaleza va en una isla de roca de borde desigual, y al fondo la bahía redonda.
+izq = lambda z: -10.0 - 0.0016 * np.clip(np.asarray(z, float) - 14.0, 0, None) ** 2
+der = lambda z: 10.0 + 0.0027 * np.clip(np.asarray(z, float) - 14.0, 0, None) ** 2
+def tierra_np (x, z):
+    r_ = 7.0 * (vn_np(x / 9.0, z / 9.0) - 0.5) + 3.0 * (vn_np(x / 3.4, z / 3.4) - 0.5)
+    muelle = np.where(z > PZ0, np.minimum(x - izq(z), der(z) - x), np.where(z > -72, 10.0 - np.abs(x) + r_ * 0.6, -99.0))
+    isla = (1 - (np.abs(x / 49.0) ** 4 + np.abs((z + 97.0) / 39.0) ** 4) ** 0.25) * 42.0 + r_
+    costa = np.where(z > 50.0, np.minimum(np.hypot(x - BAHIA[0], z - BAHIA[1]) - RADIO, x - izq(z)), -99.0)
+    return np.maximum(np.maximum(muelle, isla), costa)
+tierra = lambda x, z: float(tierra_np(np.array([float(x)]), np.array([float(z)]))[0])
+CESPEDES = ((-24.0, -80.0, 10.0, 8.0), (25.0, -82.0, 9.0, 9.0), (-27.0, -103.0, 8.0, 13.0), (28.0, -107.0, 8.0, 12.0), (0.0, 66.0, 5.0, 12.0), (-8.0, 104.0, 8.0, 14.0), (22.0, 112.0, 9.0, 13.0))
+cesped, cesped_np = manchon(CESPEDES, 0.3)
+def explanada (p):
+    """El enlosado de caliza del espigón, gastado y con la arena que mete el viento, la rosa de los
+    vientos, la tierra y los céspedes del patio de armas y la roca de la orilla."""
+    mx, mz = p.mx, p.mz
+    f = tierra_np(mx, mz)
+    arena = p.foto('sand_01', 0xdcc596, 0.45) * (0.84 + 0.26 * p.nb(3))[..., None]
+    p.a = p.foto('sandy_gravel_02', 0xcdb88e, 0.5) * (0.78 + 0.4 * p.nb(5))[..., None]
+    piso = p.losas(1.25, 0.8, ((0.87, 0.8, 0.66), (0.82, 0.74, 0.59), (0.78, 0.72, 0.62), (0.88, 0.83, 0.73)), 0.04 if p.kx > 8 else 0.1, 0.34)
+    en_muelle = np.clip((0.0 + (mz + 66.5) * 3), 0, 1) * np.clip((10.4 - np.abs(mx)) * 4 + np.clip(mz - 14, 0, None) * 9, 0, 1)
+    entra = np.clip((7.0 + 1.2 * (p.nb(2) - 0.5) - np.abs(mx)) * 3, 0, 1) * (mz > -96) * (mz < -60)
+    p.pinta(np.maximum(en_muelle, entra), piso)
+    granito = np.array((0.64, 0.46, 0.4), np.float32) * (0.72 + 0.5 * p.nb(0.35))[..., None]
+    basalto = np.array((0.37, 0.36, 0.37), np.float32) * (0.75 + 0.45 * p.nb(0.35))[..., None]
+    g = np.clip(p.nb(1.6) * 2.4 - 0.35, 0.12, 0.92)
+    for d, w, t in ((np.abs(mx) - 7.9 - 0.12 * np.sin(mz / 2.6), 0.34, granito), (np.abs(mx) - 7.3 - 0.12 * np.sin(mz / 2.6), 0.07, basalto), ((mz + 62 + 8.5) % 17.0 - 8.5 + 0.2 * np.sin(mx / 2.0), 0.36, granito)):
+        p.pinta(np.clip((w - np.abs(d)) * 12, 0, 1) * g * (mz > -66) * (mz < 30), t)
+    # La rosa de los vientos, de basalto y mármol, comida por los pasos.
+    dx, dz = mx, mz + 26.0
     r, ang = np.hypot(dx, dz), np.arctan2(dz, dx)
-    basalto = tejar(foto('rock_tile_floor', 128, 0x5c5b5e, 0.5))
-    blanco = tejar(foto('marble_01', 128, 0xe6e0d0, 0.3))
-    aro = (np.abs(r - 3.3) < 0.16) | (np.abs(r - 2.9) < 0.05)
-    a = np.where(aro[..., None], basalto, a)
+    p.pinta((np.clip((0.17 - np.abs(r - 3.3)) * 14, 0, 1) + np.clip((0.06 - np.abs(r - 2.9)) * 14, 0, 1)) * g, basalto)
     for puntas, largo, ancho, giro in ((4, 2.75, 0.5, 0.0), (4, 1.9, 0.42, math.pi / 4)):
-        t = ((ang - giro + math.pi / puntas) % (2 * math.pi / puntas)) - math.pi / puntas   # ángulo a la punta más cercana
-        dentro = (np.abs(np.sin(t)) * r < ancho * (1 - r * np.cos(t) / largo)) & (r * np.cos(t) < largo) & (np.cos(t) > 0)
-        a = np.where((dentro & (t < 0))[..., None], basalto, a)
-        a = np.where((dentro & (t >= 0))[..., None], blanco, a)
-    # La arena: más hacia los pretiles, y un poco en todas las juntas.
-    xs = np.abs(np.linspace(PX0, PX1, PW, dtype=np.float32))[None, :]
-    m = np.clip((nube(PH_, PW, 30, 8) + 0.5 * np.clip((xs - 5.0) / 4.4, 0, 1) - 0.62) / 0.16, 0, 1)[..., None]
-    a = a * (1 - m * 0.85) + arena * m * 0.85
-    def mancha (x, z, r_, k, forma=1.0):
-        c, f = a_px(x, z)
-        rc, rf = int(r_ * KX * forma) + 2, int(r_ * KZ) + 2
-        y0, y1, x0, x1 = max(0, f - rf), min(PH_, f + rf), max(0, c - rc), min(PW, c + rc)
-        if y1 <= y0 or x1 <= x0:
-            return
-        my, mx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
-        d = np.hypot((mx - c) / (r_ * KX * forma), (my - f) / (r_ * KZ))
-        a[y0:y1, x0:x1] *= (1 - (1 - k) * np.clip(1 - d, 0, 1) ** 1.5)[..., None]
-    for x, z, r_ in ((5.2, -14.0, 1.4), (-4.8, -41.0, 1.5), (3.0, -55.0, 1.2)):    # la guerra: quemaduras
-        mancha(x, z, r_ * 1.5, 0.84, 1.1)
-        mancha(x, z, r_, 0.52)
-        mancha(x + 0.2, z - 0.1, r_ * 0.5, 0.62, 1.2)
-    for _ in range(18):                                              # lo que gotea de las redes y los carros
-        mancha(random.uniform(-7.5, 7.5), random.uniform(PZ0 + 1, PZ1 - 1), random.uniform(0.3, 0.8), random.uniform(0.8, 0.92), random.uniform(0.6, 1.6))
-    for _ in range(60):                                              # grietas
-        c, f = random.uniform(0, PW), random.uniform(0, PH_)
-        g = random.uniform(0, 6.28)
-        for _ in range(random.randint(16, 70)):
-            g += random.uniform(-0.4, 0.4)
-            c += math.cos(g); f += math.sin(g)
-            ci, fi = int(c), int(f)
-            if 1 <= ci < PW - 1 and 1 <= fi < PH_ - 1:
-                a[fi, ci] *= 0.66
-    for _ in range(900):                                             # chinas
-        c, f = random.randrange(2, PW - 4), random.randrange(2, PH_ - 4)
-        a[f + 1:f + 2, c + 1:c + 2] *= 0.7
-        a[f, c] = a[f, c] * 0.4 + np.array((0.85, 0.8, 0.68), np.float32) * 0.6
-    return guardar('pista', np.clip(a, 0, 1), 88)
+        t = ((ang - giro + math.pi / puntas) % (2 * math.pi / puntas)) - math.pi / puntas
+        dentro = np.clip((ancho * (1 - r * np.cos(t) / largo) - np.abs(np.sin(t)) * r) * 14, 0, 1) * (np.cos(t) > 0) * (r < largo)
+        p.pinta(dentro * (t < 0) * np.clip(g + 0.2, 0, 0.95), basalto); p.pinta(dentro * (t >= 0) * np.clip(g + 0.2, 0, 0.95), (0.93, 0.9, 0.83))
+    c = cesped_np(mx, mz)
+    p.pinta((c + 0.04) * 14, p.foto('brown_mud_dry', 0xa07c54, 0.5)); p.pinta((c - 0.03) * 10, p.hierba(0x8aa24a, 0xb0a45c))
+    lado_ = np.clip((np.abs(mx) - 6.5) / 4.0, 0, 1) * (mz < 14)
+    p.pinta(np.clip((p.nb(4.5, 3.0) + 0.42 * lado_ - 0.62) * 4, 0, 0.9) * (1 - np.clip(c * 10, 0, 1)), arena)
+    p.calzada(mx - (izq(mz) + der(mz)) / 2 - 4.0 * np.sin(mz / 26.0) - 400.0 * (mz < 84), 5.2)
+    roca_ = p.foto('rock_face_03', 0xb8a98c, 0.6) * (0.72 + 0.44 * p.nb(2))[..., None]
+    orilla_ = np.where(mz > PZ0, 99.0, f)
+    p.pinta(np.clip((6.5 - orilla_ + 4 * (p.nb(3) - 0.5)) * 0.7, 0, 1), roca_)
+    p.pinta(np.clip((1.6 - orilla_ + 2 * (p.nb(2) - 0.5)) * 0.9, 0, 0.75), roca_ * np.array((0.5, 0.52, 0.42), np.float32))
+def tex_pista ():
+    p = Plano(1024, 3072, PX0, PX1, PZ0, PZ1, 512)
+    explanada(p)
+    q = Huellas(p.a, PX0, PX1, PZ0, PZ1)
+    gastar(q, ((5.2, -14.0, 1.4), (-4.8, -41.0, 1.5), (3.0, -55.0, 1.2)), hojas=((0.86, 0.8, 0.66), (0.6, 0.5, 0.34), (0.5, 0.48, 0.42)), hierba=False)
+    q.pisadas(24, -7, 7)
+    q.rodadas(lambda z: -2.6 + 1.5 * np.sin(z / 13.0), k=0.4)
+    return guardar('pista', np.clip(q.a, 0, 1), 88)
 
-def tex_losas ():
-    """El mismo enlosado en baldosa que repite, para el resto del espigón y el recinto."""
-    n = 256
-    lado = 1.25 * 1.4142
-    par, azar, junta = damero(n, n, n / (2 * lado), n / (2 * lado), 0.0, 0.0)
-    a = np.where(par[..., None], foto('concrete_floor_worn_001', n, 0xdfd3b6, 0.42), foto('rock_ground', n, 0xd0bb90, 0.42))
-    a *= 1 - 0.42 * np.clip(1 - junta / 0.05, 0, 1)[..., None]
-    return guardar('losas', np.clip(a, 0, 1), 86), 2 * lado
+MX0, MX1, MZ0, MZ1 = -420.0, 420.0, -480.0, 360.0
+def tex_mar_planta ():
+    """El Mediterráneo en planta: turquesa sobre la losa de caliza, praderas oscuras y la espuma en la roca."""
+    p = Plano(1280, 1280, MX0, MX1, MZ0, MZ1, 64)
+    f = tierra_np(p.mx, p.mz)
+    h = np.clip(-f / 110.0 + 0.6 * (p.nb(60, 90) - 0.5), 0, 1)[..., None]
+    p.a = np.array((0.4, 0.72, 0.7), np.float32) * (1 - h) ** 2 + np.array((0.1, 0.4, 0.56), np.float32) * (1 - (1 - h) ** 2)
+    p.pinta(np.clip((p.nb(14, 20) - 0.55) * 5, 0, 0.6) * np.clip(1 + f / 100.0, 0, 1), (0.1, 0.36, 0.42))
+    p.pinta(np.clip((p.nb(5, 22) - 0.6) * 3, 0, 0.3), (0.34, 0.62, 0.72))
+    mar_abierto = np.clip(0.35 + np.clip((10.0 - p.mx) / 12.0, 0, 1) + (p.mz < -70) * 0.7, 0, 1)                   # en el puerto no rompe
+    for d, w, k in ((1.6, 2.4, 0.95), (9.0, 1.2, 0.7), (20.0, 1.3, 0.5)):
+        onda = np.abs(-f - d - 7.0 * (p.nb(26) - 0.5) * (d > 3))
+        p.pinta(np.clip((w - onda) * 1.2, 0, 1) * np.clip((p.nb(3.5) - 0.36) * 5, 0, 1) * k * mar_abierto, (0.97, 0.98, 0.97))
+    borde = np.clip(np.minimum(np.minimum(p.mx - MX0, MX1 - p.mx), np.minimum(p.mz - MZ0, MZ1 - p.mz)) / 60.0, 0, 1)
+    p.pinta(1 - borde, (0.1, 0.4, 0.56))
+    return p.guardar('mar-planta', 88)
 
 def tex_homenaje ():
     """La cara de la torre del homenaje: sillería clara, tres pisos de ventanas
@@ -154,6 +130,8 @@ def tex_homenaje ():
     W, Hh = 1024, 512
     a = np.tile(foto('sandstone_blocks_08', 128, 0xe3d8b8, 0.5), (4, 8, 1))
     a *= (0.92 + 0.14 * nube(Hh, W, 6, 12))[..., None]
+    ch = np.clip((nube(Hh, W, 3, 60) - 0.5) * 2.4, 0, 0.5)[..., None]
+    a = a * (1 - ch) + a * np.array((0.56, 0.5, 0.4), np.float32) * ch
     yy = np.linspace(0, 1, Hh, dtype=np.float32)[:, None, None]
     a *= 1 - 0.14 * np.clip((yy - 0.8) / 0.2, 0, 1)                  # el salitre del pie
     fila = lambda h: int((1 - h) * Hh)
@@ -200,9 +178,9 @@ def tex_bandera ():
     return guardar('bandera-egipto', a, 90)
 
 PISTA = material('pista', tex_pista(), rug=0.95)
-_losas, LADO_LOSAS = tex_losas()
-LOSAS = material('losas', _losas, rug=0.95)
-SILLERIA = material('silleria', de_polyhaven('sandstone_blocks_08', 512, 0xe0d5b4, 0.5), rug=0.9)      # la caliza clara de la fortaleza
+LADO_LOSAS = 4.0
+LOSAS = material('losas', de_polyhaven('pavement_02', 512, 0xd2c19c, 0.5), rug=0.95)
+SILLERIA = material('silleria', tex_silleria('silleria', 0xe0cfa4, chorros=0.14), rug=0.9)      # la caliza clara de la fortaleza
 SILLERIA_O = material('silleria-oscura', de_polyhaven('sandstone_blocks_08', 512, 0xc9bb98, 0.55), rug=0.9)
 MAMPUESTO = material('mampuesto', de_polyhaven('yellow_stone_wall', 512, 0xd6c8a2, 0.55), rug=0.95)
 HOMENAJE = material('homenaje', tex_homenaje(), rug=0.9)
@@ -212,9 +190,9 @@ HORMIGON_T = material('hormigon-mar', de_polyhaven('concrete_floor_worn_001', 51
 SOLAR = material('solar', de_polyhaven('pavement_02', 512, 0xb5ab98, 0.5), rug=0.9)
 CALZADA = material('calzada', tex_calzada(), rug=0.95)
 ARENA = material('arena', de_polyhaven('sand_01', 512, 0xdcc79c, 0.35), rug=1.0)
-MAR = material('mar', tex_mar('mar-alejandria', (0.14, 0.45, 0.6)), rug=0.1)
 AZOTEA = material('azotea', tex_azotea((0.72, 0.68, 0.6)))
 BANDERA = material('bandera', tex_bandera(), rug=0.9)
+GRANITO = material('granito-rosa', de_polyhaven('rock_tile_floor', 256, 0xa8806c, 0.6), rug=0.9)
 # OJO: los colores lisos van en LINEAL.
 HIERRO = material('hierro', color=(0.02, 0.022, 0.025), rug=0.5)
 FUNDICION = material('fundicion', color=(0.03, 0.035, 0.035), rug=0.6)
@@ -247,26 +225,57 @@ CIELO = material('cielo', tex_cielo(
 print('TEXTURAS', round(time.time() - H.E.t0, 1), 's')
 
 # ==================================================================================
-# 2. EL ESPIGÓN: EL ENLOSADO, LOS PRETILES Y LO QUE HAY EN ELLOS
+# 2. EL ESPIGÓN, LA ISLA Y EL MAR (14/12: en planta, con su roca y su curva)
 # ==================================================================================
 config_suelo(-1500, 1500, -1500, 1500, (-70, 70), (-190, 96))
+cerca_p = Plano(1280, 2304, -56.0, 56.0, -142.0, 60.0); explanada(cerca_p)
+lejos_p = Plano(1024, 1024, -130.0, 130.0, 40.0, 300.0, 64); explanada(lejos_p)
+CERCA_M = material('espigon-cerca', cerca_p.guardar('espigon-cerca'), rug=1.0)
+LEJOS_M = material('espigon-lejos', lejos_p.guardar('espigon-lejos'), rug=1.0)
+def alto (x, z):
+    if z >= PZ0:
+        return 0.0 if z < 52 else sm(0, 0.2, cesped(x, z)) * 0.5
+    f = tierra(x, z)
+    dentro_m = abs(x) < ISLA - 2 and Z_FONDO < z < Z_MURO
+    if dentro_m:
+        return sm(0, 0.2, cesped(x, z)) * (0.3 + 0.8 * fbm(x / 7.0, z / 7.0)) * sm(8, 11, abs(x))
+    if abs(x) < 9.5 and z > Z_MURO - 3: return 0.0
+    cerca_muro = sm(0, 3.5, max(abs(x) - ISLA - 3, Z_FONDO - 3 - z, (z - Z_MURO - 0.5) if abs(x) > 9.5 else 0))
+    return cerca_muro * (-3.9 * (1 - sm(-3.0, 8.0, f)) + 1.5 * (vn(x / 2.8, z / 2.8) - 0.5) * sm(-4, 0, f) * (1 - sm(5, 11, f)))
 rect('P', PISTA, PX0, PX1, PZ0, PZ1, 0.0, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
-suelo('GN', LOSAS, -PASEO, PASEO, PZ1, 200.0, 0.0, LADO_LOSAS)                       # el espigón, a la espalda
-suelo('GN', LOSAS, -10.0, -PASEO, PZ0, 200.0, 0.0, LADO_LOSAS)                       # bajo los pretiles
-suelo('GN', LOSAS, PASEO, 10.0, PZ0, 200.0, 0.0, LADO_LOSAS)
-# El muro del espigón, hasta debajo del agua.
-for s in (-1, 1):
-    cara('E', MAMPUESTO, [P(s * 10.0, PZ0, MAR_Y - 1.5), P(s * 10.0, 200.0, MAR_Y - 1.5), P(s * 10.0, 200.0, 0.0), P(s * 10.0, PZ0, 0.0)], hacia=V((s, 0, 0)), baldosa=4.0)
-# Un solo mar: con el del puerto de otro color, la raya entre los dos cruzaba la bocana en línea recta.
-rect('EP', MAR, -3000.0, 3000.0, -3000.0, 3000.0, MAR_Y, baldosa=26.0)
-
-def pretil (s, z0, z1):
-    viga('P', SILLERIA, min(s * PASEO, s * 10.0), max(s * PASEO, s * 10.0), z0, z1, 0.0, 0.82, u_m=3.0, tapas=False)
-    viga('P', SILLERIA_O, min(s * (PASEO - 0.08), s * 10.08), max(s * (PASEO - 0.08), s * 10.08), z0, z1, 0.82, 0.98, u_m=3.0)
-# A la derecha se abre en el baluarte de la base alien.
-pretil(-1, PZ0 + 2.0, 40.0)
-pretil(1, BASE[1] + 4.4, 40.0)
-pretil(1, PZ0 + 2.0, BASE[1] - 4.4)
+for x0, x1, z0, z1 in ((-10.0, PX0, PZ0, PZ1), (PX1, 10.0, PZ0, PZ1)):
+    malla_suelo('GN', CERCA_M, [x0, x1], pasos((z0, z1, 12.0)), cerca_p.zona, lambda x, z: 0.0)
+def banda (mat, zona, zs, n):                                                      # el espigón que se abre: entre sus dos orillas
+    for a, b in zip(zs, zs[1:]):
+        uv = lambda x, z: (min(0.9995, max(0.0005, (x - zona[0]) / (zona[1] - zona[0]))), min(0.9995, max(0.0005, 1 - (z - zona[2]) / (zona[3] - zona[2]))))
+        for i in range(n):
+            x = lambda t, z: float(izq(z)) + (float(der(z)) - float(izq(z))) * t / n
+            e = [(x(i, b), b), (x(i + 1, b), b), (x(i + 1, a), a), (x(i, a), a)]
+            cara('GN', mat, [P(p_, q_, alto(p_, q_)) for p_, q_ in e], uvs=[uv(p_, q_) for p_, q_ in e], hacia=ARRIBA)
+banda(CERCA_M, cerca_p.zona, pasos((PZ1, 60.0, 8.0)), 6)
+banda(LEJOS_M, lejos_p.zona, pasos((60.0, 240.0, 8.0)), 10)
+malla_suelo('GN', CERCA_M, pasos((-56.0, -10.0, 2.1), (-10.0, 10.0, 4.0), (10.0, 56.0, 2.1)), pasos((-142.0, Z_MURO, 2.1), (Z_MURO, PZ0, 1.7)), cerca_p.zona, alto, lambda x, z: tierra(x, z) < -9)
+suave('GN', CERCA_M); suave('GN', LEJOS_M)
+MAR_P = material('mar-planta', tex_mar_planta(), rug=0.1)
+MAR_L = material('mar-lejos', color=(0.0103, 0.133, 0.274), rug=0.1)
+rect('EP', MAR_P, MX0, MX1, MZ0, MZ1, MAR_Y, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
+for x0, x1, z0, z1 in ((-3200, MX0, -3200, 3200), (MX1, 3200, -3200, 3200), (MX0, MX1, -3200, MZ0), (MX0, MX1, MZ1, 3200)):
+    rect('CP', MAR_L, x0, x1, z0, z1, MAR_Y, baldosa=60.0)
+for lado, s in ((izq, -1), (der, 1)):                                                # los muros del espigón y su pretil, a tramos
+    zz = pasos((PZ0 + 2, 14.0, 4.0), (14.0, 130.0, 5.0))
+    for a, b in zip([PZ0 - 5] + zz, zz):
+        ca, cb = float(lado(a)), float(lado(b)); g = 'E' if b < 20 else 'T'
+        cara(g, MAMPUESTO, [P(cb, b, MAR_Y - 1.5), P(ca, a, MAR_Y - 1.5), P(ca, a, 0.0), P(cb, b, 0.0)], hacia=V((s, 0, 0)), baldosa=4.0)
+    for a, b in zip(zz, zz[1:]):
+        ca, cb = float(lado(a)), float(lado(b)); g = 'P' if b < 20 else 'T'
+        if s > 0 and b > BASE[1] - 4.6 and a < BASE[1] + 4.6:
+            continue
+        if b < 12 and (round(a) in (-28, -44) and s < 0 or round(a) == -4 and s > 0):           # donde pegó un obús
+            escombro('EV', [SILLERIA, SILLERIA_O], s * 9.3, (a + b) / 2, 1.5, 12); continue
+        gi, la = math.atan2(ca - cb, b - a), math.hypot(ca - cb, b - a)
+        m4 = en((ca + cb) / 2 - s * 0.3, (a + b) / 2, 0.0, gi)
+        bloque(g, SILLERIA, m4, (0.6, la + 0.02, 0.82), baldosa=6.0, mella=0.02)
+        bloque(g, SILLERIA_O, m4 @ M.Translation(V((0, 0, 0.82))), (0.78, la - 0.05, 0.17), baldosa=2.0, mella=0.05)
 
 # --- el baluarte redondo de la derecha, donde se plantó la base alien -----------------------------
 baluarte = [(BASE[0] + 5.15 * math.cos(2 * math.pi * i / 28), BASE[1] + 5.15 * math.sin(2 * math.pi * i / 28)) for i in range(28)]
@@ -296,80 +305,68 @@ def balas (x, z):
     for dx, dz, y in ((-0.2, -0.2, 0.18), (0.2, -0.2, 0.18), (-0.2, 0.2, 0.18), (0.2, 0.2, 0.18), (0.0, 0.0, 0.46)):
         copa('EV', HIERRO, x + dx, z + dz, y, 0.2, 0.2, sub=1, baila=0.0)
 
-def farola (x, z, alto=4.8):
-    torno('EV', FUNDICION, en(x, z), [(0.2, 0.0), (0.15, 0.5), (0.08, 0.7), (0.06, alto)], lados=6, tapas=(False, False))
-    copa('EV', BLANCO, x, z, alto + 0.25, 0.24, 0.3, sub=1, baila=0.0)
-    cubo('EV', FUNDICION, P(x, z, alto + 0.6), (0.34, 0.34, 0.08))
-
 # Las troneras del pretil, con su cañón asomado al agua.
-for s, z in ((1, -12.0), (1, -27.0), (-1, -9.0), (-1, -31.0), (-1, -52.0), (1, -57.0)):
+for s, z in ((1, -12.0), (1, -27.0), (-1, -9.0), (-1, -35.0), (-1, -52.0), (1, -57.0)):
     canon(s * 8.85, z, 0.0 if s > 0 else math.pi)
     balas(s * 8.5, z + 1.7)
 for z in np.arange(3.0, -60.0, -17.5):
     for s in (-1, 1):
         if s > 0 and abs(z - BASE[1]) < 6.5:
             continue
-        farola(s * 9.05, z - 4.0)
+        farol('EV', s * 9.0, z - 4.0, 0.0, 4.8, 2 if s < 0 else 1)
+# Lo que hay en el espigón de verdad: las calesas, los carros de maíz asado y altramuces, los pescadores.
+calesa('EV', -8.9, -17.6, 0.2); puesto('EV', 8.9, -20.6, math.pi, 0.0, mt('v-tela-0')); puesto('EV', -9.0, -24.0, 0.0, 0.0, mt('v-tela-3'))
+mesa('EV', 8.8, -7.0, 0.0, 2); sombrilla('EV', 8.8, -7.0, 0.0, TELA(), (0.15, 0.1), mt('v-blanco')); mesa('EV', -8.9, -57.0, 0.0, 2, None, True)
+banco('EV', -8.9, -2.6, math.pi); banco('EV', -9.0, -47.0, math.pi)
+for x, z in ((8.6, -31.5), (8.9, -33.0), (-8.8, -39.6)):                             # redes amontonadas, con sus corchos
+    elipsoide('EV', RED, en(x, z, 0.1, random.random() * 3), (0.75, 0.6, 0.36), 2)
+    for _ in range(7):
+        a_ = random.random() * 6.28
+        elipsoide('EV', mt('v-tela-1'), en(x + 0.6 * math.cos(a_), z + 0.5 * math.sin(a_), 0.34), (0.08, 0.08, 0.08), 1)
+cajas('EV', 8.9, -35.2, 0.0, 4, MADERA_CLARA); bidon('EV', -8.8, -41.6); bidon('EV', -8.9, -42.7, 0.0, None, True)
+sacos('EV', -8.5, 2.0, 1.5); sacos('EV', 8.5, 1.2, 1.6); sacos('EV', 8.7, -51.0, 0.4)
+for x, z in ((-11.8, -63.2), (12.4, -62.6)):
+    coche_vivo('EV', x, z, random.uniform(-0.7, 0.7), 0.0, quemado=True) if x > 0 else calesa('EV', x, z, 2.6, 0.0, mt('v-tela-1'))
 
-# --- la escollera del mar abierto, a la izquierda, y las barcas del puerto, a la derecha -----------
-z = 60.0
-while z > PZ0 - 4:
-    for fila in range(3):
-        x = -10.9 - fila * 1.7 + random.uniform(-0.3, 0.3)
-        y = -0.2 - fila * 0.75 + random.uniform(-0.25, 0.25)
-        t = random.uniform(1.4, 2.1)
-        cubo('EV', random.choice((ROCA, HORMIGON_T)), P(x, z + random.uniform(-0.5, 0.5), y - t * 0.3), (t, t * random.uniform(0.9, 1.3), t * 0.75), random.uniform(0, 1.5))
-    z -= random.uniform(1.6, 2.3)
-for z in np.arange(40.0, PZ0, -6.0):                                                 # donde rompe la ola
-    cara('EP', ESPUMA, [P(-15.8 + random.uniform(-0.6, 0.6), z, MAR_Y + 0.05), P(-15.0, z - 6.0, MAR_Y + 0.05), P(-18.0 + random.uniform(-1, 1), z - 6.0, MAR_Y + 0.05), P(-18.6 + random.uniform(-1, 1), z, MAR_Y + 0.05)], hacia=ARRIBA)
-
-def barca (grupo, x, z, giro, largo=4.6, color=None):
-    """Una barca de pesca del puerto: casco de dos puntas, borda y bancada."""
-    c, s = math.cos(giro), math.sin(giro)
-    g = lambda dx, dz, y: P(x + dx * c - dz * s, z + dx * s + dz * c, y)
-    m = color or random.choice(BARCAS)
-    a_, b = largo / 2, largo * 0.19
-    borde = [(-a_, 0), (-a_ * 0.6, b), (a_ * 0.5, b), (a_, 0), (a_ * 0.5, -b), (-a_ * 0.6, -b)]
-    centro = g(0, 0, MAR_Y)
-    for i in range(6):
-        (x0, z0), (x1, z1) = borde[i], borde[(i + 1) % 6]
-        q = [g(x0 * 0.82, z0 * 0.7, MAR_Y - 0.1), g(x1 * 0.82, z1 * 0.7, MAR_Y - 0.1), g(x1, z1, MAR_Y + 0.6), g(x0, z0, MAR_Y + 0.6)]
-        cara(grupo, m, q, hacia=H._girado((q[0] + q[2]) / 2 - centro))
-    cara(grupo, MADERA_CLARA, [g(px * 0.92, pz * 0.86, MAR_Y + 0.32) for px, pz in borde], hacia=ARRIBA)
-    cara(grupo, m, [g(-0.15, -b * 0.9, MAR_Y + 0.52), g(0.25, -b * 0.9, MAR_Y + 0.52), g(0.25, b * 0.9, MAR_Y + 0.52), g(-0.15, b * 0.9, MAR_Y + 0.52)], hacia=ARRIBA)
-    return g
-
-def faluca (grupo, x, z, giro, largo=10.0):
-    """La barca del Nilo y de la costa: un palo corto y la vela latina en su entena inclinada."""
-    g = barca(grupo, x, z, giro, largo, BARCAS[3])
-    pie, tope = g(largo * 0.12, 0, MAR_Y + 0.5), g(largo * 0.12, 0, MAR_Y + 5.2)
-    barra(grupo, MADERA, pie, tope, 0.18)
-    a_, b = g(largo * 0.5, 0, MAR_Y + 1.6), g(-largo * 0.42, 0, MAR_Y + 10.5)
-    barra(grupo, MADERA, a_, b, 0.12)
-    cara(grupo, VELA, [a_, b, g(-largo * 0.4, 0, MAR_Y + 1.5)], hacia=V((0, -1, 0)))   # de cara al sol, que la vela es blanca
-
-for x, z, giro in ((11.6, -17.0, 1.5), (11.9, -27.5, 1.65), (15.5, -22.0, 0.4), (19.0, -34.0, 1.2), (20.5, -50.0, 2.0)):
-    barca('EV', x, z, giro, random.uniform(4.2, 5.4))
-# La faluca, de costado y pegada al espigón, que es donde se le ve la vela jugando.
-# (La primera quedó DENTRO del recinto, en tierra: el casco no se veía y la vela
-# asomaba por el patio como un triángulo negro.)
-faluca('EV', 14.2, -57.0, 0.0, largo=7.0)
-for z in (-8.0, -19.0):                                                              # redes y cajas de pescado junto al pretil del puerto
-    cubo('EV', RED, P(8.5, z, 0.22), (1.0, 1.5, 0.44), random.uniform(-0.3, 0.3))
-    cubo('EV', MADERA_CLARA, P(8.45, z - 1.6, 0.2), (0.6, 0.9, 0.4), random.uniform(-0.3, 0.3))
+# --- la escollera del mar abierto, en montones, con los cubos de hormigón de la Corniche; y la roca de la isla
+for _ in range(620):
+    z = random.uniform(-140.0, 70.0)
+    if z > PZ0:
+        x = float(izq(z)) - abs(random.gauss(1.4, 2.0)) - 0.4; y = -0.4 - 0.36 * abs(x - float(izq(z)))
+        if y < MAR_Y: continue
+    else:
+        x = random.uniform(-55.0, 55.0); y = alto(x, z)
+        if not -4.5 < tierra(x, z) < 4.0 or (abs(x) < 11 and z > -70): continue
+    r = random.choice((0.5, 0.8, 1.2, 1.2, 1.8))
+    if vn(x / 5.0, z / 6.0) < 0.32 and r > 1: continue
+    g = 'EV' if -66 < z < 8 and abs(x) < 22 else 'T'
+    if z > PZ0 and random.random() < 0.45:
+        bloque(g, HORMIGON_T, en(x, z, max(MAR_Y - 0.4, y - 0.5), random.random() * 3, (random.uniform(-0.6, 0.6), random.uniform(-0.6, 0.6))), (r * 1.2, r * 1.3, r * 1.1), baldosa=6.0, mella=0.12)
+    else:
+        roca(g, ROCA, x, z, max(MAR_Y + 0.1 * r, y), r, 0.75, 3.0)
+for x, z, giro in ((11.9, -16.0, 0.1), (12.0, -27.0, -0.1), (12.0, -33.6, 0.2), (16.0, -22.0, 1.1), (19.5, -33.0, 0.4), (21.0, -50.0, 2.4), (12.0, -5.0, 0.0), (24.0, -14.0, 1.9)):
+    barca_viva('EV' if x < 18 else 'T', x, z, giro, MAR_Y, random.uniform(4.6, 6.4), random.choice(BARCAS), random.choice(BARCAS))
+faluca_viva('EV', 14.6, -56.0, 0.5, MAR_Y, 7.0)
+for _ in range(34):
+    x, z = random.uniform(20, 330), random.uniform(-230, 60)
+    if tierra(x, z) < -12:
+        (faluca_viva if random.random() < 0.35 else barca_viva)('T', x, z, random.random() * 6.28, MAR_Y, random.uniform(6, 10))
 
 # ==================================================================================
 # 3. LA FORTALEZA: EL MURO DE FUERA, LA PUERTA Y LA TORRE DEL HOMENAJE
 # ==================================================================================
-# El recinto, sobre su roca: del final del espigón se abre a lo ancho de la isla.
-RECINTO = [(-PASEO - 0.6, PZ0), (PASEO + 0.6, PZ0), (ISLA + 2.0, Z_MURO + 2.5), (ISLA + 2.0, Z_FONDO - 2.0), (-ISLA - 2.0, Z_FONDO - 2.0), (-ISLA - 2.0, Z_MURO + 2.5)]
-# Tres trozos que no se pisan con el enlosado de la puerta (en el mapa de luz del
-# suelo gana la última capa, y la de debajo es la que sale a oscuras).
-suelo('GN', PATIO, -ISLA - 2.0, ISLA + 2.0, Z_FONDO - 2.0, Z_MURO, 0.0, 6.0)
-for s in (-1, 1):
-    cara('GN', PATIO, [P(s * PASEO, PZ0, 0.0), P(s * (ISLA + 2.0), Z_MURO + 2.5, 0.0), P(s * (ISLA + 2.0), Z_MURO, 0.0), P(s * PASEO, Z_MURO, 0.0)], hacia=ARRIBA, baldosa=6.0)
-franja('E', ROCA, RECINTO, -0.02, [(x * 1.05, -88.0 + (z + 88.0) * 1.08) for x, z in RECINTO], MAR_Y - 1.5, 'fuera', u_baldosa=6.0)
-rect('GN', LOSAS, -PASEO, PASEO, Z_MURO, PZ0, 0.0, LADO_LOSAS)                         # el enlosado sigue hasta la puerta
+# El recinto, sobre su roca: el suelo ya viene de la planta. Palmeras y matas por el patio y la orilla.
+def planta_patio (x, z, c):
+    palma_rica('T', x, z, alto(x, z) - 0.1, random.uniform(6.0, 10.5), random.random() * 6.28, random.uniform(0.3, 1.8), hojas=11, cocos=2)
+bosquete(30, (-ISLA + 4, ISLA - 4, Z_FONDO + 5, Z_MURO - 5), lambda x, z: abs(x) > 21.5 and cesped(x, z) > 0.05, planta_patio, 0.2)
+bosquete(26, (-30, 60, 58, 170), lambda x, z: cesped(x, z) > 0.05 and tierra(x, z) > 4, planta_patio, 0.2)
+for x, z in ((-13.4, -63.9), (13.9, -64.2), (-17.0, -64.4)):
+    palma_rica('EV', x, z, -0.1, random.uniform(6.5, 8.5), math.pi + random.gauss(0, 0.5), random.uniform(0.6, 1.8), hojas=13, cocos=3)
+matorral(260, (-ISLA + 3, ISLA - 3, Z_FONDO + 4, Z_MURO - 4), lambda x, z: cesped(x, z) > 0.03, alto, cesped)
+for _ in range(150):                                                                 # la barrilla y la hierba seca entre las rocas
+    x, z = random.uniform(-54, 54), random.uniform(-138, -62)
+    if 3.0 < tierra(x, z) < 10 and not (abs(x) < ISLA + 1 and Z_FONDO - 1 < z < Z_MURO + 1) and abs(x) > 11:
+        (barron if random.random() < 0.6 else mata)('T', x, z, alto(x, z), random.uniform(0.4, 0.9))
 
 def arco_de_muro (grupo, mat, z, medio, y_arranque, y_tope, mira, n=10):
     """El paño de muro que queda sobre una puerta de medio punto, en la cara `z`."""
@@ -382,7 +379,7 @@ def arco_de_muro (grupo, mat, z, medio, y_arranque, y_tope, mira, n=10):
 Z_DENTRO = Z_MURO - GROSOR
 Y_ARR = 1.5                                                                          # donde arranca el arco de la puerta
 for s in (-1, 1):
-    caja('P', SILLERIA, min(s * PUERTA, s * ISLA), max(s * PUERTA, s * ISLA), Z_DENTRO, Z_MURO, -0.1, ALTO_MURO, baldosa=3.0)
+    caja('P', SILLERIA, min(s * PUERTA, s * ISLA), max(s * PUERTA, s * ISLA), Z_DENTRO, Z_MURO, -0.1, ALTO_MURO, baldosa=6.0)
 arco = arco_de_muro('P', SILLERIA, Z_MURO, PUERTA, Y_ARR, ALTO_MURO, 1)
 arco_de_muro('P', SILLERIA, Z_DENTRO, PUERTA, Y_ARR, ALTO_MURO, -1)
 for (x0, y0), (x1, y1) in zip(arco, arco[1:]):                                       # la bóveda del paso
@@ -392,14 +389,14 @@ rect('P', SILLERIA_O, -PUERTA, PUERTA, Z_DENTRO, Z_MURO, ALTO_MURO, 3.0)
 for x in np.arange(-ISLA + 0.5, ISLA, 1.5):
     if 3.2 < abs(x) < 7.6:
         continue                                                                     # ahí van los dos cubos
-    bloque('EV', SILLERIA, en(float(x), Z_MURO - 0.3, ALTO_MURO), (0.8, 0.5, 0.7), mella=0.02)
+    almena('EV', SILLERIA, float(x), Z_MURO - 0.3, ALTO_MURO) if random.random() > 0.12 else None
 # Los dos cubos de la puerta: medias torres redondas, algo más altas que el muro.
-def cubo_de_muralla (x, z, r, alto, n_almenas=10):
+def cubo_de_muralla (x, z, r, alto, n_almenas=10, g_alm='EV'):
     torno('P', SILLERIA, en(x, z), [(r * 1.08, -0.1), (r, 1.0), (r, alto - 0.5), (r + 0.22, alto - 0.3), (r + 0.22, alto)], lados=18, u_rep=6, v_m=3.0, tapas=(False, False))
     cara('P', SILLERIA_O, [P(x + (r + 0.22) * math.cos(2 * math.pi * i / 18), z + (r + 0.22) * math.sin(2 * math.pi * i / 18), alto) for i in range(18)], hacia=ARRIBA, baldosa=2.0)
     for i in range(n_almenas):
         a_ = 2 * math.pi * (i + 0.5) / n_almenas
-        bloque('EV', SILLERIA, en(x + (r + 0.02) * math.cos(a_), z + (r + 0.02) * math.sin(a_), alto, -a_ + math.pi / 2), (0.66, 0.4, 0.62), mella=0.02)
+        almena(g_alm, SILLERIA, x + (r + 0.02) * math.cos(a_), z + (r + 0.02) * math.sin(a_), alto, -a_ + math.pi / 2, 0.66, 0.85, 0.36)
 for s in (-1, 1):
     cubo_de_muralla(s * 5.4, Z_MURO - 0.9, 2.3, 6.3)
 # La bandera, en el cubo de la derecha.
@@ -409,8 +406,26 @@ for dz, d in ((0.0, 1), (0.02, -1)):
     cara('EV', BANDERA, [P(BX + 0.06, BZ + dz, 8.9), P(BX + 2.5, BZ + dz + 0.25, 8.85), P(BX + 2.5, BZ + dz + 0.25, 10.45), P(BX + 0.06, BZ + dz, 10.5)],
          uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], hacia=V((0, -d, 0)))
 
+# 14/12: el relieve del muro. Cordón, saeteras con su marco, contrafuertes, la ladronera sobre la puerta y lo que trepa.
+for s in (-1, 1):
+    viga('P', SILLERIA_O, min(s * 8.0, s * ISLA), max(s * 8.0, s * ISLA), Z_MURO - 0.1, Z_MURO + 0.14, ALTO_MURO - 0.42, ALTO_MURO - 0.16, u_m=3.0, techo=SILLERIA_O)
+    for x in np.arange(10.2, ISLA - 3, 4.6):
+        bloque('EV', SILLERIA_O, en(s * float(x), Z_MURO + 0.05, 1.7), (0.62, 0.2, 1.5), baldosa=2.0, mella=0.02)
+        cara('EP', NEGRO, [P(s * float(x) + a, Z_MURO + 0.17, b) for a, b in ((-0.1, 1.9), (0.1, 1.9), (0.1, 2.95), (0, 3.05), (-0.1, 2.95))], hacia=V((0, -1, 0)))
+        if random.random() < 0.6:
+            torno('P', SILLERIA, en(s * (float(x) + 2.3), Z_MURO - 0.1), [(1.0, -0.4), (0.8, 2.4), (0.5, 3.6), (0.0, 3.9)], lados=10, u_rep=2, v_m=3.0, tapas=(False, False))
+    for _ in range(9):
+        x, h = s * random.uniform(9.0, ISLA - 3), random.uniform(1.0, ALTO_MURO - 0.4)
+        follaje_suelto('EV', uno('mata', 4), x, Z_MURO + 0.15, h, random.uniform(0.2, 0.5), random.uniform(0.2, 0.5), 1, 5, 0.25)
+bloque('P', SILLERIA, en(0.0, Z_MURO + 0.2, ALTO_MURO - 0.7), (2.6, 1.1, 1.5), baldosa=6.0, mella=0.03)
+for x in (-1.0, 0.0, 1.0):
+    bloque('P', SILLERIA_O, en(x, Z_MURO + 0.25, ALTO_MURO - 1.15), (0.3, 0.8, 0.46), baldosa=1.0, mella=0.04); almena('EV', SILLERIA, x * 0.95, Z_MURO + 0.5, ALTO_MURO + 0.8, 0.0, 0.7, 0.8, 0.35)
+for i in range(11):                                                                  # las dovelas de la puerta, en dos tonos
+    a_ = math.pi * (i + 0.5) / 11
+    bloque('P', SILLERIA_O if i % 2 else GRANITO, en((PUERTA + 0.28) * math.cos(a_), Z_MURO + 0.06, Y_ARR + (PUERTA + 0.28) * math.sin(a_) - 0.36, 0.0, (0.0, math.pi / 2 - a_)), (0.8, 0.3, 0.62), baldosa=1.0, mella=0.03)
 # --- la torre del homenaje -------------------------------------------------------------------------
 ZT0, ZT1 = Z_TORRE - TORRE_F, Z_TORRE
+m_torre = marca()
 caras_torre = [((-TORRE_X, ZT1), (TORRE_X, ZT1), V((0, -1, 0))), ((TORRE_X, ZT1), (TORRE_X, ZT0), V((1, 0, 0))),
                ((TORRE_X, ZT0), (-TORRE_X, ZT0), V((0, 1, 0))), ((-TORRE_X, ZT0), (-TORRE_X, ZT1), V((-1, 0, 0)))]
 for (ax, az), (bx, bz), n in caras_torre:
@@ -418,13 +433,13 @@ for (ax, az), (bx, bz), n in caras_torre:
 rect('P', SILLERIA_O, -TORRE_X, TORRE_X, ZT0, ZT1, TORRE_H, 3.0)
 for x in np.arange(-TORRE_X + 3.2, TORRE_X - 3.0, 1.5):                               # las almenas de la terraza
     for z in (ZT1 - 0.25, ZT0 + 0.25):
-        bloque('EV', SILLERIA, en(float(x), z, TORRE_H), (0.8, 0.5, 0.6), mella=0.02)
+        almena('EV' if z > -95 else 'T', SILLERIA, float(x), z, TORRE_H, 0.0, 0.8, 0.8)
 for z in np.arange(ZT0 + 3.2, ZT1 - 3.0, 1.5):
     for x in (-TORRE_X + 0.25, TORRE_X - 0.25):
-        bloque('EV', SILLERIA, en(x, float(z), TORRE_H), (0.5, 0.8, 0.6), mella=0.02)
+        almena('T', SILLERIA, x, float(z), TORRE_H, math.pi / 2, 0.8, 0.8)
 for sx in (-1, 1):                                                                    # los cuatro torreones de las esquinas
     for z in (ZT1, ZT0):
-        cubo_de_muralla(sx * TORRE_X, z, 2.3, TORRE_H + 0.7, 9)
+        cubo_de_muralla(sx * TORRE_X, z, 2.3, TORRE_H + 0.7, 9, 'EV' if z > -95 else 'T')
 print('TORRE DEL HOMENAJE', round(TORRE_H + 0.7 + 0.62, 2), 'm')
 # Su puerta: el gran arco del cuerpo de la entrada, a oscuras, con lo que alumbra dentro.
 MEDIO_T = 2.2
@@ -433,20 +448,34 @@ cara('EP', NEGRO, [P(MEDIO_T, ZT1 + 0.04, 0.0)] + [P(x, ZT1 + 0.04, y) for x, y 
 for x, y, r in ((-1.1, 1.0, 0.3), (0.6, 1.9, 0.36), (1.3, 0.8, 0.22), (-0.3, 2.9, 0.2), (0.1, 0.6, 0.18)):
     cara('EP', BRILLO_HONDO if r > 0.25 else VERDE, [P(x + r * math.cos(a_), ZT1 + 0.07, y + r * 0.85 * math.sin(a_)) for a_ in np.linspace(0, 2 * math.pi, 8, endpoint=False)], hacia=V((0, -1, 0)))
 
+# 14/12: el cuerpo saliente de la entrada, con su arco, las ménsulas del adarve y los cordones.
+zc = ZT1 + 1.1
+for s in (-1, 1):
+    caja('P', SILLERIA, min(s * MEDIO_T, s * 4.1), max(s * MEDIO_T, s * 4.1), ZT1, zc, 0.0, 7.9, techo=SILLERIA_O, baldosa=4.0)
+arco_c = arco_de_muro('P', SILLERIA, zc, MEDIO_T, 1.9, 7.9, 1)
+for (x0, y0), (x1, y1) in zip(arco_c, arco_c[1:]):
+    cara('P', SILLERIA_O, [P(x0, zc, y0), P(x1, zc, y1), P(x1, ZT1, y1), P(x0, ZT1, y0)], hacia=V((-(x0 + x1), 0, -1)), baldosa=2.0)
+rect('P', SILLERIA_O, -MEDIO_T, MEDIO_T, ZT1, zc, 7.9, 3.0)
+for i in range(11):
+    a_ = math.pi * (i + 0.5) / 11
+    bloque('P', SILLERIA_O if i % 2 else GRANITO, en((MEDIO_T + 0.24) * math.cos(a_), zc + 0.05, 1.9 + (MEDIO_T + 0.24) * math.sin(a_) - 0.3, 0.0, (0.0, math.pi / 2 - a_)), (0.68, 0.26, 0.52), baldosa=1.0, mella=0.03)
+for x in (-1.5, 0.0, 1.5):                                                            # las tres ventanas de encima
+    cara('EP', NEGRO, [P(x + a, zc + 0.03, b) for a, b in ((-0.32, 5.2), (0.32, 5.2), (0.32, 6.1), (0.18, 6.36), (-0.18, 6.36), (-0.32, 6.1))], hacia=V((0, -1, 0)))
+    for a in (-0.38, 0.38): bloque('EV', SILLERIA_O, en(x + a, zc + 0.04, 5.1), (0.12, 0.16, 1.2), mella=0.01)
+viga('P', SILLERIA_O, -4.25, 4.25, ZT1, zc + 0.16, 7.7, 7.95, u_m=3.0, techo=SILLERIA_O); viga('P', SILLERIA_O, -4.2, 4.2, ZT1, zc + 0.1, 4.6, 4.75, u_m=3.0, techo=SILLERIA_O)
+for x in np.arange(-TORRE_X + 2.8, TORRE_X - 2.5, 0.82):
+    bloque('EV', SILLERIA_O, en(float(x), ZT1 + 0.16, TORRE_H - 0.75), (0.34, 0.4, 0.6), mella=0.05)
+viga('P', SILLERIA, -TORRE_X, TORRE_X, ZT1, ZT1 + 0.42, TORRE_H - 0.18, TORRE_H + 0.04, u_m=3.0, techo=SILLERIA_O)
+crecer(m_torre, (0.0, ZT1), 1.43)                                                     # a su tamaño: 30 m de lado y 17 de alto
+
 # --- el resto del recinto: los muros de los costados y del fondo, con sus cubos --------------------
 for s in (-1, 1):
-    caja('E', SILLERIA, min(s * ISLA, s * (ISLA - GROSOR)), max(s * ISLA, s * (ISLA - GROSOR)), Z_FONDO, Z_DENTRO, -0.1, ALTO_MURO, baldosa=3.0)
+    caja('E', SILLERIA, min(s * ISLA, s * (ISLA - GROSOR)), max(s * ISLA, s * (ISLA - GROSOR)), Z_FONDO, Z_DENTRO, -0.1, ALTO_MURO, baldosa=6.0)
     for z in np.arange(Z_FONDO + 1.0, Z_DENTRO, 1.5):
-        bloque('EV', SILLERIA, en(s * (ISLA - 0.3), float(z), ALTO_MURO), (0.5, 0.8, 0.7), mella=0.02)
+        almena('T', SILLERIA, s * (ISLA - 0.3), float(z), ALTO_MURO, math.pi / 2) if random.random() > 0.15 else None
     for z in (Z_MURO - 1.0, Z_FONDO + 1.0, (Z_MURO + Z_FONDO) / 2):
         torno('E', SILLERIA, en(s * ISLA, z), [(3.4, -0.1), (3.1, 1.0), (3.1, 6.0)], lados=16, u_rep=7, v_m=3.0, tapas=(False, True))
-caja('E', SILLERIA, -ISLA, ISLA, Z_FONDO, Z_FONDO + GROSOR, -0.1, ALTO_MURO, baldosa=3.0)
-# Dos palmeras en el patio de armas y cuatro en la explanada, que para eso estamos en Egipto.
-for x, z in ((-19.0, -76.0), (20.0, -79.0), (-24.0, -96.0), (25.0, -100.0)):
-    palmera('EV', TRONCO, PALMA, x, z, alto=random.uniform(6.0, 8.0))
-for x, z in ((-13.5, -63.4), (13.6, -63.6)):
-    palmera('EV', TRONCO, PALMA, x, z, alto=random.uniform(6.5, 7.5))
-
+caja('E', SILLERIA, -ISLA, ISLA, Z_FONDO, Z_FONDO + GROSOR, -0.1, ALTO_MURO, baldosa=6.0)
 comprobar_paso(('E', 'EP', 'P', 'EV'), z_lejos=-61.5)
 
 # ==================================================================================
@@ -491,6 +520,10 @@ for r in np.arange(86.0, 900.0, 46.0):
         ax, az = random.choice((12.0, 13.5, 15.0, 16.5, 18.0)), random.choice((12.0, 13.5, 15.0, 16.5, 18.0))
         caja_girada('T', random.choice(FACHADAS), cx, cz, ax, az, math.radians(a_) + math.pi / 2, 0.0, random.choice([13, 16, 16, 19, 22, 28]), techo=AZOTEA)
         n_ed += 1
+n_ed += barrio('T', FACHADAS, (-230, 110, 130, 330), AZOTEA, (), 0, 0.15, 7.0, (10, 18), (10, 15), (9, 12, 12, 15, 18), 0.14, 0.3, lambda x, z: x > float(izq(z)) + 8 and abs(x - (float(izq(z)) + float(der(z))) / 2) > 14 and math.hypot(x - BAHIA[0], z - BAHIA[1]) > RADIO + 46 and math.hypot(x + 60, z - 280) > 55)
+for k in range(14):
+    g_, r_ = random.uniform(40, 168), random.uniform(120, 520); cx, cz = orilla(g_, r_)
+    torre('T', random.choice(FACHADAS), cx, cz, random.uniform(18, 26), random.uniform(14, 20), [(0, 1), (random.uniform(40, 78), 1)], math.radians(g_) + math.pi / 2, 0.0, AZOTEA)
 print('EDIFICIOS', n_ed)
 
 # La mezquita de Abu al-Abbas al-Mursi: el cuerpo ochavado, sus cúpulas y el alminar.
@@ -513,7 +546,7 @@ for _ in range(46):
     x, z = BAHIA[0] + r * math.cos(math.radians(g)), BAHIA[1] + r * math.sin(math.radians(g))
     if x < 26.0:
         continue
-    barca('T', x, z, random.uniform(0, 6.28), random.uniform(5, 9))
+    (faluca_viva if random.random() < 0.3 else barca_viva)('T', x, z, random.uniform(0, 6.28), MAR_Y, random.uniform(6, 11))
 for a0, a1 in ((218.0, 246.0), (268.0, 296.0)):                                          # los dos brazos del dique
     arco_d = [orilla(a_) for a_ in np.arange(a0, a1 + 0.1, 2.0)]
     franja('T', HORMIGON_T, [(x - 6 * math.cos(math.radians(a0)), z) for x, z in arco_d], 1.4, arco_d, 1.4, ARRIBA, u_baldosa=6.0, cerrada=False)
