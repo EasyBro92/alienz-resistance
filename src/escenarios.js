@@ -647,7 +647,8 @@ function shanghaiYuyuan () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
+    lejos: 1900,
+    agua: { claro: 0xe89a6a, filo: 0.06 },
     baseX: 12.6,
     baseZ: -44
   })

@@ -1201,3 +1201,137 @@ def camello (grupo, x, z, y=0.0, giro=0.0, echado=True, mat=None, manta=None):
             for b in (0.6, -0.65): barra(grupo, mat, m4 @ V((s * 0.24, b, 0)), q(s * 0.24, b * 0.95, 0.5), 0.15)
         barra(grupo, mat, q(s * 0.08, 1.62, 1.85), q(s * 0.1, 1.6, 1.98), 0.05)
     elipsoide(grupo, manta or TELA(), m4 @ M.Translation(V((0, -0.05, 0.98 + b_))), (0.45, 0.5, 0.34), 2)
+
+# ==================================================================================
+# 8. ASIA (14/12): tejados de puntas, farolillos, sauces, bambú y rocas de Taihu
+# ==================================================================================
+def tejado_curvo (grupo, mat, m4, mx, mz, alto, vuelo, sube, cima=(0.5, 0.08), cab=None, luces=None, g_luz=None, nu=8, nv=4, bajo=None, u=2.4, punta=0.5):
+    """Tejado chino a cuatro aguas: la pendiente en curva, las esquinas que se levantan y vuelan, sus
+    caballetes y, si se le da (`luces`, `g_luz`), la tira de luz del alero. `mx`, `mz`: medio cuerpo;
+    `cima`: media cumbrera en metros. `m4`: su centro, a la altura del alero (mira a +x, +y de Blender)."""
+    ex, ez = mx + vuelo, mz + vuelo
+    esq = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    r3 = m4.to_3x3()
+    cuesta = math.hypot(alto, max(ex - cima[0], ez - cima[1]))
+    def pt (i, a, v):
+        (ax, ay), (bx, by) = esq[i], esq[(i + 1) % 4]
+        cx, cy = ax + (bx - ax) * a, ay + (by - ay) * a
+        s = abs(2 * a - 1)
+        em = 1 + 0.09 * s ** 5 * (1 - v)                                             # la esquina vuela un poco más
+        return m4 @ V((cx * (ex * em * (1 - v) + cima[0] * v), cy * (ez * em * (1 - v) + cima[1] * v), alto * (0.4 * v + 0.6 * v * v) + sube * s ** 3.4 * (1 - v) ** 1.7))
+    for i in range(4):
+        fuera = r3 @ V((0, -1, 1.1) if i == 0 else (1, 0, 1.1) if i == 1 else (0, 1, 1.1) if i == 2 else (-1, 0, 1.1))
+        medio = (ex, ez)[i % 2]; medio_c = (cima[0], cima[1])[i % 2]
+        for j in range(nv):
+            for k in range(nu):
+                a0, a1, v0, v1 = k / nu, (k + 1) / nu, j / nv, (j + 1) / nv
+                q = [pt(i, a0, v0), pt(i, a1, v0), pt(i, a1, v1), pt(i, a0, v1)]
+                w0, w1 = (medio * (1 - v0) + medio_c * v0) / u, (medio * (1 - v1) + medio_c * v1) / u
+                uv = [((2 * a0 - 1) * w0, v0 * cuesta / u), ((2 * a1 - 1) * w0, v0 * cuesta / u), ((2 * a1 - 1) * w1, v1 * cuesta / u), ((2 * a0 - 1) * w1, v1 * cuesta / u)]
+                for t in ((0, 1, 2), (0, 2, 3)):
+                    if (q[t[0]] - q[t[1]]).length > 1e-4 and (q[t[1]] - q[t[2]]).length > 1e-4 and (q[t[0]] - q[t[2]]).length > 1e-4:
+                        cara(grupo, mat, [q[n] for n in t], uvs=[uv[n] for n in t], hacia=fuera)
+        for k in range(nu):
+            p, q_ = pt(i, k / nu, 0), pt(i, (k + 1) / nu, 0)
+            if luces and nu <= 4:                                                    # de lejos, una tira plana: dos triángulos y no doce
+                cara(g_luz or grupo, luces, [p - V((0, 0, 0.22)), q_ - V((0, 0, 0.22)), q_, p], hacia=fuera)
+            elif luces:
+                barra(g_luz or grupo, luces, p - V((0, 0, 0.03)), q_ - V((0, 0, 0.03)), 0.09)
+            if bajo:                                                                 # el vuelo, por debajo
+                (ax, ay), (bx, by) = esq[i], esq[(i + 1) % 4]
+                d = lambda a: m4 @ V(((ax + (bx - ax) * a) * mx, (ay + (by - ay) * a) * mz, 0.12))
+                cara(grupo, bajo, [p - V((0, 0, 0.08)), q_ - V((0, 0, 0.08)), d((k + 1) / nu), d(k / nu)], hacia=V((0, 0, -1)))
+        if cab and nu > 4:
+            linea = [pt(i, 0, j / nv) + V((0, 0, 0.06)) for j in range(nv + 1)]
+            d = (linea[0] - linea[1]); d.z = 0; d = d.normalized() if d.length > 1e-4 else V((0, 0, 0))
+            linea = [linea[0] + d * punta + V((0, 0, punta * 1.1))] + linea
+            for a, b in zip(linea, linea[1:]):
+                barra(grupo, cab, a, b, 0.2)
+    cara(grupo, mat, [m4 @ V((a * cima[0], b * cima[1], alto)) for a, b in esq], hacia=ARRIBA, baldosa=u)
+    if cab and max(cima) > 0.5:
+        e = V((1, 0, 0)) if cima[0] >= cima[1] else V((0, 1, 0)); L = max(cima)
+        barra(grupo, cab, m4 @ (e * -L + V((0, 0, alto + 0.15))), m4 @ (e * L + V((0, 0, alto + 0.15))), 0.36)
+        for s in (-1, 1):                                                            # los dragones de las puntas
+            barra(grupo, cab, m4 @ (e * s * (L - 0.1) + V((0, 0, alto + 0.2))), m4 @ (e * s * (L + 0.35) + V((0, 0, alto + 0.95))), 0.26)
+def paredes (grupo, mats_, m4, mx, mz, y0, y1, u_m=4.0, v=(0.0, 1.0)):
+    """Las cuatro paredes de un cuerpo girado. `mats_`: (las que miran a lo largo de y, las de los lados)."""
+    r3 = m4.to_3x3()
+    for (ax, ay), (bx, by), h, mat in (((-mx, -mz), (mx, -mz), (0, -1, 0), mats_[0]), ((mx, -mz), (mx, mz), (1, 0, 0), mats_[1]), ((mx, mz), (-mx, mz), (0, 1, 0), mats_[0]), ((-mx, mz), (-mx, -mz), (-1, 0, 0), mats_[1])):
+        n = max(1, round(math.hypot(bx - ax, by - ay) / u_m))
+        cara(grupo, mat, [m4 @ V((ax, ay, y0)), m4 @ V((bx, by, y0)), m4 @ V((bx, by, y1)), m4 @ V((ax, ay, y1))], uvs=[(0, v[0]), (n, v[0]), (n, v[1]), (0, v[1])], hacia=r3 @ V(h))
+def casa_china (grupo, g_luz, x, z, w, d, plantas, giro, y, fachadas, teja, cab, luces=None, columna=None, hp=3.6, nu=6, nv=3, bajo=None, encoge=0.8, alto=None, u_m=4.0):
+    """Un pabellón de varios pisos: cada uno con su alero curvo y, arriba, el tejado de puntas."""
+    m4 = en(x, z, y, giro); mx, mz = w / 2, d / 2; h = 0.0
+    if columna:
+        for a in np.linspace(-mx - 0.9, mx + 0.9, max(2, round(w / 3.6) + 1)):
+            barra(grupo, columna, m4 @ V((float(a), -mz - 0.9, 0)), m4 @ V((float(a), -mz - 0.9, hp)), 0.3)
+    for p in range(plantas):
+        paredes(g_luz, fachadas, m4, mx, mz, h - 0.2, h + hp, u_m)
+        h += hp
+        if p < plantas - 1:
+            nx_, nz_ = mx * encoge, mz * encoge
+            tejado_curvo(grupo, teja, m4 @ M.Translation(V((0, 0, h))), mx, mz, 1.15, 1.5, 0.75, (nx_, nz_), cab, luces, g_luz, nu, 2, bajo)
+            mx, mz = nx_, nz_; h += 0.9
+        else:
+            L = max(mx, mz) - min(mx, mz) * 0.55
+            tejado_curvo(grupo, teja, m4 @ M.Translation(V((0, 0, h))), mx, mz, alto or min(mx, mz) * 0.85 + 0.6, 1.6, 1.0, (L, 0.08) if mx >= mz else (0.08, L), cab, luces, g_luz, nu, nv, bajo)
+    return h
+def farolillo (grupo, g_luz, x, z, y, r=0.3, luz=None, lados=8):
+    """El farolillo rojo encendido, con sus tapas doradas y su borla."""
+    torno(g_luz, luz, en(x, z, y), [(r * 0.5, 0.0), (r, r * 0.45), (r, r * 1.0), (r * 0.5, r * 1.45)], lados=lados, tapas=(False, False))
+    o = mt('v-oro')
+    cubo(grupo, o, P(x, z, y - 0.03), (r * 0.9, r * 0.9, 0.07)); cubo(grupo, o, P(x, z, y + r * 1.48), (r * 0.9, r * 0.9, 0.07)); barra(grupo, mt('v-tela-5'), P(x, z, y - 0.04), P(x, z, y - r * 1.3), 0.06)
+def ristra (grupo, g_luz, a, b, n, luz, cae=1.0, r=0.22):
+    """Farolillos colgados de un cable entre dos puntos de Blender."""
+    pts = [a.lerp(b, i / n) - V((0, 0, cae * 4 * (i / n) * (1 - i / n))) for i in range(n + 1)]
+    for i, (p, q) in enumerate(zip(pts, pts[1:])):
+        barra(grupo, mt('v-hierro'), p, q, 0.03)
+        if i: torno(g_luz, luz, M.Translation(p - V((0, 0, r * 1.6))), [(r * 0.5, 0.0), (r, r * 0.5), (r, r * 0.95), (r * 0.5, r * 1.45)], lados=6, tapas=(False, False))
+def sauce (grupo, x, z, y, tam=1.0, mats_=None, tiras=60):
+    """Un sauce llorón: la copa y las ramas que cuelgan hasta casi el agua."""
+    an = random.random() * 6.28; alto = random.uniform(3.4, 4.4) * tam
+    c = P(x + 0.5 * math.cos(an), z + 0.5 * math.sin(an), y + alto)
+    barra(grupo, mt('tronco'), P(x, z, y - 0.3), c, 0.5 * tam)
+    centros = []
+    for k in range(5):
+        a, d = k * 2.4, (0 if k == 0 else 1.5) * tam
+        px, pz, py = x + d * math.cos(a), z + d * math.sin(a), y + alto + random.uniform(0.8, 1.7) * tam
+        barra(grupo, mt('tronco'), c, P(px, pz, py), 0.2 * tam)
+        follaje_suelto(grupo, random.choice(mats_), px, pz, py, 1.45 * tam, 0.9 * tam, 2, 10, 0.5)
+        centros.append((px, pz, py))
+    for _ in range(tiras):
+        px, pz, py = random.choice(centros); a = random.random() * 6.28; r = random.uniform(0.9, 1.6) * tam
+        p0 = P(px + r * math.cos(a), pz + r * math.sin(a), py + 0.1); largo = random.uniform(1.6, 3.9) * tam
+        f = V((math.cos(a), -math.sin(a), 0)); l = V((-f.y, f.x, 0)) * random.uniform(0.1, 0.22) * tam
+        p1, p2 = p0 + f * 0.3 * tam - V((0, 0, largo * 0.45)), p0 + f * 0.22 * tam - V((0, 0, largo))
+        mat = random.choice(mats_)
+        for s in (1, -1):
+            cara(grupo, mat, [p0 - l, p0 + l, p1 + l, p1 - l], hacia=f * s); cara(grupo, mat, [p1 - l, p1 + l, p2], hacia=f * s)
+def bambu (grupo, x, z, y, n=14, r=1.4, alto=6.0, mats_=None):
+    """Una mata de bambú: cañas que se abren y hojas en punta."""
+    for _ in range(n):
+        a, d = random.random() * 6.28, r * random.random() ** 0.6
+        f = V((math.cos(a), math.sin(a), 0)); h = alto * random.uniform(0.6, 1.0)
+        p0 = P(x, z, y) + f * d; p1 = p0 + f * 0.35 + V((0, 0, h * 0.6)); p2 = p0 + f * 1.3 + V((0, 0, h))
+        mat = random.choice(mats_) if mats_ else uno('arbol', 3)
+        barra(grupo, mat, p0, p1, 0.09); barra(grupo, mat, p1, p2, 0.06)
+        for k in range(9):
+            t = random.uniform(0.35, 1.0); b = random.random() * 6.28
+            c = p0.lerp(p2, t) if t < 0.6 else p1.lerp(p2, (t - 0.6) / 0.4)
+            g = V((math.cos(b), math.sin(b), -0.35)) * random.uniform(0.5, 0.9); l = V((-g.y, g.x, 0)).normalized() * 0.1
+            cara(grupo, mat, [c, c + g * 0.5 + l, c + g, c + g * 0.5 - l], hacia=ARRIBA)
+def roca_taihu (grupo, mat, x, z, y, alto=2.4):
+    """La roca de los jardines chinos: torcida, en equilibrio y más ancha arriba."""
+    h, px, pz = 0.0, x, z
+    while h < alto:
+        r = random.uniform(0.26, 0.44) * alto * (0.7 + 0.5 * h / alto)
+        roca(grupo, mat, px, pz, y + h + r * 0.5, r, random.uniform(0.9, 1.4), 1.6)
+        px += random.uniform(-0.3, 0.3) * r; pz += random.uniform(-0.3, 0.3) * r; h += r * 1.0
+def tex_teja_china (nombre, color, oscuro=0.45, n=256):
+    """Las canales de un tejado chino: los tubos que bajan y, atravesada, la junta de cada teja."""
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    onda = 0.5 + 0.5 * np.cos(2 * np.pi * xx / (n / 8))
+    a = np.array(color, np.float32) * (oscuro + (1.2 - oscuro) * onda[..., None])
+    a *= (0.82 + 0.3 * nube(n, n, 8, 8) + 0.16 * H.E.rng.random((8, 8)).astype(np.float32).repeat(n // 8, 0).repeat(n // 8, 1))[..., None]
+    a[(yy % (n / 8)) < 3] *= 0.62
+    return guardar(nombre, np.clip(a, 0, 1), 88)
