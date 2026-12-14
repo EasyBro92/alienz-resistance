@@ -524,9 +524,10 @@ function lagosPuente () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
+    lejos: 900,
     baseX: 12.6,
     baseZ: -44,
+    agua: { claro: 0xe8b088, filo: 0.1 },
     // El danfo que sigue ardiendo en la acera de la izquierda.
     humos: [[-10.35, -31, 1.6, 11, 1.4]]
   })
