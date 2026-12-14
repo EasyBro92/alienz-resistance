@@ -865,7 +865,7 @@ function cdmxReforma () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
+    lejos: 900,
     baseX: 12.6,
     baseZ: -44
   })

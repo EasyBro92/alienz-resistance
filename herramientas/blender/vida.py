@@ -874,3 +874,36 @@ def naranjo (grupo, x, z, y=0.0, tam=1.0, frutas=14, fino=2):
         an, al = random.random() * 6.28, random.uniform(-0.5, 0.7)
         r = 1.0 * tam * math.cos(al)
         elipsoide(grupo, mt('v-tela-3'), en(x + r * math.cos(an), z + r * math.sin(an), y + 2.2 * tam + 0.75 * tam * math.sin(al)), (0.1, 0.1, 0.1), 1)
+def torre (grupo, mat, x, z, w, d, niveles, giro=0.0, y=0.0, techo=None, redondo=0.0, vuelta=17.0, lados=4):
+    """Un rascacielos de verdad, no una caja: `niveles` [(altura, escala)…] lo retranquea o lo afila y
+    `redondo` (0…1) le come las esquinas. La fachada sube seguida de abajo arriba."""
+    if redondo:
+        n, p = 16, 2 + 6 * (1 - redondo)
+        base = []
+        for i in range(n):
+            a = 2 * math.pi * (i + 0.5) / n
+            c, s = math.cos(a), math.sin(a)
+            k = (abs(c) ** p + abs(s) ** p) ** (-1 / p)
+            base.append((w / 2 * k * c, d / 2 * k * s))
+    else:
+        base = [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)]
+    m4 = en(x, z, y, giro)
+    r3 = m4.to_3x3()
+    n = len(base)
+    largo = [math.hypot(base[(i + 1) % n][0] - base[i][0], base[(i + 1) % n][1] - base[i][1]) for i in range(n)]
+    acum = [sum(largo[:i]) for i in range(n + 1)]
+    for (h0, k0), (h1, k1) in zip(niveles, niveles[1:]):
+        for i in range(n):
+            a, b = base[i], base[(i + 1) % n]
+            q = [m4 @ V((a[0] * k0, a[1] * k0, h0)), m4 @ V((b[0] * k0, b[1] * k0, h0)), m4 @ V((b[0] * k1, b[1] * k1, h1)), m4 @ V((a[0] * k1, a[1] * k1, h1))]
+            if h1 - h0 < 0.01:
+                cara(grupo, techo or mat, q, hacia=ARRIBA, baldosa=8.0)
+            else:
+                cara(grupo, mat, q, uvs=[(acum[i] / vuelta, h0 / vuelta), (acum[i + 1] / vuelta, h0 / vuelta), (acum[i + 1] / vuelta, h1 / vuelta), (acum[i] / vuelta, h1 / vuelta)], hacia=r3 @ V((a[0] + b[0], a[1] + b[1], 0)))
+    h, k = niveles[-1]
+    cara(grupo, techo or mat, [m4 @ V((a * k, b * k, h)) for a, b in base], hacia=ARRIBA, baldosa=8.0)
+def nevado (grupo, falda, roca_, nieve, cx, cz, radio, alto, y0=0.0):
+    """Una montaña nevada: falda, roca y cumbre, una dentro de otra."""
+    monte(grupo, falda, cx, cz, radio, alto * 0.42, y0=y0, seg=18, anillos=4, pico=0.8)
+    monte(grupo, roca_, cx, cz, radio * 0.95, alto * 0.7, y0=y0, seg=16, anillos=5, pico=1.25)
+    monte(grupo, nieve, cx, cz, radio * 0.8, alto * 0.86, y0=y0 + alto * 0.14, seg=16, anillos=6, pico=1.55)
