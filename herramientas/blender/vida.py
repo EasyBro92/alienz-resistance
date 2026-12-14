@@ -723,3 +723,132 @@ def escombro (grupo, mats_, x, z, r, n=10, y=0.0, tam=(0.15, 0.5)):
         an, d = random.random() * 6.28, r * random.random() ** 0.7
         t = random.uniform(*tam) * (1.25 - 0.6 * d / r)
         roca(grupo, random.choice(mats_), x + d * math.cos(an), z + d * math.sin(an), y + t * 0.2, t, 0.75, 1.4)
+
+# ==================================================================================
+# 6. BARRIOS, JARDINES Y PLAZAS
+# ==================================================================================
+def edificio (grupo, mat, x, z, w, d, h, giro=0.0, y=0.0, techo=None, teja=None, vano=3.0, planta=3.0, vuelta=12.0, trastos=True, muro=None):
+    """Un edificio girado, de w (fachada) × d × h, con la fachada en vanos enteros. Arriba, azotea con su
+    peto y sus trastos (`techo`) o tejado a cuatro aguas (`teja`). `vuelta`: metros que mide la textura."""
+    m4 = en(x, z, y, giro)
+    q = lambda a, b, c: m4 @ V((a, b, c))
+    r3 = m4.to_3x3()
+    W, D = w / 2, d / 2
+    v = round(h / planta) * planta / vuelta
+    for (x0, y0), (x1, y1), n in (((-W, -D), (W, -D), (0, -1)), ((W, -D), (W, D), (1, 0)), ((W, D), (-W, D), (0, 1)), ((-W, D), (-W, -D), (-1, 0))):
+        l = math.hypot(x1 - x0, y1 - y0)
+        u = max(1, round(l / vano)) * vano / vuelta
+        cara(grupo, mat, [q(x0, y0, 0), q(x1, y1, 0), q(x1, y1, h), q(x0, y0, h)], uvs=[(0, 0), (u, 0), (u, v), (0, v)], hacia=r3 @ V((*n, 0)))
+    if teja:
+        R, t = 0.5, min(w, d) * random.uniform(0.2, 0.3)
+        if w >= d:
+            e = [q(-W + D * 0.8, 0, h + t), q(W - D * 0.8, 0, h + t)]
+            faldas = ([0, 1, 'b', 'a'], [2, 3, 'a', 'b'], [1, 2, 'b'], [3, 0, 'a'])
+        else:
+            e = [q(0, -D + W * 0.8, h + t), q(0, D - W * 0.8, h + t)]
+            faldas = ([0, 1, 'a'], [1, 2, 'b', 'a'], [2, 3, 'b'], [3, 0, 'a', 'b'])
+        al = [q(-W - R, -D - R, h - 0.15), q(W + R, -D - R, h - 0.15), q(W + R, D + R, h - 0.15), q(-W - R, D + R, h - 0.15)]
+        for f in faldas:
+            cara(grupo, teja, [al[i] if isinstance(i, int) else e[0 if i == 'a' else 1] for i in f], hacia=ARRIBA, baldosa=3.0)
+        return
+    cara(grupo, techo, [q(-W, -D, h), q(W, -D, h), q(W, D, h), q(-W, D, h)], hacia=ARRIBA, baldosa=8.0)
+    if trastos:
+        for _ in range(random.randint(0, 3)):
+            t = random.uniform(1.0, 2.6)
+            cubo(grupo, techo, q(random.uniform(-0.6, 0.6) * W, random.uniform(-0.6, 0.6) * D, h + t * 0.4), (t * 1.3, t, t * 0.8), giro)
+
+def barrio (grupo, fachadas, zona, techo=None, tejas=(), p_teja=0.5, giro=0.0, calle=7.0, frente=(8, 15), fondo=(9, 14), altos=(6, 9, 9, 12), hueco=0.1, arboles=0.25,
+            donde=None, y=None, copas=None, **kw):
+    """Manzanas de casas apretadas, cada una de su ancho, su alto y su color, con calles, patios y algún
+    solar con árboles. `zona`: (x0, x1, z0, z1). `donde(x, z)`: si cabe algo ahí. `y(x, z)`: el suelo."""
+    x0, x1, z0, z1 = zona
+    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+    R = math.hypot(x1 - x0, z1 - z0) / 2
+    c, s = math.cos(giro), math.sin(giro)
+    n = 0
+    b = -R
+    while b < R:
+        prof = random.uniform(*fondo)
+        for lado in (0, 1):                                                              # dos filas de espaldas, y la calle
+            a = -R + random.uniform(0, 8)
+            while a < R:
+                w = random.uniform(*frente)
+                d = prof * random.uniform(0.82, 1.0)
+                u, v = a + w / 2, b + (d / 2 if lado == 0 else prof * 2 + 1.5 - d / 2)
+                x, z = cx + u * c + v * s, cz - u * s + v * c
+                if x0 < x < x1 and z0 < z < z1 and (donde is None or donde(x, z)):
+                    yy = y(x, z) if y else 0.0
+                    if random.random() < hueco:
+                        if random.random() < arboles * 3:
+                            copudo(grupo, x, z, yy, random.uniform(0.9, 1.5), 1, copas)
+                    else:
+                        teja = random.choice(tejas) if tejas and random.random() < p_teja else None
+                        edificio(grupo, random.choice(fachadas), x, z, w - 0.1, d, random.choice(altos), giro + random.uniform(-0.02, 0.02), yy - 0.3, techo or (tejas[0] if tejas else None), teja, **kw)
+                        n += 1
+                        if random.random() < arboles and lado == 1:
+                            u2, v2 = u, b + prof * 2 + 1.5 + 1.6
+                            xa, za = cx + u2 * c + v2 * s, cz - u2 * s + v2 * c
+                            if donde is None or donde(xa, za):
+                                copudo(grupo, xa, za, yy, random.uniform(0.6, 1.0), 1, copas)
+                a += w + (random.uniform(3.5, 6) if random.random() < 0.13 else 0.1)
+        b += prof * 2 + 1.5 + calle * random.uniform(0.85, 1.25)
+    return n
+
+def contorno (x, z, rx, rz, n=24, ruido_=0.08, giro=0.0, p=2.6):
+    """El borde de un arriate: una elipse gorda, algo a su aire. Lista de (x, z)."""
+    f = random.random() * 6.28
+    out = []
+    for i in range(n):
+        an = 2 * math.pi * i / n
+        ca, sa = math.cos(an), math.sin(an)
+        k = (abs(ca) ** p + abs(sa) ** p) ** (-1 / p) * (1 + ruido_ * math.sin(3 * an + f) + ruido_ * 0.6 * math.sin(5 * an + 2 * f))
+        a, b = rx * k * ca, rz * k * sa
+        out.append((x + a * math.cos(giro) + b * math.sin(giro), z - a * math.sin(giro) + b * math.cos(giro)))
+    return out
+def parterre (grupo, piedra, hierba, x, z, rx, rz, giro=0.0, alto=0.4, flores=3, matas=3, y=0.0, n=24, banco_=False):
+    """Un arriate con su bordillo de piedra, la tierra abombada con hierba, flores y matas."""
+    pts = contorno(x, z, rx, rz, n, giro=giro)
+    dentro = [(x + (a - x) * (1 - 0.32 / max(0.5, math.hypot(a - x, b - z))), z + (b - z) * (1 - 0.32 / max(0.5, math.hypot(a - x, b - z)))) for a, b in pts]
+    for i in range(n):
+        j = (i + 1) % n
+        fuera = V(((pts[i][0] + pts[j][0]) / 2 - x, -((pts[i][1] + pts[j][1]) / 2 - z), 0))
+        cara(grupo, piedra, [P(*pts[i], y - 0.1), P(*pts[j], y - 0.1), P(*pts[j], y + alto), P(*pts[i], y + alto)], hacia=fuera, baldosa=1.6)
+        cara(grupo, piedra, [P(*pts[i], y + alto), P(*pts[j], y + alto), P(*dentro[j], y + alto), P(*dentro[i], y + alto)], hacia=ARRIBA, baldosa=1.6)
+        m0, m1 = [(x + (a - x) * 0.55, z + (b - z) * 0.55) for a, b in (dentro[i], dentro[j])]
+        h = y + alto + 0.16
+        cara(grupo, hierba, [P(*dentro[i], y + alto - 0.06), P(*dentro[j], y + alto - 0.06), P(*m1, h), P(*m0, h)], hacia=ARRIBA, baldosa=2.5)
+        cara(grupo, hierba, [P(*m0, h), P(*m1, h), P(x, z, h + 0.1)], hacia=ARRIBA, baldosa=2.5)
+    for k in range(flores + matas):
+        an, d = random.random() * 6.28, random.uniform(0.25, 0.8)
+        a, b = x + rx * d * math.cos(an) * math.cos(giro) + rz * d * math.sin(an) * math.sin(giro), z - rx * d * math.cos(an) * math.sin(giro) + rz * d * math.sin(an) * math.cos(giro)
+        if k < flores:
+            col = uno('mata-flor', 4)
+            for _ in range(3):
+                mata(grupo, a + random.uniform(-0.5, 0.5), b + random.uniform(-0.5, 0.5), y + alto + 0.1, random.uniform(0.2, 0.36), [col], 1)
+        else:
+            mata(grupo, a, b, y + alto + 0.1, random.uniform(0.35, 0.65), None, 1)
+def suelo_grande (grupo, mat, zona, rect_, paso=9.0, y=0.0, hueco=None):
+    """El suelo de alrededor, con su textura en planta estirada a `rect_` (x0, x1, z0, z1). `hueco(x, z)`
+    del centro del cuadro: no se pone ahí."""
+    x0, x1, z0, z1 = zona
+    xs, zs = np.linspace(x0, x1, max(2, round((x1 - x0) / paso) + 1)), np.linspace(z0, z1, max(2, round((z1 - z0) / paso) + 1))
+    uv = lambda x, z: (min(0.9995, max(0.0005, (x - rect_[0]) / (rect_[1] - rect_[0]))), min(0.9995, max(0.0005, 1 - (z - rect_[2]) / (rect_[3] - rect_[2]))))
+    h = y if callable(y) else (lambda x, z: y)
+    for a, b in zip(xs, xs[1:]):
+        for c, d in zip(zs, zs[1:]):
+            if hueco and hueco((a + b) / 2, (c + d) / 2):
+                continue
+            e = [(a, d), (b, d), (b, c), (a, c)]
+            cara(grupo, mat, [P(p, q, h(p, q)) for p, q in e], uvs=[uv(p, q) for p, q in e], hacia=ARRIBA)
+def ajedrez_suelo (Hh, W, kx, kz, tonos, junta=0.04, ancho=0.9, largo=0.6, mancha=0.24):
+    """Losas para el suelo de alrededor, en planta: matriz ya gastada."""
+    a, d, n = losas(Hh, W, kx, kz, ancho, largo, tonos[0], junta)
+    for k, t in enumerate(tonos[1:]):
+        m = ((n * 97) % 1.0 < 0.5 / (k + 1))[..., None]
+        a = np.where(m, a * np.array(t, np.float32) / np.array(tonos[0], np.float32), a)
+    return desgaste(a, mancha)
+def fundir_puntas (a, lisa, mz, z0, z1, entra=8.0):
+    """La pista, hacia sus dos puntas, se queda en la textura de alrededor: sin raya."""
+    h, w = a.shape[:2]
+    t = np.clip(np.maximum((z0 + entra + 1 - mz) / entra, (mz - (z1 - entra + 1)) / (entra - 2)) + (nube(h, w, 60, 16) - 0.5) * 0.7, 0, 1)[..., None]
+    return a * (1 - t) + lisa * t

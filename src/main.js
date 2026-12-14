@@ -2433,9 +2433,9 @@ const PUNTACANA_PLANOS = [
 // Santo Domingo (10/10): la cruz de luz del Faro en el cielo, sobre el río; la
 // cámara gira hacia el Alcázar iluminado y baja a la plaza.
 const SANTODOMINGO_PLANOS = [
-  { k: 0, pos: [-60, 26, 110], mira: [500, 300, -220] },
-  { k: 0.3, pos: [-30, 36, 120], mira: [10, 8, -80] },
-  { k: 0.56, pos: [-8, 42, 104], mira: [0, 5, -72] },
+  { k: 0, pos: [74, 12, -24], mira: [-6, 7, -76] },        // 14/12: desde el río, con el Alcázar encendido sobre la muralla
+  { k: 0.3, pos: [52, 26, 30], mira: [-4, 5, -72] },
+  { k: 0.56, pos: [6, 42, 96], mira: [-2, 4, -70] },
   { k: 0.76, pos: [4, 36, 78], mira: [0, 5, -64] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
 ]

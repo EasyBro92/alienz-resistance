@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from horneado import *
 import horneado as H
+from vida import *
 
 SOL = (-0.3, 0.75, 0.6)                  # la luna
 iniciar('santodomingo', 4231, eje=(0.0, -80.0), encendidas=0.3, reflejo=(0.2, 0.16, 0.1))
@@ -140,7 +141,9 @@ def tex_pista ():
         c, f_ = a_px(x, z)
         if 2 <= c < PW - 6 and 2 <= f_ < PH_ - 3:
             a[f_:f_ + 2, c:c + random.randint(3, 6)] = np.array(random.choice(((0.36, 0.26, 0.12), (0.3, 0.3, 0.14), (0.42, 0.32, 0.16))), np.float32)
-    return guardar('pista', np.clip(a, 0, 1), 88)
+    zz = PZ0 + np.arange(PH_, dtype=np.float32)[:, None] / KZ
+    t = np.clip(np.maximum((PZ0 + 5 - zz) / 5, (zz - (PZ1 - 6)) / 6), 0, 1)[..., None]               # las puntas, a la penumbra de alrededor
+    return guardar('pista', np.clip(a * (1 - 0.4 * t), 0, 1), 88)
 
 def tex_alcazar ():
     """La fachada entera (35 × 10 m), iluminada de abajo arriba: los dos cuerpos
@@ -230,104 +233,194 @@ TRONCO = material('tronco', color=(0.05, 0.04, 0.03))
 MONTE_L = material('monte-lejos', color=(0.04, 0.05, 0.08), rug=1.0)
 TORRES = [material('t-noche-0', tex_oficina('sd-of-0', (0.16, 0.16, 0.2), (0.05, 0.08, 0.14))), material('t-noche-1', tex_vidrio('sd-0', (0.06, 0.09, 0.16)))]
 CIELO = material('cielo', tex_cielo(
-    [(0.0, (0.2, 0.18, 0.3)), (0.08, (0.12, 0.12, 0.26)), (0.3, (0.05, 0.07, 0.2)), (1.0, (0.015, 0.025, 0.1))],
+    [(0.0, (0.62, 0.36, 0.3)), (0.06, (0.4, 0.26, 0.36)), (0.16, (0.2, 0.2, 0.42)), (0.4, (0.08, 0.12, 0.32)), (1.0, (0.025, 0.045, 0.17))],
     (SOL[0], SOL[2]), 0.6, (0.1, 0.1, 0.16), ((0.26, 0.26, 0.36), (0.1, 0.11, 0.2)), cuanta_nube=0.34), emite=1.0)
 print('TEXTURAS', round(time.time() - H.E.t0, 1), 's')
 
 # ==================================================================================
-# 2. LA PLAZA
+# 2. LA PLAZA (rehecha el 14/12: alrededor todo era un llano gris)
 # ==================================================================================
-config_suelo(-1500, 1500, -1500, 1500, (-90, 90), (-200, 96))
-PL0, PL1, PLZ0, PLZ1 = -46.0, 40.0, -112.0, 110.0                                    # la plaza: de las Atarazanas (izquierda) a la muralla (derecha)
+# La plaza de verdad: a la izquierda (poniente) la hilera de las Atarazanas, con sus
+# terrazas; a la derecha la muralla baja sobre el Ozama; jardines con palmeras y framboyanes.
+config_suelo(-1500, 1500, -1500, 1500, (-60, 70), (-120, 60))
+LM = Linea([(58, 420), (46, 240), (33, 120), (29, 50), (27.5, 0), (29, -50), (34, -100), (46, -170), (70, -300), (110, -520)])      # la muralla del río, que no va recta
+LA = Linea([(-70, 300), (-52, 170), (-42, 90), (-38.5, 30), (-39.5, -30), (-43, -90), (-52, -160), (-60, -260)])                    # el pie de las Atarazanas
+X0, X1, ZA0, ZA1 = -120.0, 60.0, -200.0, 140.0
+def tex_alrededor ():
+    """La plaza entera en planta, con las mismas losas, los caminos gastados y la luz que echan farolas y terrazas."""
+    W, Hh = 1024, 1792
+    kx, kz = W / (X1 - X0), Hh / (ZA1 - ZA0)
+    a = ajedrez_suelo(Hh, W, kx, kz, [(0.62, 0.55, 0.44), (0.56, 0.47, 0.4), (0.5, 0.47, 0.42)], 0.12, 1.7, 1.1, 0.4)
+    q = Huellas(a, X0, X1, ZA0, ZA1)
+    mx, mz = q.malla()
+    for z in np.arange(PZ1 - 4.0 - 120.0, ZA1, 10.0):                                   # las bandas de basalto siguen hacia los lados
+        a *= (1 - 0.5 * np.clip((0.4 - np.abs(mz - z)) * 6, 0, 1) * (np.abs(mx) < 34))[..., None]
+    n = lambda cy, cx: nube(Hh, W, cy, cx) * 0.6 + nube(Hh, W, cy * 3, cx * 3) * 0.4
+    verde = np.clip((n(50, 30) - 0.66) * 6, 0, 1)[..., None]                            # la hierba entre las juntas
+    a = q.a = a * (1 - 0.5 * verde) + np.array((0.2, 0.24, 0.12), np.float32) * 0.5 * verde
+    luz = np.zeros((Hh, W), np.float32)
+    for x, z, r, f in LUCES:
+        c, f_ = q.px(x, z)
+        t = q.trozo(x, z, r * 2.4)
+        if t:
+            luz[t[0]] += f * np.exp(-((t[1] / r) ** 2 + (t[2] / r) ** 2))
+    a = a * (np.array((0.5, 0.44, 0.46), np.float32) + np.clip(luz, 0, 1.1)[..., None] * np.array((1.0, 0.7, 0.38), np.float32))
+    return guardar('alrededor', np.clip(a, 0, 1), 86)
+LUCES = [(s * 9.5, z, 4.5, 0.8) for z in Z_FAROLES for s in (-1, 1)]
+for s in np.arange(-110, 130, 9.0):                                                     # las terrazas y los balcones encendidos
+    LUCES.append((*LA.C(s, 4.0), random.uniform(5, 8), random.uniform(0.5, 1.0)))
+for s in np.arange(-90, 130, 17.0):
+    LUCES.append((*LM.C(s, -3.0), 5.0, 0.7))
+LUCES += [(x, z, 9.0, 0.55) for x, z in ((0, 26), (-9, 44), (10, 60), (0, 84), (-16, 100), (16, 40), (-20, 8), (20, 0))]
+LUCES += [(x, ZF + 5.0, 8.0, 0.9) for x in np.arange(-16, 17, 8.0)]
+ALREDEDOR = material('alrededor', tex_alrededor(), rug=0.9)
 rect('P', PISTA, PX0, PX1, PZ0, PZ1, 0.0, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
-suelo('GN', LOSA, PL0, PX0, PLZ0, PLZ1, 0.0, 2.8)
-suelo('GN', LOSA, PX1, PL1, PLZ0, PLZ1, 0.0, 2.8)
-suelo('GN', LOSA, PX0, PX1, PZ1, PLZ1, 0.0, 2.8)
-suelo('GN', LOSA, PX0, PX1, PLZ0, PZ0, 0.0, 2.8)
-def farol (x, z, alto=4.6):
+xs = [X0, -90, -70, PX0, PX1, 22]; zs = [ZA0, -150, -110, PZ0, PZ1, 50, 95, ZA1]
+uv_a = lambda x, z: ((x - X0) / (X1 - X0), 1 - (z - ZA0) / (ZA1 - ZA0))
+for x0, x1 in zip(xs, xs[1:]):
+    for z0, z1 in zip(zs, zs[1:]):
+        if not (x0 == PX0 and z0 == PZ0):
+            cara('GN', ALREDEDOR, [P(x0, z1), P(x1, z1), P(x1, z0), P(x0, z0)], uvs=[uv_a(x0, z1), uv_a(x1, z1), uv_a(x1, z0), uv_a(x0, z0)], hacia=ARRIBA)
+borde_rio = [LM.C(s, 1.7) for s in np.arange(-215.0, 165.0, 9.0)]                        # hasta la muralla y ni un paso más: detrás cae el paredón al río
+for (xa, za), (xb, zb) in zip(borde_rio, borde_rio[1:]):
+    q = [(22, za), (xa, za), (xb, zb), (22, zb)]
+    if min(za, zb) > ZA0 and max(za, zb) < ZA1:
+        cara('GN', ALREDEDOR, [P(*e) for e in q], uvs=[uv_a(*e) for e in q], hacia=ARRIBA)
+CAL = material('calle-oscura', de_polyhaven('cobblestone_floor_04', 512, 0x241f22, 0.8), rug=0.9)
+def farol (x, z, alto=4.6, g='EV', gp='EP'):
     """El farol colonial: fuste de hierro y la linterna de cuatro cristales, encendida."""
-    torno('EV', HIERRO, en(x, z), [(0.22, 0.0), (0.16, 0.5), (0.07, 0.8), (0.06, alto)], lados=6, tapas=(False, False))
-    cubo('EP', FAROL, P(x, z, alto + 0.3), (0.36, 0.36, 0.5))
-    torno('EV', HIERRO, en(x, z, alto + 0.55), [(0.3, 0.0), (0.0, 0.3)], lados=4, tapas=(False, False))
+    torno(g, HIERRO, en(x, z), [(0.22, 0.0), (0.16, 0.5), (0.07, 0.8), (0.06, alto)], lados=6, tapas=(False, False))
+    cubo(gp, FAROL, P(x, z, alto + 0.3), (0.36, 0.36, 0.5))
+    torno(g, HIERRO, en(x, z, alto + 0.55), [(0.3, 0.0), (0.0, 0.3)], lados=4, tapas=(False, False))
 for z in Z_FAROLES:
     farol(-9.5, z)
     if abs(z - BASE[1]) > 9.0:
         farol(9.5, z)
-# 04/12 (lavado: «los lados estaban vacíos y a oscuras»). Lo que se ve jugando de
-# los lados es solo el fondo (z de -38 a -62, |x| de 9,5 a 14): ahí va la vida de
-# la plaza de noche, que es la de verdad: las terrazas de las Atarazanas con sus
-# mesas, velas y sombrillas, guirnaldas de bombillas de farol a farol, un carrito
-# de frutas y dos banderas dominicanas que dicen dónde estamos.
-def guirnalda (x, z0, z1, y0=4.2, cae=0.7):
-    pasos = max(2, int(abs(z1 - z0) / 0.8))
+def guirnalda_luz (a, b, cae=0.7, g='EV', gp='EP', paso=0.8):
+    n = max(3, int((b - a).length / paso))
     prev = None
-    for i in range(pasos + 1):
-        t = i / pasos
-        p = P(x, z0 + (z1 - z0) * t, y0 - cae * 4 * t * (1 - t))
+    for i in range(n + 1):
+        t = i / n
+        p = a.lerp(b, t) - V((0, 0, cae * 4 * t * (1 - t)))
         if prev is not None:
-            barra('EV', HIERRO, prev, p, 0.02)
-        if 0 < i < pasos:
-            cubo('EP', BOMBILLA, p - V((0, 0, 0.1)), (0.1, 0.1, 0.13))
+            barra(g, HIERRO, prev, p, 0.025)
+        if 0 < i < n:
+            cubo(gp, BOMBILLA, p - V((0, 0, 0.1)), (0.11, 0.11, 0.14))
         prev = p
 for s_ in (-1, 1):
     zs = [z for z in Z_FAROLES if s_ < 0 or abs(z - BASE[1]) > 9.0]
     for a_, b_ in zip(zs, zs[1:]):
         if abs(a_ - b_) < 14.0:
-            guirnalda(s_ * 9.5, a_, b_)
-def mesa (x, z):
-    torno('EV', MADERA, en(x, z), [(0.06, 0.0), (0.06, 0.72)], lados=6, tapas=(False, False))
-    torno('EV', MANTEL, en(x, z, 0.72), [(0.0, 0.0), (0.42, 0.0), (0.46, -0.18)], lados=10, tapas=(False, False))
-    cubo('EP', VELA, P(x, z, 0.8), (0.07, 0.07, 0.1))
-    for t in (0.0, math.pi):
-        cx, cz = x + 0.7 * math.cos(t), z + 0.7 * math.sin(t) * 0.3 + (0.0 if t == 0.0 else 0.0)
-        cubo('EV', MADERA, P(x + 0.7 * math.cos(t + 0.4), z + 0.7 * math.sin(t + 0.4), 0.45), (0.4, 0.4, 0.06))
-        barra('EV', MADERA, P(x + 0.7 * math.cos(t + 0.4) + 0.18 * math.cos(t), z + 0.7 * math.sin(t + 0.4), 0.45), P(x + 0.7 * math.cos(t + 0.4) + 0.2 * math.cos(t), z + 0.7 * math.sin(t + 0.4), 0.95), 0.05)
-def sombrilla (x, z, mat):
-    barra('EV', MADERA, P(x, z, 0.0), P(x, z, 2.3), 0.05)
-    torno('EP', mat, en(x, z, 2.3), [(1.3, 0.0), (0.0, 0.55)], lados=8, tapas=(False, False))
-for k, z in enumerate((-40.0, -44.5, -49.0, -53.5, -58.0)):
-    for x in (-11.0, -13.6):
-        mesa(x, z + (0.8 if x < -12 else 0.0))
-    sombrilla(-12.3, z + 0.4, SOMBRILLAS[k % 3])
-guirnalda(-14.8, -38.0, -60.0, y0=3.0, cae=0.4)                                       # la de la terraza, a lo largo
+            guirnalda_luz(P(s_ * 9.5, a_, 4.2), P(s_ * 9.5, b_, 4.2))
+# --- las terrazas: las de aquí al lado y las de las Atarazanas -------------------------
+def mesa_vela (x, z, g='EV', gp='EP'):
+    torno(g, MANTEL, en(x, z), [(0.24, 0), (0.05, 0.05), (0.05, 0.7), (0.42, 0.72), (0.46, 0.55)], lados=9, tapas=(False, False))
+    torno(g, MANTEL, en(x, z, 0.72), [(0.42, 0), (0.0, 0.01)], lados=9, tapas=(False, False))
+    cubo(gp, VELA, P(x, z, 0.8), (0.08, 0.08, 0.12))
+    g0 = random.random() * 6.28
+    for k in range(random.randint(2, 4)):
+        an = g0 + k * 1.7 + random.uniform(-0.2, 0.2)
+        m4 = en(x + 0.8 * math.cos(an), z + 0.8 * math.sin(an), 0, -an)
+        q = lambda a, b, c: m4 @ V((a, b, c))
+        cubo(g, MADERA, q(0, 0, 0.45), (0.4, 0.4, 0.06), -an); cubo(g, MADERA, q(0.18, 0, 0.72), (0.05, 0.4, 0.5), -an)
+        for sx in (-0.16, 0.16):
+            for sy in (-0.16, 0.16):
+                barra(g, MADERA, q(sx, sy, 0), q(sx, sy, 0.45), 0.04)
+def parasol (x, z, mat, g='EV', gp='EP', r=1.5):
+    m4 = en(x, z, 0, random.random(), (random.uniform(-0.06, 0.06), random.uniform(-0.06, 0.06)))
+    q = lambda a, b, c: m4 @ V((a, b, c))
+    barra(g, MADERA, q(0, 0, 0), q(0, 0, 2.9), 0.07)
+    for i in range(8):
+        a0, a1 = i / 8 * 6.283, (i + 1) / 8 * 6.283
+        p = lambda rr, an, h: q(rr * math.cos(an), rr * math.sin(an), h)
+        cara(gp, mat if i % 2 else SOMBRILLAS[1], [p(0, 0, 2.85), p(r, a0, 2.3), p(r * 0.95, (a0 + a1) / 2, 2.14), p(r, a1, 2.3)], hacia=ARRIBA)
+for k, z in enumerate((-37.0, -41.5, -46.5, -51.0, -56.5)):
+    x = -12.6 + random.uniform(-0.5, 0.3)
+    mesa_vela(-11.2 + random.uniform(-0.2, 0.3), z + random.uniform(-0.5, 0.5)); mesa_vela(x - 1.7, z + 1.2)
+    parasol(x, z + 0.4, SOMBRILLAS[k % 3])
+for s in np.arange(-70, 120, 6.4):
+    for o in (3.2, 6.6):
+        if random.random() < 0.8:
+            x, z = LA.C(float(s) + random.uniform(-1, 1), o)
+            cerca = -70 < z < 10 and x > -30
+            mesa_vela(x, z, 'EV' if cerca else 'T', 'EP' if cerca else 'CP')
+            if random.random() < 0.6:
+                parasol(x + 0.3, z + 0.9, random.choice(SOMBRILLAS), 'T', 'CP', 1.7)
+for s in np.arange(-70, 115, 15.0):
+    guirnalda_luz(P(*LA.C(float(s), 1.0), 4.0), P(*LA.C(float(s) + 7.5, 9.0), 3.6), 0.6, 'T', 'CP', 1.2)
+    guirnalda_luz(P(*LA.C(float(s) + 7.5, 9.0), 3.6), P(*LA.C(float(s) + 15.0, 1.0), 4.0), 0.6, 'T', 'CP', 1.2)
+# --- jardines con sus palmeras, y el framboyán ------------------------------------------
+NOCHE_V = [material(f'verde-noche-{i}', color=c, rug=1.0) for i, c in enumerate([(0.03, 0.09, 0.03), (0.05, 0.12, 0.035), (0.07, 0.13, 0.04)])]
+FRAM = [material(f'framboyan-{i}', color=c, rug=1.0) for i, c in enumerate([(0.42, 0.06, 0.02), (0.5, 0.11, 0.03), (0.06, 0.11, 0.03)])]
+HIERBA = material('hierba', de_polyhaven('leafy_grass', 256, 0x4a6030, 0.9), rug=1.0)
+for x, z, rx, rz, giro in ((19.0, -16.0, 5.4, 8.5, 0.12), (20.5, -64.0, 5.0, 7.0, -0.1), (-24.0, -14.0, 6.0, 8.0, -0.15), (-25.0, -60.0, 5.5, 9.0, 0.1), (20.0, 22.0, 5.5, 10.0, 0.0), (-23.0, 26.0, 6.0, 9.5, 0.1), (18.5, 55.0, 6.0, 9.0, 0.2), (-25.0, 60.0, 6.5, 9.0, -0.1)):
+    parterre('EV' if z < 10 else 'T', CORAL, HIERBA, x, z, rx, rz, giro, 0.45, 4, 5)
+    g = 'EV' if z < 10 else 'T'
+    for _ in range(2):
+        palma_rica(g, x + random.uniform(-0.5, 0.5) * rx, z + random.uniform(-0.6, 0.6) * rz, 0.4, random.uniform(7, 11), random.random() * 6.28, random.uniform(0.4, 1.6), hojas=13, largo=3.0)
+    if random.random() < 0.6:
+        copudo(g, x + random.uniform(-0.3, 0.3) * rx, z + random.choice((-0.5, 0.5)) * rz, 0.4, random.uniform(1.0, 1.4), 2 if g == 'EV' else 1, FRAM, ancho=1.5)
+    for k in range(3):
+        an = random.random() * 6.28
+        banco(g, x + (rx + 1.0) * math.cos(an), z + (rz + 1.0) * math.sin(an), -an + math.pi, 0.0, MADERA)
+for x, z in ((10.2, -6.0), (10.0, -33.5), (-10.4, -8.0), (-10.2, -24.0), (10.3, -62.0)):
+    maceta('EV', x, z, 0.0, 0.42, 'flor'); maceta('EV', x + math.copysign(0.9, x), z + 0.6, 0.0, 0.34, 'palma')
 # El carrito de frutas, a la derecha, entre la base y el fondo.
-CX_, CZ_ = 10.6, -55.0
-caja('EV', MADERA, CX_ - 0.6, CX_ + 0.6, CZ_ - 1.0, CZ_ + 1.0, 0.45, 1.0, baldosa=1.0)
-for dz in (-0.9, 0.9):
-    torno('EV', HIERRO, en(CX_ + 0.65, CZ_ + dz, 0.35) @ M.Rotation(math.pi / 2, 4, 'Y'), [(0.35, -0.04), (0.35, 0.04)], lados=10)
-for i in range(18):
-    cubo('EP', FRUTA[i % 4], P(CX_ + random.uniform(-0.45, 0.45), CZ_ + random.uniform(-0.85, 0.85), 1.08), (0.18, 0.18, 0.16))
-sombrilla(CX_, CZ_, SOMBRILLAS[0])
+puesto('EV', 11.4, -55.5, 0.15, 0.0, mt('v-tela-5')); cajas('EV', 10.4, -58.4, 0.0, 4)
 def bandera_rd (x, z):
     """La bandera dominicana: cuatro cuarteles, azul y rojo cruzados, con la cruz blanca."""
-    barra('EV', HIERRO, P(x, z, 0.0), P(x, z, 5.4), 0.07)
+    barra('EV', HIERRO, P(x, z, 0.0), P(x, z, 6.4), 0.09)
     s_ = math.copysign(1, x)
-    an, al = 1.6, 1.0
+    an, al = 2.4, 1.5
     for cx, cy, mat in ((0, 1, 0), (1, 1, 1), (0, 0, 1), (1, 0, 0)):
-        cubo('EP', BANDERA_RD[mat], P(x + s_ * (0.08 + an / 4 + cx * an / 2), z, 5.2 - al / 4 - (1 - cy) * al / 2), (an / 2 - 0.08, 0.03, al / 2 - 0.08))
-    cubo('EP', BANDERA_RD[2], P(x + s_ * (0.08 + an / 2), z - 0.01, 5.2 - al / 2), (an, 0.04, 0.14))
-    cubo('EP', BANDERA_RD[2], P(x + s_ * (0.08 + an / 2), z - 0.01, 5.2 - al / 2), (0.14, 0.04, al))
-bandera_rd(-10.2, -61.0)
-bandera_rd(10.2, -61.0)
-# La estatua de Nicolás de Ovando, a la izquierda.
-OX, OZ = -15.0, -34.0
-viga('P', CORAL, OX - 1.6, OX + 1.6, OZ - 1.6, OZ + 1.6, 0.0, 0.5, u_m=2.0, techo=CORAL)
-viga('P', CORAL, OX - 1.0, OX + 1.0, OZ - 1.0, OZ + 1.0, 0.5, 3.0, u_m=2.0, techo=CORAL)
-elipsoide('EV', BRONCE, en(OX, OZ, 4.1), (0.42, 0.36, 1.1))
-elipsoide('EV', BRONCE, en(OX, OZ, 5.36), (0.2, 0.2, 0.24))
-cubo('EP', FOCO, P(OX, OZ + 2.2, 0.16), (0.4, 0.3, 0.2))
-# La muralla, a la derecha, con sus cañones mirando al río.
-MX = 26.0
-z = 30.0
-while z > -76.0:
-    z1 = max(-76.0, z - 22.0)
-    caja('P', CORAL, MX, MX + 2.4, z1 + 0.2, z - 0.2, 0.0, 1.5, techo=CORAL, baldosa=3.0)
-    z = z1
-for z in (-8.0, -22.0, -62.0):
-    bloque('EV', PIEDRA, en(MX - 1.4, z, 0.0), (1.0, 1.4, 0.6), mella=0.02)
-    barra('EV', BRONCE, P(MX - 2.0, z, 0.9), P(MX + 0.6, z, 1.2), 0.36)
-for z in (-14.0, -52.0, 4.0):
-    palmera('EV', TRONCO, PALMA, 18.0, z, alto=8.0)
+        cubo('EP', BANDERA_RD[mat], P(x + s_ * (0.08 + an / 4 + cx * an / 2), z - 0.1 * math.sin(cx * 2), 6.2 - al / 4 - (1 - cy) * al / 2), (an / 2 - 0.08, 0.03, al / 2 - 0.08), 0.12 * (1 - 2 * cx))
+    cubo('EP', BANDERA_RD[2], P(x + s_ * (0.08 + an / 2), z - 0.04, 6.2 - al / 2), (an, 0.04, 0.2))
+    cubo('EP', BANDERA_RD[2], P(x + s_ * (0.08 + an / 2), z - 0.04, 6.2 - al / 2), (0.2, 0.04, al))
+bandera_rd(-10.2, -62.0)
+bandera_rd(10.2, -66.0)
+# La guerra: sacos junto a la línea, una calesa volcada, cascotes y un coche quemado.
+sacos('EV', -9.0, 2.2, 0.3, mat=MANTEL); sacos('EV', 9.1, 1.6, -0.3, mat=MANTEL)
+coche_vivo('EV', 11.2, -23.5, 0.7, quemado=True); escombro('EV', [PIEDRA], 10.6, -28.0, 1.8, 12)
+escombro('EV', [PIEDRA], -11.0, -66.0, 2.4, 16); cajas('EV', -11.5, -20.0, 0.0, 5, MADERA)
+# La estatua de Nicolás de Ovando, a la izquierda, sobre sus gradas.
+OX, OZ = -15.5, -31.0
+for r, h0, h1 in ((2.7, 0.0, 0.25), (2.1, 0.25, 0.5)):
+    viga('P', CORAL, OX - r, OX + r, OZ - r, OZ + r, h0, h1, u_m=2.0, techo=CORAL)
+torno('P', CORAL, en(OX, OZ, 0.5, math.pi / 4), [(1.6, 0), (1.35, 0.3), (1.2, 0.4), (1.15, 2.3), (1.4, 2.45), (1.4, 2.7)], lados=4, u_rep=4, tapas=(False, True))
+elipsoide('EV', BRONCE, en(OX, OZ, 4.5), (0.4, 0.34, 0.75), 2)
+elipsoide('EV', BRONCE, en(OX, OZ, 5.5), (0.2, 0.2, 0.25), 2)
+torno('EV', BRONCE, en(OX, OZ, 3.2), [(0.62, 0), (0.5, 0.7), (0.34, 1.6)], lados=9, tapas=(False, False))
+torno('EV', BRONCE, en(OX, OZ, 5.62), [(0.42, 0), (0.22, 0.05), (0.18, 0.2)], lados=9, tapas=(False, True))
+barra('EV', BRONCE, P(OX + 0.35, OZ + 0.1, 4.9), P(OX + 0.9, OZ + 0.5, 4.5), 0.18); barra('EV', BRONCE, P(OX - 0.35, OZ, 4.9), P(OX - 0.5, OZ + 0.4, 4.2), 0.18)
+cubo('EP', FOCO, P(OX, OZ + 3.2, 0.16), (0.4, 0.3, 0.2))
+# La muralla del río: sigue su curva, con almenas comidas y los cañones.
+s = -300.0
+while s < 420.0:
+    paso = 4.5 if -70 < s < 130 else 12.0
+    if abs(s - 8) > 4 and vn(s / 6.0, 1.0) > 0.12:
+        g = 'P' if -20 < s < 90 else 'T'
+        h = 1.1 + 0.5 * vn(s / 5.0, 4.0)
+        a_, b_ = [LM.C(s + k, 0) for k in (0, paso)]
+        c_, d_ = [LM.C(s + k, 1.6) for k in (0, paso)]
+        for (p, q), n_ in (((a_, b_), LM.hacia(s)), ((c_, d_), -LM.hacia(s))):
+            cara(g, CORAL, [P(*p, 0), P(*q, 0), P(*q, h), P(*p, h)], hacia=n_, baldosa=3.0)
+        cara(g, CORAL, [P(*a_, h), P(*b_, h), P(*d_, h), P(*c_, h)], hacia=ARRIBA, baldosa=3.0)
+        cara(g, CORAL, [P(*a_, 0), P(*c_, 0), P(*c_, h), P(*a_, h)], hacia=V((0, -1, 0)), baldosa=3.0); cara(g, CORAL, [P(*b_, 0), P(*d_, 0), P(*d_, h), P(*b_, h)], hacia=V((0, 1, 0)), baldosa=3.0)
+    s += paso
+for s in (14.0, 27.0, 41.0, 55.0, 72.0, -12.0, -30.0):
+    x, z = LM.C(s, -1.6); gi = LM.rumbo(s)
+    m4 = en(x, z, 0, gi - math.pi / 2)
+    q = lambda a, b, c: m4 @ V((a, b, c))
+    for sg in (-0.32, 0.32):
+        cubo('EV', MADERA, q(sg, 0, 0.45), (0.14, 1.6, 0.5), gi - math.pi / 2)
+        for b in (-0.5, 0.5):
+            torno('EV', HIERRO, m4 @ M.Translation(V((sg * 1.4, b, 0.24))) @ M.Rotation(math.pi / 2, 4, 'Y'), [(0.24, -0.05), (0.24, 0.05)], lados=9)
+    torno('EV', HIERRO, m4 @ M.Translation(V((0, -1.1, 0.75))) @ M.Rotation(-math.pi / 2 + 0.05, 4, 'X'), [(0.2, 0), (0.22, 0.3), (0.16, 1.4), (0.13, 2.3), (0.17, 2.4)], lados=10)
+for s in np.arange(-90, 130, 17.0):
+    farol(*LM.C(float(s), -3.0), 4.4, 'T', 'CP')
+for s in range(-14, 90, 13):
+    x, z = LM.C(s + random.uniform(-3, 3), -random.uniform(3.5, 7))
+    palma_rica('EV', x, z, 0.0, random.uniform(7.5, 11), random.random() * 6.28, random.uniform(0.4, 1.8), hojas=13, largo=3.0)
 # El ruedo de la base alien.
 torno('P', CORAL, en(BASE[0], BASE[1]), [(5.2, -0.1), (5.2, 0.34), (4.8, 0.34), (4.8, 0.05)], lados=28, u_rep=10, v_m=1.5, tapas=(False, False))
 RUEDO = material('ruedo', imagen_de(LOSA), rug=0.9)
@@ -356,61 +449,83 @@ print('ALCÁZAR', HA, 'm de alto;', 2 * MA, 'de ancho')
 comprobar_paso(('E', 'EP', 'P', 'EV', 'GN'))
 
 # ==================================================================================
-# 4. LO QUE SOLO SE VE EN EL VUELO: LAS ATARAZANAS, EL RÍO Y EL FARO CON SU CRUZ
+# 4. LO QUE SOLO SE VE EN EL VUELO: LAS ATARAZANAS, LA CIUDAD COLONIAL, EL RÍO Y LA CRUZ
 # ==================================================================================
-def casa (x0, x1, z0, z1, alto, hacia_x):
-    caja('T', CORAL, x0, x1, z0, z1, 0.0, alto, techo=AZOTEA, baldosa=4.0)
-    x = x1 if hacia_x > 0 else x0
-    cara('CP', COLONIAL, [P(x + hacia_x * 0.05, z1 if hacia_x > 0 else z0, 0.0), P(x + hacia_x * 0.05, z0 if hacia_x > 0 else z1, 0.0), P(x + hacia_x * 0.05, z0 if hacia_x > 0 else z1, min(alto, 5.0)), P(x + hacia_x * 0.05, z1 if hacia_x > 0 else z0, min(alto, 5.0))],
-         uvs=[(0, 0), (max(1, round(abs(z1 - z0) / 10.0)), 0), (max(1, round(abs(z1 - z0) / 10.0)), 1), (0, 1)], hacia=V((hacia_x, 0, 0)))
-z = PLZ1
-while z > PLZ0:                                                                      # las Atarazanas: la hilera de casas con terraza, a la izquierda
-    z1 = max(PLZ0, z - random.choice((12.0, 16.0, 20.0)))
-    casa(PL0 - 14.0, PL0, z1 + 0.2, z - 0.2, random.choice((5.0, 6.5, 8.0)), 1)
-    if random.random() < 0.7:                                                        # su toldo y su luz
-        cara('T', random.choice(TELAS), [P(PL0, z1 + 1.0, 3.2), P(PL0, z - 1.0, 3.2), P(PL0 + 3.0, z - 1.0, 2.6), P(PL0 + 3.0, z1 + 1.0, 2.6)], hacia=ARRIBA)
-        cubo('CP', FAROL, P(PL0 + 1.6, (z + z1) / 2, 2.4), (0.3, 0.3, 0.3))
-    z = z1
-suelo('G', LOSA, -1500.0, PL0, -1500.0, 1500.0, 0.0, 6.0)
-suelo('G', LOSA, PL0, PL1, PLZ1, 1500.0, 0.0, 6.0)
-suelo('G', LOSA, PL0, PL1, -1500.0, PLZ0, 0.0, 6.0)
-RX0, RX1 = PL1 + 14.0, PL1 + 330.0                                                    # el Ozama, a la derecha, bajo la muralla
-rect('CP', RIO, RX0, RX1, -3200.0, 3200.0, -8.0, 40.0)
-z = -700.0
-while z < 700.0:                                                                     # el paredón del río
-    caja('T', CORAL, PL1, RX0, z + 0.3, z + 59.7, -9.0, 0.0, techo=LOSA, baldosa=5.0)
-    z += 60.0
-suelo('G', LOSA, RX1, 1500.0, -1500.0, 1500.0, 0.0, 6.0)
-n_ed = 0
-for gx in np.arange(-1250.0, PL0 - 20.0, 30.0):                                      # la ciudad colonial, baja, de tejados
-    for gz in np.arange(-900.0, 900.0, 30.0):
-        if random.random() < 0.22:
-            continue
-        cx, cz = gx + 15, gz + 15
-        a = random.uniform(9.0, 12.0)
-        alto = random.choice((5.0, 6.5, 8.0)) if cx > -500.0 else random.choice((12.0, 20.0, 40.0, 70.0))
-        if cx > -500.0:
-            casa(cx - a, cx + a, cz - a, cz + a, alto, random.choice((-1, 1)))
-        else:
-            caja('CP', random.choice(TORRES), cx - a, cx + a, cz - a, cz + a, 0.0, alto, techo=AZOTEA, baldosa=17.0)
-        n_ed += 1
-for gx in np.arange(RX1 + 20.0, 1250.0, 36.0):                                       # la otra orilla
-    for gz in np.arange(-900.0, 900.0, 36.0):
-        if random.random() < 0.5 and math.hypot(gx - 760.0, gz + 300.0) > 150.0:
-            casa(float(gx), float(gx) + 22.0, float(gz), float(gz) + 22.0, random.choice((5.0, 8.0)), -1)
-            n_ed += 1
-print('EDIFICIOS', n_ed)
-# El Faro a Colón: la mole de hormigón en cruz tumbada, y sus rayos subiendo a pintar la cruz en las nubes.
+def tex_casa_noche (k, tono):
+    """Una fachada colonial de noche, de color: puertas y ventanas con su luz, balcones y zócalo. 12 × 12 m, sin luz."""
+    n = 512
+    a = lienzo(n, n, tono) * (0.75 + 0.4 * nube(n, n, 6, 6))[..., None]
+    yy = np.arange(n)[:, None, None] / n
+    for f in range(4):                                                                   # cuatro plantas de 3 m
+        for c in range(4):
+            x0, y0 = c * 128 + 40, f * 128 + 22
+            on = random.random() < (0.5 if f == 3 else 0.34)
+            luz = np.array((1.0, 0.68, 0.32), np.float32) * random.uniform(0.6, 1.0)
+            y1 = f * 128 + (126 if f == 3 else 100)
+            a[y0 - 4:y1 + 3, x0 - 5:x0 + 53] *= 1.5
+            a[y0:y1, x0:x0 + 48] = luz if on else np.array((0.05, 0.05, 0.07))
+            a[y0:y1, x0 + 23:x0 + 25] *= 0.3
+            a[y0 + (y1 - y0) // 3:y0 + (y1 - y0) // 3 + 2, x0:x0 + 48] *= 0.4
+            if f < 3 and random.random() < 0.5:
+                for q in range(x0 - 14, x0 + 62, 5):
+                    a[y1 - 26:y1 + 4, q:q + 1] = (0.02, 0.02, 0.02)
+                a[y1 + 3:y1 + 8, x0 - 18:x0 + 66] = np.array(tono) * 1.6
+            if on:
+                a[y1:min(n, y1 + 22), x0 - 8:x0 + 56] += 0.16 * luz
+    a[-5:] *= 0.6
+    return guardar(f'casa-noche-{k}', np.clip(a, 0, 1), 86)
+CASAS = [material(f'casa-noche-{k}', tex_casa_noche(k, c), rug=0.9) for k, c in enumerate([(0.36, 0.26, 0.17), (0.22, 0.24, 0.3), (0.36, 0.2, 0.15), (0.3, 0.28, 0.24)])]
+AZ_N = material('azotea-noche', tex_azotea((0.17, 0.16, 0.18)))
+TEJA_N = material('teja-noche', de_polyhaven('ceramic_roof_01', 256, 0x5a3626, 0.9), rug=0.9)
+s = -115.0
+while s < 150.0:                                                                         # las Atarazanas: casas viejas hombro con hombro, siguiendo la curva
+    w = random.uniform(8, 15)
+    x, z = LA.C(s + w / 2, -5.5)
+    edificio('CP', random.choice(CASAS), x, z, 11.0, w - 0.1, random.choice((6, 6, 9)), LA.rumbo(s + w / 2), 0.0, AZ_N, TEJA_N if random.random() < 0.7 else None, trastos=False)
+    s += w
+def en_ciudad (x, z):
+    s, o = LA.so(x, z)
+    return o < -19 and (s > -230 and s < 250)
+barrio('CP', CASAS, (-520, -40, -420, 330), AZ_N, (TEJA_N,), 0.55, 0.12, 7.0, (9, 17), (10, 15), (6, 6, 9, 9), 0.12, 0.2, en_ciudad, copas=NOCHE_V, trastos=False)
+def detras (x, z):
+    s, o = LM.so(x, z)
+    return o < -16 and (z < -125 or z > 165) and LA.so(x, z)[1] > -16
+barrio('CP', CASAS, (-70, 40, -460, -110), AZ_N, (TEJA_N,), 0.55, -0.1, 7.0, (9, 16), (10, 14), (6, 9), 0.2, 0.3, detras, copas=NOCHE_V, trastos=False)
+barrio('CP', CASAS, (-60, 45, 150, 420), AZ_N, (TEJA_N,), 0.55, 0.08, 7.0, (9, 16), (10, 14), (6, 9), 0.2, 0.3, detras, copas=NOCHE_V, trastos=False)
+barrio('CP', CASAS, (-620, 60, -1000, -470), AZ_N, (TEJA_N,), 0.3, 0.05, 14.0, (18, 34), (16, 26), (9, 12, 15, 24), 0.25, 0.0, lambda x, z: LM.so(x, z)[1] < -12 or z < -520, copas=NOCHE_V, trastos=False)
+suelo('G', CAL, -1500.0, X0, -1500.0, 1500.0, 0.0, 5.0)
+suelo('G', CAL, X0, 60.0, ZA1, 1500.0, 0.0, 5.0); suelo('G', CAL, X0, 60.0, -1500.0, ZA0, 0.0, 5.0)
+# La catedral Primada, entre los tejados, alumbrada, y dos torres más.
+for x, z, w, d, h in ((-190, -120, 22, 48, 15), (-196, -84, 9, 9, 24), (-120, 120, 14, 30, 12), (-112, 98, 6, 6, 20), (-300, 60, 16, 34, 13)):
+    edificio('T', CORAL, x, z, w, d, h, 0.12, 0, CORAL, None, trastos=False)
+for _ in range(150):                                                                     # la ciudad nueva, lejos: torres con sus ventanas
+    an, d = random.uniform(2.2, 4.4), random.uniform(620, 1150)
+    x, z = d * math.cos(an), d * math.sin(an)
+    edificio('CP', random.choice(TORRES + CASAS[1:2]), x, z, random.uniform(18, 30), random.uniform(16, 26), random.choice((18, 24, 36, 48, 66)), random.random(), 0, AZOTEA, None, vuelta=17.0, trastos=False)
+# El río Ozama, con su paredón, barcos y la otra orilla.
+for s in np.arange(-400, 520, 12.0):
+    a_, b_ = LM.C(s, 1.6), LM.C(s + 12, 1.6); c_, d_ = LM.C(s, 7 + 3 * vn(s / 20.0, 2)), LM.C(s + 12, 7 + 3 * vn((s + 12) / 20.0, 2))
+    cara('T', CORAL, [P(*a_, 0.05), P(*b_, 0.05), P(*d_, -8), P(*c_, -8)], hacia=V((1, 0, 0.6)), baldosa=5.0)
+    if random.random() < 0.7:
+        x, z = LM.C(s, random.uniform(4, 9)); mata('T', x, z, -5 + random.uniform(0, 3), random.uniform(1.2, 2.4), NOCHE_V, 1)
+RX1 = 330.0
+rect('CP', RIO, 20.0, RX1 + 200, -3200.0, 3200.0, -8.0, 60.0)
+for x, z, g in ((62, -30, 0.1), (75, 24, 0.2), (58, 60, 0.05), (90, -90, 0.3), (130, 10, 0.2)):
+    m4 = en(x, z, -8.2, g)
+    torno('T', mt('v-gris'), m4 @ M.Diagonal(V((1, 3.4, 1, 1))), [(1.0, -0.5), (1.9, 0.9), (1.9, 1.1), (0.0, 1.1)], lados=12, tapas=(False, False))
+    cubo('T', MANTEL, m4 @ V((0, -0.8, 2.0)), (2.0, 4.2, 1.7), g); cubo('CP', BOMBILLA, m4 @ V((0, 1.5, 2.2)), (1.2, 0.1, 0.5), g); cubo('CP', FAROL, m4 @ V((0, 0, 4.4)), (0.3, 0.3, 0.3), g)
+    barra('T', HIERRO, m4 @ V((0, 0, 2)), m4 @ V((0, 0, 4.4)), 0.1)
+suelo('G', CAL, RX1, 1500.0, -1500.0, 1500.0, -6.0, 6.0)
+barrio('CP', CASAS, (RX1 + 14, RX1 + 240, -560, 420), AZ_N, (TEJA_N,), 0.4, 0.1, 9.0, (10, 20), (11, 15), (6, 6, 9, 12), 0.3, 0.25, lambda x, z: math.hypot(x - 760, z + 300) > 130, lambda x, z: -6.0, NOCHE_V, trastos=False)
+# El Faro a Colón y su cruz de luz, tumbada en las nubes: solo la cruz y su resplandor.
 FX_, FZ_ = 760.0, -300.0
-caja('T', CORAL, FX_ - 20.0, FX_ + 20.0, FZ_ - 105.0, FZ_ + 105.0, 0.0, 30.0, baldosa=8.0)
-caja('T', CORAL, FX_ - 60.0, FX_ + 60.0, FZ_ + 40.0, FZ_ + 70.0, 0.0, 30.0, baldosa=8.0)
-Y_NUBE = 900.0
+caja('T', CORAL, FX_ - 20.0, FX_ + 20.0, FZ_ - 105.0, FZ_ + 105.0, -6.0, 30.0, baldosa=8.0)
+caja('T', CORAL, FX_ - 60.0, FX_ + 60.0, FZ_ + 40.0, FZ_ + 70.0, -6.0, 30.0, baldosa=8.0)
+Y_NUBE = 620.0
 for dz in np.arange(-100.0, 101.0, 25.0):
-    barra('CP', HAZ, P(FX_, FZ_ + dz, 30.0), P(FX_, FZ_ + dz * 3.4, Y_NUBE), 1.6)
-for dx in (-50.0, 0.0, 50.0):
-    barra('CP', HAZ, P(FX_ + dx, FZ_ + 55.0, 30.0), P(FX_ + dx * 3.4, FZ_ + 55.0 * 3.4, Y_NUBE), 1.6)
-barra('CP', CRUZ, P(FX_, FZ_ - 340.0, Y_NUBE), P(FX_, FZ_ + 340.0, Y_NUBE), 9.0)
-barra('CP', CRUZ, P(FX_ - 190.0, FZ_ + 187.0, Y_NUBE), P(FX_ + 190.0, FZ_ + 187.0, Y_NUBE), 9.0)
+    barra('CP', HAZ, P(FX_, FZ_ + dz, 30.0), P(FX_ + 120, FZ_ + dz * 2.0, Y_NUBE), 0.9)
+barra('CP', CRUZ, P(FX_ + 120, FZ_ - 220.0, Y_NUBE), P(FX_ + 120, FZ_ + 220.0, Y_NUBE), 7.0)
+barra('CP', CRUZ, P(FX_ + 120, FZ_ + 120, Y_NUBE - 100), P(FX_ + 120, FZ_ + 120, Y_NUBE + 100), 7.0)
 for cx, cz, radio, alto in ((-1900.0, -1900.0, 1000.0, 120.0), (1900.0, 1900.0, 1000.0, 80.0)):
     monte('T', MONTE_L, cx, cz, radio, alto, y0=0.0, seg=16, anillos=4, pico=0.7)
 
@@ -431,5 +546,5 @@ terminar(
     },
     exportes=[('lugar-santodomingo', ['P', 'GN', 'EV', 'EP']), ('lugar-santodomingo-ciudad', ['G', 'T', 'CP'])],
     # Noche, la receta de Chongqing: una luna azulada, poco cielo y la escala alta.
-    sol_hacia=SOL, sol_color=(0.7, 0.8, 1.0), sol_fuerza=2.4, sol_ancho=6.0, cielo_fuerza=0.12, cielo_altura=30, cielo_giro=150,
-    escala=1.5, satura=0.8, no_alumbran=('CP',), suaves=('monte-lejos',), fundir=True)
+    sol_hacia=SOL, sol_color=(0.7, 0.8, 1.0), sol_fuerza=2.4, sol_ancho=6.0, cielo_fuerza=0.2, cielo_altura=30, cielo_giro=150,
+    escala=1.9, satura=0.85, no_alumbran=('CP',), suaves=('monte-lejos',), fundir=True)
