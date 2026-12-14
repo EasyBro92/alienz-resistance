@@ -132,7 +132,7 @@ _LISOS = {
     'mata-0': (0.09, 0.17, 0.04), 'mata-1': (0.17, 0.21, 0.07), 'mata-2': (0.13, 0.19, 0.08), 'mata-3': (0.06, 0.13, 0.04),
     'mata-flor-0': (0.55, 0.05, 0.25), 'mata-flor-1': (0.68, 0.2, 0.28), 'mata-flor-2': (0.75, 0.42, 0.05), 'mata-flor-3': (0.78, 0.74, 0.68),
     'agave': (0.16, 0.26, 0.2), 'v-hierro': (0.06, 0.065, 0.07), 'v-blanco': (0.82, 0.81, 0.77), 'v-madera': (0.22, 0.13, 0.07),
-    'v-hueco': (0.03, 0.025, 0.02), 'v-quemado': (0.018, 0.016, 0.015), 'v-barro': (0.42, 0.16, 0.08), 'v-gris': (0.34, 0.34, 0.34),
+    'v-oro': (0.8, 0.45, 0.08), 'v-hueco': (0.03, 0.025, 0.02), 'v-quemado': (0.018, 0.016, 0.015), 'v-barro': (0.42, 0.16, 0.08), 'v-gris': (0.34, 0.34, 0.34),
     'v-tela-0': (0.74, 0.22, 0.04), 'v-tela-1': (0.03, 0.24, 0.42), 'v-tela-2': (0.78, 0.72, 0.56), 'v-tela-3': (0.72, 0.5, 0.06), 'v-tela-4': (0.06, 0.36, 0.3), 'v-tela-5': (0.5, 0.05, 0.05),
 }
 def mt (nombre):
@@ -852,3 +852,25 @@ def fundir_puntas (a, lisa, mz, z0, z1, entra=8.0):
     h, w = a.shape[:2]
     t = np.clip(np.maximum((z0 + entra + 1 - mz) / entra, (mz - (z1 - entra + 1)) / (entra - 2)) + (nube(h, w, 60, 16) - 0.5) * 0.7, 0, 1)[..., None]
     return a * (1 - t) + lisa * t
+def doblar (f, de_suelo, cortes, menos=('CP',)):
+    """Lo recto, curvado: corre en x todo lo ya hecho `f(z)` metros. Los suelos (`de_suelo`) son cuadros
+    enormes y antes se parten por `cortes` (zetas), o no tendrían por dónde doblarse."""
+    import bmesh
+    for clave, (bm, _, _) in H.lotes.items():
+        g = clave[0] if isinstance(clave, tuple) else clave
+        if g in menos:
+            continue
+        if g in de_suelo:
+            for z in cortes:
+                bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), dist=0.001, plane_co=P(0, z, 0), plane_no=V((0, 1, 0)))
+        for v in bm.verts:
+            v.co.x += f(-v.co.y)
+def naranjo (grupo, x, z, y=0.0, tam=1.0, frutas=14, fino=2):
+    """Un naranjo de copa redonda, con sus naranjas."""
+    barra(grupo, mt('tronco'), P(x, z, y - 0.1), P(x, z, y + 1.6 * tam), 0.16 * tam)
+    for dx, dz, dy, r in ((0, 0, 2.2, 0.95), (0.35, 0.3, 2.45, 0.7), (-0.35, 0.1, 2.0, 0.7), (0.05, -0.4, 2.35, 0.7)):
+        follaje_suelto(grupo, uno('arbol', 3), x + dx * tam, z + dz * tam, y + dy * tam, r * tam, r * 0.85 * tam, fino, 10, 0.2 * tam, 0.12)
+    for _ in range(frutas):
+        an, al = random.random() * 6.28, random.uniform(-0.5, 0.7)
+        r = 1.0 * tam * math.cos(al)
+        elipsoide(grupo, mt('v-tela-3'), en(x + r * math.cos(an), z + r * math.sin(an), y + 2.2 * tam + 0.75 * tam * math.sin(al)), (0.1, 0.1, 0.1), 1)

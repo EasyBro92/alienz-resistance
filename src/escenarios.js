@@ -217,7 +217,10 @@ function valenciaArtes () {
     sinCalzada: true,
     // Dentro del estanque, en su plataforma (los mismos números que el guion).
     baseX: -12.6,
-    baseZ: -44
+    baseZ: -44,
+    lejos: 900,
+    agua: { claro: 0xe6fbff, filo: 0.1 },
+    humos: [[13.4, -50.5, 1.6, 14, 2.4]]      // la falla a medio quemar
   })
   return g
 }

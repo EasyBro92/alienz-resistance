@@ -2136,10 +2136,10 @@ const ESTADIO_PLANOS = [
 // Palau detrás—; el giro sobre el Àgora, el paso por ENCIMA del abanico de
 // cables del puente (llega a y ≈ 40 sobre el eje) y la bajada al paseo.
 const VALENCIA_PLANOS = [
-  { k: 0, pos: [130, 200, 480], mira: [0, 10, -70] },
-  { k: 0.3, pos: [-95, 135, 340], mira: [5, 14, -70] },
-  { k: 0.56, pos: [-28, 92, 205], mira: [0, 12, -80] },
-  { k: 0.76, pos: [4, 68, 118], mira: [0, 8, -70] },    // por encima del puente
+  { k: 0, pos: [-76, 40, 152], mira: [10, 8, -40] },   // 14/12: a media altura, con el Àgora al lado
+  { k: 0.3, pos: [-80, 24, 92], mira: [6, 16, -70] },   // por donde acaban los cables del puente
+  { k: 0.56, pos: [-44, 36, 60], mira: [4, 12, -80] },
+  { k: 0.76, pos: [-8, 42, 66], mira: [0, 7, -66] },
   { k: 0.9, pos: [0, 36, 62], mira: [0, 3, -34] }
 ]
 // Marsella (03/10, dada la vuelta): desde el mar, entrando por la bocana —el
