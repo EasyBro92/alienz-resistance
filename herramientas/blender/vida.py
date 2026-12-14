@@ -1005,3 +1005,83 @@ def cordillera (grupo, mats_, perfil, cx, cz, hondo, y0=0.0, nx=110, nz=11, giro
             k = 0 if f < corte else 1 if len(mats_) < 3 or f < corte + (1 - corte) * 0.45 else 2
             for t in ((0, 1, 2), (0, 2, 3)):
                 cara(grupo, mats_[min(k, len(mats_) - 1)], [P(q[n][0], q[n][1], y0 + q[n][2]) for n in t], hacia=ARRIBA, baldosa=40.0)
+def gastar (q, quemados=(), manchas=26, grietas=18, rastro=9, hojas=((0.62, 0.42, 0.14), (0.5, 0.28, 0.12), (0.42, 0.44, 0.16)), hierba=True):
+    """Lo que el uso, el otoño y la guerra dejan en una pista (`q`: Huellas)."""
+    z0, z1 = float(q.malla()[1][0, 0]), float(q.malla()[1][-1, 0])
+    for _ in range(manchas):
+        q.mancha(random.uniform(-8.5, 8.5), random.uniform(z0, z1), random.uniform(0.3, 1.0), random.uniform(0.74, 0.92), random.uniform(0.6, 1.5))
+    for _ in range(grietas):
+        q.grieta(random.uniform(-8, 8), random.uniform(z0, z1), random.uniform(0, 6.28), random.uniform(1.5, 5.0), 0.45, 0.035)
+    for x, z, r_ in quemados:
+        q.quemado(x, z, r_)
+    q.rastro(rastro, -6, 6)
+    if hojas:
+        q.motas(900, hojas, 5.0, 9.2); q.motas(900, hojas, -9.2, -5.0)
+    if hierba:
+        for s_ in (-1, 1):
+            for z in np.arange(z0, z1, 0.22):
+                if vn(s_ * 5 + z / 3.0, 2.0) > 0.45:
+                    q.tinta(s_ * random.uniform(8.3, 9.2), float(z), random.uniform(0.12, 0.34), random.choice(((0.36, 0.44, 0.18), (0.46, 0.48, 0.22))), 0.8)
+    return np.clip(q.a, 0, 1)
+def bosquete (n, zona, cabe, planta, corte=0.4, paso=10.0):
+    """Siembra n plantas a bosquetes: `planta(x, z, cerca)` donde `cabe(x, z)` (cerca: lo que se ve jugando)."""
+    k = intentos = 0
+    while k < n and intentos < n * 60:
+        intentos += 1
+        x, z = random.uniform(*zona[:2]), random.uniform(*zona[2:])
+        if vn(x / paso, z / paso) < corte or not cabe(x, z):
+            continue
+        planta(x, z, abs(x) < 22 and -70 < z < 10)
+        k += 1
+def matorral (n, zona, cabe, alto, f=None, flores=3, secas=0.25):
+    """Las matas, las flores en corros y las hierbas de un prado (`f(x, z)`: lo dentro que se está)."""
+    for _ in range(n):
+        x, z = random.uniform(*zona[:2]), random.uniform(*zona[2:])
+        d = f(x, z) if f else 0.15
+        if not cabe(x, z) or d < 0.02 or d > 0.6:
+            continue
+        g, que = 'EV' if abs(x) < 17 and -70 < z < 8 else 'T', random.random()
+        if d < 0.24 and vn(x / 4.0, z / 4.0 + 7) > 0.5:
+            col = uno('mata-flor', flores)
+            for _ in range(3): mata(g, x + random.uniform(-0.6, 0.6), z + random.uniform(-0.6, 0.6), alto(x, z), random.uniform(0.2, 0.42), [col], 1)
+        elif que < secas: barron(g, x, z, alto(x, z), random.uniform(0.4, 0.8), 8)
+        elif que < secas + 0.14: mata(g, x, z, alto(x, z), random.uniform(0.3, 0.6), None, 1)
+def portales (grupo, piedra, fachada, x, z0, z1, hacia, vano=4.2, hondo=4.0, alto=4.6, pisos=8.0, fondo=14.0, techo=None, hueco=None):
+    """Un edificio con soportales a lo largo de z: `x` es la línea de las columnas y `hacia` (±1) el lado al que dan."""
+    n = max(2, round((z1 - z0) / vano)); v = (z1 - z0) / n
+    s = hacia
+    lado = lambda a, b: (min(a, b), max(a, b))
+    xa, xb = lado(x - s * hondo, x - s * (hondo + fondo))
+    caja(grupo, fachada, xa, xb, z0, z1, 0.0, alto + pisos, techo=techo or piedra)
+    xa, xb = lado(x, x - s * hondo)
+    caja(grupo, fachada, xa, xb, z0, z1, alto + 0.7, alto + pisos, techo=techo or piedra)
+    xa, xb = lado(x + s * 0.3, x - s * 0.5)
+    caja(grupo, piedra, xa, xb, z0, z1, alto, alto + 0.7, techo=piedra, baldosa=2.0)
+    xa, xb = lado(x + s * 0.5, x - s * 0.3)
+    caja(grupo, piedra, xa, xb, z0, z1, alto + pisos - 0.3, alto + pisos + 0.4, techo=piedra, baldosa=2.0)
+    for i in range(n + 1):
+        z = z0 + i * v
+        torno(grupo, piedra, en(x, z), [(0.46, 0), (0.46, 0.4), (0.3, 0.5), (0.27, alto * 0.62), (0.46, alto * 0.7)], lados=8, tapas=(False, False))
+        if i < n:                                                                          # el arco: dovelas rectas de una columna a la otra
+            for k in range(6):
+                a0, a1 = math.pi * k / 6, math.pi * (k + 1) / 6
+                p = lambda a: (z + v / 2 - (v / 2 - 0.2) * math.cos(a), alto * 0.7 + (alto * 0.3) * math.sin(a))
+                cara(grupo, piedra, [P(x + s * 0.2, p(a0)[0], p(a0)[1]), P(x + s * 0.2, p(a1)[0], p(a1)[1]), P(x + s * 0.2, p(a1)[0], alto + 0.05), P(x + s * 0.2, p(a0)[0], alto + 0.05)], hacia=V((s, 0, 0)), baldosa=2.0)
+            cara(grupo, hueco or mt('v-hueco'), [P(x - s * (hondo - 0.05), z + 0.8, 0), P(x - s * (hondo - 0.05), z + v - 0.8, 0), P(x - s * (hondo - 0.05), z + v - 0.8, 3.0), P(x - s * (hondo - 0.05), z + 0.8, 3.0)], hacia=V((s, 0, 0)))
+def calesa (grupo, x, z, giro=0.0, y=0.0, mat=None):
+    """Un coche de caballos parado, con la capota echada y las varas en el suelo."""
+    m4 = en(x, z, y, giro); q = lambda a, b, c: m4 @ V((a, b, c)); mat = mat or mt('v-tela-5')
+    for b, r in ((-0.8, 0.62), (1.0, 0.48)):
+        for s in (-1, 1):
+            torno(grupo, mt('v-madera'), m4 @ M.Translation(V((s * 0.78, b, r))) @ M.Rotation(math.pi / 2, 4, 'Y'), [(r, -0.04), (r, 0.04), (r - 0.09, 0.04), (r - 0.09, -0.04), (r, -0.04)], lados=14, tapas=(False, False))
+            for k in range(4):
+                an = k * math.pi / 4
+                barra(grupo, mt('v-madera'), q(s * 0.78, b - r * 0.95 * math.cos(an), r - r * 0.95 * math.sin(an)), q(s * 0.78, b + r * 0.95 * math.cos(an), r + r * 0.95 * math.sin(an)), 0.045)
+    bloque(grupo, mat, m4 @ M.Translation(V((0, -0.2, 0.62))), (1.3, 2.0, 0.5), mella=0.08)
+    cubo(grupo, mt('v-hueco'), q(0, -0.75, 1.22), (1.1, 0.5, 0.2), giro); cubo(grupo, mt('v-hueco'), q(0, 0.75, 1.3), (1.1, 0.4, 0.14), giro)
+    for k in range(5):
+        a0, a1 = 0.1 + k * 0.4, 0.1 + (k + 1) * 0.4
+        p = lambda s, a: q(s * 0.68, -0.85 - 0.75 * math.cos(a) * 0.6, 1.3 + 1.05 * math.sin(a))
+        cara(grupo, mt('v-hueco'), [p(-1, a0), p(1, a0), p(1, a1), p(-1, a1)], hacia=m4.to_3x3() @ V((0, -math.cos(a0), math.sin(a0) + 0.1)))
+    for s in (-1, 1):
+        barra(grupo, mt('v-madera'), q(s * 0.4, 1.1, 0.6), q(s * 0.35, 3.2, 0.08), 0.06)
