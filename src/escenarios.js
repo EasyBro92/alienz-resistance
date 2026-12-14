@@ -670,7 +670,8 @@ function chongqingHongya () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
+    lejos: 1700,
+    agua: { claro: 0xe8a860, filo: 0.05 },
     baseX: 12.6,
     baseZ: -44
   })

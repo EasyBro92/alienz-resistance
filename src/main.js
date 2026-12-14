@@ -2316,8 +2316,8 @@ const SHANGHAI_PLANOS = [
 // Chongqing (10/10): Hongyadong entero desde el río, con la ciudad encima; la
 // cámara cruza el pretil y baja al paseo.
 const CHONGQING_PLANOS = [
-  { k: 0, pos: [-130, 40, 90], mira: [30, 30, -100] },
-  { k: 0.3, pos: [-70, 44, 110], mira: [10, 18, -96] },
+  { k: 0, pos: [-74, 26, 150], mira: [-40, 40, -100] },
+  { k: 0.3, pos: [-42, 38, 128], mira: [-2, 26, -96] },
   { k: 0.56, pos: [-14, 44, 104], mira: [0, 6, -76] },
   { k: 0.76, pos: [4, 36, 78], mira: [0, 5, -64] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }

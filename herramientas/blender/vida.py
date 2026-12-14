@@ -1335,3 +1335,14 @@ def tex_teja_china (nombre, color, oscuro=0.45, n=256):
     a *= (0.82 + 0.3 * nube(n, n, 8, 8) + 0.16 * H.E.rng.random((8, 8)).astype(np.float32).repeat(n // 8, 0).repeat(n // 8, 1))[..., None]
     a[(yy % (n / 8)) < 3] *= 0.62
     return guardar(nombre, np.clip(a, 0, 1), 88)
+def tex_noche (nombre, base, luz, p_luz=0.2, vertical=0.0):
+    """La fachada de un rascacielos de noche, vista de lejos: plantas, ventanas sueltas y franjas de luz."""
+    n = 256
+    a = lienzo(n, n, base) * (0.7 + 0.6 * nube(n, n, 5, 4))[..., None]
+    for f in range(32):
+        enc = p_luz * random.uniform(0.2, 2.0)
+        for c in range(32):
+            if random.random() < enc: a[f * 8 + 2:f * 8 + 6, c * 8 + 1:c * 8 + 7] = np.array(luz) * random.uniform(0.45, 1.0)
+    if vertical:
+        for c in range(0, n, 64): a[:, c:c + 3] = np.array(luz) * vertical + a[:, c:c + 3] * 0.4
+    return guardar(nombre, np.clip(a, 0, 1), 86)
