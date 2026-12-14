@@ -1713,15 +1713,17 @@ export function createWorld (canvas) {
   let relojQuieto = false
   function hacerAgua (m, cfg = {}) {
     const claro = new THREE.Color(cfg.claro ?? 0xbfd8e8)
+    const filo = cfg.filo ?? 0.22                 // cuánto blanquean las crestas pequeñas
     m.onBeforeCompile = sh => {
       sh.uniforms.uT = reloj
       sh.uniforms.uClaro = { value: claro }
+      sh.uniforms.uFilo = { value: filo }
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;')
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-varying vec3 vMundo; uniform float uT; uniform vec3 uClaro;
+varying vec3 vMundo; uniform float uT, uFilo; uniform vec3 uClaro;
 float azarAgua (vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float olaAgua (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(azarAgua(i), azarAgua(i + vec2(1.0, 0.0)), f.x), mix(azarAgua(i + vec2(0.0, 1.0)), azarAgua(i + vec2(1.0, 1.0)), f.x), f.y); }`)
@@ -1744,10 +1746,67 @@ float olaAgua (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   // Solo el filo de las olas pequeñas coge la luz del cielo (con el mar de fondo
   // en la cuenta salían charcos de color); hacia el horizonte, toda el agua.
   float filo = smoothstep(0.3, 0.4, fina);
-  diffuseColor.rgb = mix(diffuseColor.rgb, uClaro, filo * 0.22 + lejos * 0.5);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uClaro, filo * uFilo + lejos * 0.5);
 }`)
     }
     m.customProgramCacheKey = () => 'agua'
+  }
+  // La ROMPIENTE (14/12, Tarragona): una tira pegada a la orilla (material `rompiente`)
+  // donde las olas rompen y suben por la arena. Sin textura: la u son los metros de
+  // través (0 = 2,6 m arena arriba, 1 = 16 m mar adentro) y la v, decenas de metros a lo
+  // largo. Dos crestas que se acercan, la espuma que dejan en encaje y la lámina que
+  // sube y baja; nada a la vez a lo largo de la playa, que si no parece una persiana.
+  function hacerRompiente (m) {
+    m.transparent = true
+    m.depthWrite = false
+    m.polygonOffset = true
+    m.polygonOffsetFactor = -2
+    m.polygonOffsetUnits = -2
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uT = reloj
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vRomp;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRomp = vec2(uv.x * 18.6 - 2.6, uv.y * 10.0);')
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>
+varying vec2 vRomp; uniform float uT;
+float azarR (vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ruidoR (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(azarR(i), azarR(i + vec2(1.0, 0.0)), f.x), mix(azarR(i + vec2(0.0, 1.0)), azarR(i + vec2(1.0, 1.0)), f.x), f.y); }
+// Encaje: los hilos de espuma que quedan entre burbuja y burbuja.
+float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 + 7.3) - 0.5);
+  return 1.0 - smoothstep(0.03, 0.15, min(a, b * 1.5)); }`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+{
+  float d = vRomp.x, s = vRomp.y;                       // metros mar adentro, metros a lo largo
+  float tuerce = ruidoR(vec2(s * 0.11, 3.0)) * 2.0 + ruidoR(vec2(s * 0.37, 9.0)) * 0.7;
+  float espuma = 0.0;
+  // Las crestas: nacen lejos, sin espuma, y se deshacen al llegar.
+  for (int i = 0; i < 2; i++) {
+    float f = fract(uT * 0.085 + float(i) * 0.5 + ruidoR(vec2(s * 0.045, float(i) * 5.0)) * 0.5);
+    float cresta = mix(13.5, -0.4, f) + (tuerce - 1.3) * (0.4 + 0.9 * (1.0 - f));
+    float tras = d - cresta;
+    float viva = smoothstep(0.12, 0.5, f) * smoothstep(0.28, 0.55, ruidoR(vec2(s * 0.09 + float(i) * 31.0, floor(uT * 0.085 + float(i) * 0.5))) + f * 0.35);
+    float labio = smoothstep(-0.35, 0.0, tras) * (1.0 - smoothstep(0.1, 0.5 + 0.9 * f, tras));
+    float cola = smoothstep(0.0, 0.4, tras) * (1.0 - smoothstep(0.6, 4.2, tras));
+    espuma = max(espuma, viva * max(labio * (0.75 + 0.25 * ruidoR(vec2(d * 5.0, s * 5.0))), cola * 0.75 * encajeR(vec2(d * 1.1 - uT * 0.12, s * 0.8))));
+  }
+  // La lámina que sube por la arena: deprisa al subir y despacio al volver.
+  float g = fract(uT * 0.13 + ruidoR(vec2(s * 0.06, 21.0)) * 0.8);
+  float sube = g < 0.35 ? smoothstep(0.0, 0.35, g) : 1.0 - smoothstep(0.35, 1.0, g);
+  float borde = mix(0.5, -1.9, sube) + (ruidoR(vec2(s * 0.5, 2.0)) - 0.5) * 1.1 + (ruidoR(vec2(s * 1.7, 5.0)) - 0.5) * 0.35;
+  float dentro = smoothstep(0.0, 0.12, d - borde) * (1.0 - smoothstep(1.4, 3.6, d));
+  float filo = smoothstep(-0.04, 0.05, d - borde) * (1.0 - smoothstep(0.1, 0.34, d - borde));
+  float rastro = dentro * encajeR(vec2(d * 1.6 + sube * 1.4, s * 1.1)) * 0.6;
+  espuma = max(espuma, max(filo * 0.9, rastro));
+  float agua = dentro * 0.3;
+  vec3 tinte = mix(vec3(0.42, 0.62, 0.6), vec3(0.97, 0.985, 0.98), clamp(espuma * 1.5, 0.0, 1.0));
+  float a = max(espuma, agua) * (1.0 - smoothstep(12.5, 15.5, d)) * smoothstep(-2.6, -2.4, d);
+  if (a < 0.01) discard;
+  diffuseColor = vec4(tinte, a);
+}`)
+    }
+    m.customProgramCacheKey = () => 'rompiente'
   }
   function hacerMecer (m) {
     m.onBeforeCompile = sh => {
@@ -1781,7 +1840,10 @@ float olaAgua (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
       if (!o.isMesh) return
       const m = o.material
       if (!m || m.userData.conMovimiento) return
-      if (datos.agua !== false && ES_AGUA.test(m.name)) {
+      if (m.name.startsWith('rompiente')) {
+        m.userData.conMovimiento = true
+        hacerRompiente(m)
+      } else if (datos.agua !== false && ES_AGUA.test(m.name)) {
         m.userData.conMovimiento = true
         hacerAgua(m, datos.agua)
       } else if (m.vertexColors && o.geometry.attributes.color?.itemSize === 4) {

@@ -731,6 +731,10 @@ def es_follaje (nombre):
 # baldosa): todas las copas llevan la hoja del mismo tamaño, sea la copa grande o
 # pequeña.
 BALDOSA_HOJA = 4.5
+# Con `HOJA_POR_CARA = True` (lo pone el guion del mapa; Tarragona, 14/12) cada cara
+# proyecta la hoja por su eje más de frente: al sesgo, las caras que quedaban casi de
+# canto estiraban los manojos en bandas, y las copas parecían brócoli a rayas.
+HOJA_POR_CARA = False
 _tex_hojas = []
 def tex_hojas ():
     if _tex_hojas:
@@ -1462,6 +1466,10 @@ def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuer
             # a la vez en los dos ejes). Cada cara, con sus vueltas enteras quitadas: la
             # textura repite, y con los números pequeños el archivo los guarda finos.
             uv = np.stack(((p[:, 0] * 0.8 + p[:, 1] * 0.45 + p[:, 2] * 0.4) / BALDOSA_HOJA, (p[:, 2] * 0.85 + p[:, 1] * 0.5 - p[:, 0] * 0.15) / BALDOSA_HOJA), axis=1)
+            if HOJA_POR_CARA:
+                nor = np.empty(len(me.polygons) * 3, np.float32); me.polygons.foreach_get('normal', nor)
+                eje = np.repeat(np.abs(nor.reshape(-1, 3)).argmax(axis=1), lados)
+                uv = np.where((eje == 0)[:, None], p[:, [1, 2]], np.where((eje == 1)[:, None], p[:, [0, 2]], p[:, [0, 1]])) / BALDOSA_HOJA
             empieza = np.cumsum(lados) - lados
             uv -= np.repeat(np.floor(np.minimum.reduceat(uv, empieza, axis=0)), lados, axis=0)
             todas = np.empty(len(me.loops) * 2, np.float32); me.uv_layers.active.data.foreach_get('uv', todas)

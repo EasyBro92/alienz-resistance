@@ -173,26 +173,26 @@ function milanDuomo () {
 }
 
 // Tarragona: la Platja del Miracle con el anfiteatro, hecha en Blender
-// (herramientas/blender/lugar_tarragona.py, 30/09). Se juega en la arena, el mar
-// a la izquierda y, a la derecha, la vía del tren, el talud y el anfiteatro.
-// Jugando solo se ve la vía y el borde del anfiteatro (en un móvil en vertical
-// no cabe más a ese lado): la llegada lo enseña entero, desde el mar.
+// (herramientas/blender/lugar_tarragona.py; rehecha entera el 14/12). Se juega en la
+// arena, con la curva de la bahía de verdad: el mar a la izquierda, con sus olas que
+// rompen, y a la derecha el paseo de palmeras, la vía del tren y el anfiteatro a su
+// tamaño. La base alien, agarrada a un espigón.
 function tarragonaMiracle () {
   const g = new THREE.Group()
   g.name = 'lugar:tarragonaMiracle'
   Object.assign(g.userData, {
     modelo: 'lugar-tarragona',
+    modeloCiudad: 'lugar-tarragona-ciudad',
+    luz: 'lugar-tarragona',
     carriles: 5,
     tapaElMundo: true,
     sinSombra: true,
-    conHitos: true,
     sinCalzada: true,
-    altoVuelo: 30,
-    // Desde el mar, a la izquierda y más allá del fondo, mirando en diagonal al
-    // anfiteatro: de frente, la base alien y la nave quedaban en medio
-    // (la arena está en x ≈ 28, z = -64, a 2,6 de alto).
-    vista: { desde: [-52, 34, -122], mira: [28, 4, -62], niebla: { cerca: 160, lejos: 460 } },
-    foco: [[16, 0, -100], [62, 22, -28]]
+    lejos: 700,
+    baseX: -12.6,
+    baseZ: -44,
+    agua: { claro: 0x9fd6dc, filo: 0.08 },
+    humos: [[-170, -390, 9, 60, 2]]
   })
   return g
 }

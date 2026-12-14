@@ -239,10 +239,11 @@ export const PAISES = [
         // Isidro, 14/10: «reduce la cantidad de alienz en los tres primeros niveles:
         // un 40 % en Tarragona y un 15 % en Madrid; Valencia déjalo así».
         menos: 0.6,
-        name: 'Tarragona', lugar: 'Playa del Miracle · bajo el anfiteatro', mapa: sitio(41.12, 1.25),
-        // La playa al pie del anfiteatro romano, hecha en Blender con texturas de
-        // verdad (herramientas/blender/lugar_tarragona.py): el anfiteatro viene en el
-        // modelo, así que sin hitos.
+        name: 'Tarragona', llegada: 'tarragona', lugar: 'Playa del Miracle · bajo el anfiteatro', mapa: sitio(41.12, 1.25),
+        // La playa al pie del anfiteatro romano, hecha en Blender
+        // (herramientas/blender/lugar_tarragona.py): una mañana clara sobre el mar.
+        fondo: { hora: 'dia', cielo: 0x8cc6ee, niebla: 0xd6e8ec, nieblaCerca: 160, nieblaLejos: 680 },
+        sinNubes: true,                          // pasaban por dentro del anfiteatro
         escenario: 'tarragonaMiracle', suelo: 'playa', tonoSuelo: 0xe4d5b2, hitos: [],
         resumen: 'El primer contacto. Vienen de frente y poco más.',
         parte: ['Doce kilómetros de asfalto entre su campamento y lo que queda de la ciudad. La orden es de una línea: que no pasen.',

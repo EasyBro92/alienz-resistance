@@ -2480,7 +2480,18 @@ const MANAOS_PLANOS = [
 // Las llegadas «de película»: un recorrido por planos, largo la primera vez y
 // más corto (pero empezando también fuera) las siguientes. Cada una abre la
 // niebla y el corte de lejos a su medida, y enciende el modelo de la ciudad.
+// Tarragona (14/12): la postal de siempre, la playa en curva con la Punta del Miracle;
+// se asoma desde el mar al anfiteatro y baja a la arena por la espalda de la tropa.
+const TARRAGONA_PLANOS = [
+  { k: 0, pos: [10, 44, -240], mira: [10, 0, 20] },
+  { k: 0.3, pos: [-75, 34, -130], mira: [34, 6, -66] },
+  { k: 0.56, pos: [-62, 38, 20], mira: [24, 4, -70] },
+  { k: 0.76, pos: [-6, 38, 84], mira: [4, 3, -64] },
+  { k: 0.9, pos: [0, 23, 43], mira: [0, 3, -40] }
+]
+
 const LLEGADAS = {
+  tarragona: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-tarragona-v1', niebla: { cerca: 900, lejos: 3600 }, lejos: 4600, planos: TARRAGONA_PLANOS },
   estadio: { sinFondo: true, dura: 9, corto: { desde: 0.2, dura: 5.5 }, visto: 'alienz-vuelo-madrid-v1', niebla: { cerca: 700, lejos: 2400 }, lejos: 4200, planos: ESTADIO_PLANOS },
   valencia: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-valencia-v1', niebla: { cerca: 900, lejos: 3200 }, lejos: 4200, planos: VALENCIA_PLANOS },
   lyon: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-lyon-v1', niebla: { cerca: 900, lejos: 3200 }, lejos: 4200, planos: LYON_PLANOS },
