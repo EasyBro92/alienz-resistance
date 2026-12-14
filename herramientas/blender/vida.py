@@ -907,3 +907,34 @@ def nevado (grupo, falda, roca_, nieve, cx, cz, radio, alto, y0=0.0):
     monte(grupo, falda, cx, cz, radio, alto * 0.42, y0=y0, seg=18, anillos=4, pico=0.8)
     monte(grupo, roca_, cx, cz, radio * 0.95, alto * 0.7, y0=y0, seg=16, anillos=5, pico=1.25)
     monte(grupo, nieve, cx, cz, radio * 0.8, alto * 0.86, y0=y0 + alto * 0.14, seg=16, anillos=6, pico=1.55)
+def baniano (grupo, x, z, y=0.0, tam=1.0, fino=2, mats_=None):
+    """El baniano: copa enorme y achatada, y raíces que bajan de las ramas hasta el suelo."""
+    copudo(grupo, x, z, y, tam * 1.25, fino, mats_, alto=3.1, ancho=1.7)
+    for k in range(9):
+        an, d = k * 2.4 + random.uniform(-0.3, 0.3), random.uniform(0.35, 2.6) * tam
+        a, b = x + d * math.cos(an), z + d * math.sin(an)
+        barra(grupo, mt('tronco'), P(a, b, y - 0.2), P(a * 0.9 + x * 0.1, b * 0.9 + z * 0.1, y + 4.4 * tam), random.uniform(0.07, 0.24) * tam)
+def vaca (grupo, x, z, y=0.0, giro=0.0, mat=None, echada=False):
+    """Una vaca con su giba, de pie o echada."""
+    mat = mat or mt('v-blanco')
+    m4 = en(x, z, y - (0.62 if echada else 0.0), giro)
+    q = lambda a, b, c: m4 @ V((a, b, c))
+    elipsoide(grupo, mat, m4 @ M.Translation(V((0, 0, 1.05))), (0.36, 0.85, 0.42), 2)
+    elipsoide(grupo, mat, m4 @ M.Translation(V((0, 0.5, 1.45))), (0.18, 0.26, 0.2), 2)
+    barra(grupo, mat, q(0, 0.7, 1.2), q(0, 1.1, 1.5), 0.3)
+    elipsoide(grupo, mat, m4 @ M.Translation(V((0, 1.3, 1.5))) @ M.Rotation(-0.5, 4, 'X'), (0.15, 0.32, 0.16), 2)
+    for s in (-1, 1):
+        barra(grupo, mt('v-hueco'), q(s * 0.1, 1.15, 1.62), q(s * 0.24, 1.1, 1.95), 0.06)
+        cara(grupo, mat, [q(s * 0.13, 1.1, 1.58), q(s * 0.36, 1.05, 1.5), q(s * 0.3, 1.05, 1.4)], hacia=m4.to_3x3() @ V((0, 1, 0)))
+        if not echada:
+            for b in (-0.6, 0.55):
+                barra(grupo, mat, q(s * 0.2, b, 0.9), q(s * 0.2, b, 0.0), 0.14)
+def hojas_agua (grupo, x, z, y, r, flor=None, n=7):
+    """Un corro de nenúfares o de loto, con alguna flor abierta."""
+    for _ in range(n):
+        a, b, r1, g = x + random.gauss(0, r * 0.5), z + random.gauss(0, r * 0.5), random.uniform(0.22, 0.5), random.random() * 6.28
+        cara(grupo, uno('mata', 3), [P(a + r1 * math.cos(g + i * 0.95), b + r1 * math.sin(g + i * 0.95), y + 0.02 * random.random()) for i in range(7)] + [P(a, b, y)], hacia=ARRIBA)
+        if flor and random.random() < 0.3:
+            for i in range(6):
+                an = i * 1.05
+                cara(grupo, flor, [P(a, b, y + 0.06), P(a + 0.2 * math.cos(an - 0.4), b + 0.2 * math.sin(an - 0.4), y + 0.22), P(a + 0.26 * math.cos(an), b + 0.26 * math.sin(an), y + 0.32), P(a + 0.2 * math.cos(an + 0.4), b + 0.2 * math.sin(an + 0.4), y + 0.22)], hacia=ARRIBA)

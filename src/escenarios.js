@@ -599,7 +599,8 @@ function calcutaMemorial () {
     sinCalzada: true,
     lejos: 620,
     baseX: 12.6,
-    baseZ: -44
+    baseZ: -44,
+    agua: { claro: 0xc8d0d2, filo: 0.12 }
   })
   return g
 }
