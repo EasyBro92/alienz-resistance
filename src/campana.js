@@ -262,7 +262,7 @@ export const PAISES = [
         entrada: { z: -127, fondo: 6 },
         // De día y con el aire limpio: la bruma del juego lavaba el Palau.
         fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xcfe2f0, nieblaCerca: 140, nieblaLejos: 460 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Ya no vienen todos iguales: algunos corren.',
         parte: ['El puerto era una de sus zonas de descarga. Aquí llegaban los camiones con la gente que desaparecía.',
           'Algunos corren, y no por prisa: los han hecho así. El experimento va más avanzado de lo que creíamos.'],
@@ -313,7 +313,7 @@ export const PAISES = [
         // fondo, junto al Quai des Belges, y bajan por la rampa al muelle (z = -124), deprisa hasta -74.
         entrada: { z: -130, fondo: 7 },
         fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 140, nieblaLejos: 460 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Los primeros con caparazón: las balas les rebotan.',
         parte: ['El campamento del puerto lleva más tiempo montado, y se nota: los huéspedes ya no vienen todos iguales.',
           'No están improvisando. Están probando qué funciona contra nosotros.'],
@@ -329,7 +329,7 @@ export const PAISES = [
         // (z = -133) y vienen deprisa hasta -80.
         entrada: { z: -131, fondo: 4 },
         fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 140, nieblaLejos: 460 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Vienen acorazados, y en fila.',
         parte: ['Encontramos la primera sala de experimentos entera. Camillas, correas, y un olor que no se va de la ropa.',
           'Los que salen de aquí vienen con la coraza puesta. Hace falta con qué atravesarla.'],
@@ -346,7 +346,7 @@ export const PAISES = [
         // el suelo, y suben por la rampa (el `hueco` de parisMarte).
         entrada: { z: -127, fondo: 3 },
         fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 160, nieblaLejos: 460 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'El primer jefe. Le llaman LA MADRE.',
         parte: ['Todo lo que hemos visto en Francia salió de algo que vive debajo de la ciudad.',
           'Detrás de la horda viene algo que nadie ha visto entero. La llaman LA MADRE porque nadie supo llamarla de otra forma.'],
@@ -373,7 +373,7 @@ export const PAISES = [
         // día. Los alienz llegan en nave, como siempre.
         escenario: 'napolesLungomare', suelo: 'losas', tonoSuelo: 0x74747a, hitos: [],
         fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 140, nieblaLejos: 460 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Todo llega deprisa. Lo que dispara lento no llega a tiempo.',
         parte: ['La ciudad se vació en cuatro días. En el anillo todo llega deprisa.',
           'Lo que dispara lento no llega a tiempo.'],
@@ -392,7 +392,7 @@ export const PAISES = [
         // vienen deprisa hasta la boca (z = -63,5).
         entrada: { z: -86, fondo: 6 },
         fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 140, nieblaLejos: 460 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Escupen desde lejos y el caparazón devuelve las balas.',
         parte: ['Han instalado algo dentro del Coliseo. Desde el aire, Halcón ve la luz verde saliendo por los arcos.',
           'Los guardias de la arena vienen acorazados y en fila.'],
@@ -456,7 +456,7 @@ export const PAISES = [
         // `cupula`: el cielo de la partida, del mismo atardecer que el del vuelo;
         // `sol`: la luz naranja sobre soldados y alienz.
         fondo: { hora: 'ocaso', cielo: 0xd9a27c, niebla: 0xe6b796, nieblaCerca: 150, nieblaLejos: 470, cupula: [0x8f84b4, 0xf2aa7a], sol: 0xffc890 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Saltan por encima de las barreras, y el caparazón devuelve las balas.',
         parte: ['El templo está lleno. No de cuerpos: de estructura.',
           'Ya no fabrican en serie: cada forma sale con su oficio aprendido.'],
@@ -470,7 +470,7 @@ export const PAISES = [
         // al fondo, de día. Los alienz llegan en nave, como siempre.
         escenario: 'salonicaPaseo', suelo: 'losas', tonoSuelo: 0xbcb6a9, hitos: [],
         fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 140, nieblaLejos: 460 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Todo llega deprisa por la costa.',
         parte: ['El puerto del norte sirvió de apoyo. Cuando Atenas cayó, todo lo que quedaba vino hacia aquí.',
           'Llegan en columna por la carretera de la costa.'],
@@ -487,7 +487,7 @@ export const PAISES = [
         entrada: { z: -86, fondo: 6 },
         // `cupula` y `sol`: el cielo y la luz de primera hora, como en el vuelo.
         fondo: { hora: 'manana', cielo: 0xa9c6e6, niebla: 0xecd9c4, nieblaCerca: 150, nieblaLejos: 470, cupula: [0x86aede, 0xf6d8b6], sol: 0xffe3c0 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'La base de la isla, y lo que la guarda.',
         parte: ['El nido de Creta está debajo del palacio. Si cae, cortamos el puente con África.',
           'Lo guarda algo grande. Lo hemos oído moverse ahí abajo.'],
@@ -514,7 +514,7 @@ export const PAISES = [
         // pasan la puerta del muro en abanico cerrado (es estrecha); se abren después.
         entrada: { z: -89, fondo: 4, abanico: { ancho: 0.7, hasta: -65.4 } },
         fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 140, nieblaLejos: 460 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Subimos al barco. De frente y en masa.',
         parte: ['El barco del Pireo lleva a bordo lo mismo que los contenedores de Valencia: gente dormida en literas.',
           'Los de la fortaleza salen todos a la vez para que no lleguemos.'],
@@ -530,7 +530,7 @@ export const PAISES = [
         // (7,6 m) en abanico; desde el 11/12 el pilono es el de Karnak, a su tamaño.
         entrada: { z: -82, fondo: 6, abanico: { ancho: 1.2, hasta: -60 } },
         fondo: { hora: 'alto', cielo: 0x7fb6e6, niebla: 0xe9dcc0, nieblaCerca: 160, nieblaLejos: 560 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'El valle está lleno de formas nuevas.',
         parte: ['El valle del Nilo es donde crían las formas del desierto. Aguantan el calor mejor que nosotros.',
           'Espera algo que no has visto en Europa.'],
@@ -547,7 +547,7 @@ export const PAISES = [
         // Salen de debajo de la Esfinge: nacen en la sala de abajo, a oscuras, y suben
         // la rampa deprisa hasta el patio. LA MADRE también, por el centro.
         entrada: { z: -81, fondo: 6 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'El campamento de la meseta, y lo que lo dirige.',
         parte: ['De aquí salió todo lo que pisó Europa. Las naves se posan en la meseta a la vista de las pirámides.',
           'Lo dirige una MADRE más grande que la de París. El Mando insiste en una cosa: la sala de abajo, intacta.'],
@@ -574,7 +574,7 @@ export const PAISES = [
         // `cupula` y `sol`: el cielo y la luz de esa hora, como en el vuelo.
         fondo: { hora: 'ocaso', cielo: 0xe8a468, niebla: 0xe6b78c, nieblaCerca: 110, nieblaLejos: 430, cupula: [0x7d7fb0, 0xf2a878], sol: 0xffc890 },
         escenario: 'lagosPuente', suelo: 'losas', tonoSuelo: 0x5c5c60, hitos: [],
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Llegan deprisa. Hay que aguantar el puente.',
         parte: ['Si cae el puente, aquí no vuelve a entrar nadie.',
           'El Mando dice que aguantemos hasta que evacúen. No dice cuánto. Y algunos ya no vienen por arriba: cavan.'],
@@ -603,7 +603,7 @@ export const PAISES = [
         escenario: 'bombayPuerta', suelo: 'losas', tonoSuelo: 0x9c958a, hitos: [],
         // 11/12: la Puerta a su tamaño (arco de 12 m) y el muelle detrás, más atrás.
         entrada: { z: -96, fondo: 5, abanico: { ancho: 1.5, hasta: -64.5 } },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Otra vez de frente, pero nada de esto es como en Tarragona.',
         parte: ['Catorce millones de personas y un campamento en medio.',
           'Vuelven a venir de frente, en masa. La diferencia es cuántos son y lo que aguanta cada uno.'],
@@ -619,7 +619,7 @@ export const PAISES = [
         fondo: { hora: 'manana', cielo: 0xe7b9a8, niebla: 0xeecbc0, nieblaCerca: 200, nieblaLejos: 900, cupula: [0x8fa0d8, 0xf3c0b0], sol: 0xffd9c4 },
         escenario: 'agraTaj', suelo: 'losas', tonoSuelo: 0xc08468, hitos: [],
         entrada: { z: -110, fondo: 3, abanico: { ancho: 1.0, hasta: -86 } },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Se curan, se blindan, y son muchos.',
         parte: ['El campamento está montado dentro del Taj Mahal. El jardín es la única entrada.',
           'Los que guardan el mausoleo se cosen entre ellos.'],
@@ -632,7 +632,7 @@ export const PAISES = [
         // con el cielo gris y los charcos. Los alienz llegan en nave.
         fondo: { hora: 'dia', cielo: 0xa9b4bd, niebla: 0xc6cdd0, nieblaCerca: 180, nieblaLejos: 600, cupula: [0x6f7b88, 0xc9ced0], sol: 0xfff0dc },
         escenario: 'calcutaMemorial', suelo: 'losas', tonoSuelo: 0xcba88a, hitos: [],
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'La MADRE del delta.',
         parte: ['El delta del Ganges es donde bajaron las primeras naves de Asia.',
           'Lo que dirige esto lleva aquí más tiempo que nadie.'],
@@ -656,7 +656,7 @@ export const PAISES = [
         // Yuyuan al anochecer, con los farolillos encendidos y Pudong detrás.
         fondo: { hora: 'ocaso', cielo: 0x8a6f9e, niebla: 0x9a82a8, nieblaCerca: 130, nieblaLejos: 450, cupula: [0x2b2f66, 0xd98a8c], sol: 0xffc0a6 },
         escenario: 'shanghaiYuyuan', suelo: 'losas', tonoSuelo: 0x8e8c90, hitos: [],
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Formas nuevas en la costa.',
         parte: ['El puerto de Shanghái recibía lo que salía de Chongqing río abajo.',
           'Aquí llegan las formas terminadas. Espera cosas que no has visto.'],
@@ -670,7 +670,7 @@ export const PAISES = [
         fondo: { hora: 'dia', cielo: 0x86b8ee, niebla: 0xcfdcea, nieblaCerca: 160, nieblaLejos: 520 },
         escenario: 'pekinMuralla', suelo: 'losas', tonoSuelo: 0xb2aa9c, hitos: [],
         entrada: { z: -77, fondo: 3, abanico: { ancho: 0.55, hasta: -66 } },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Llegan deprisa por la muralla.',
         parte: ['El búnker de Pekín es el más grande del mundo. Su entrada de emergencia está en la montaña, al pie de la Gran Muralla.',
           'Todo lo que hay en la zona viene por el camino de ronda, de torre en torre, y viene deprisa.'],
@@ -683,7 +683,7 @@ export const PAISES = [
         // cuando Hongyadong se enciende. Los alienz llegan en nave.
         fondo: { hora: 'noche', cielo: 0x141228, niebla: 0x2a2036, nieblaCerca: 130, nieblaLejos: 460, ambiente: 0x2c2630, cupula: [0x060818, 0x3a2440], sol: 0xffd0a0 },
         escenario: 'chongqingHongya', suelo: 'losas', tonoSuelo: 0x55545c, hitos: [],
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'El campamento más grande del mundo.',
         parte: ['Todas las formas a la vez, desde las torres del río.',
           'El Mando ordena marcar la cría y retirarse. Si cae, cae la mitad de lo que tienen en Asia.'],
@@ -712,7 +712,7 @@ export const PAISES = [
         // en tres carriles en vez de cinco.
         escenario: 'vladivostokPuente',
         entrada: { z: -120, fondo: 10 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Deprisa, y a cuarenta bajo cero.',
         parte: ['Llegan deprisa por el puente. Con la mitad de tu cuerpo dormido de frío.',
           'En el puente no hay dónde esconderse: o los paras en el vano, o no los paras.'],
@@ -727,7 +727,7 @@ export const PAISES = [
         fondo: { hora: 'noche', cielo: 0x1c2a52, niebla: 0x33466e, nieblaCerca: 220, nieblaLejos: 1300, ambiente: 0x3a4a6a, cupula: [0x070c26, 0x34508a], sol: 0xcfe0ff },
         escenario: 'novosibirskObi', suelo: 'nieve', tonoSuelo: 0xcfdcea, hitos: [],
         entrada: { z: -81, fondo: 5 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Se curan en el hielo.',
         parte: ['El centro de Siberia. Aquí se refugiaron los que huyeron de China.',
           'Las que remiendan a las demás van detrás, donde no llegan las balas.'],
@@ -742,7 +742,7 @@ export const PAISES = [
         fondo: { hora: 'dia', cielo: 0xb9cfe6, niebla: 0xdfe6ee, nieblaCerca: 140, nieblaLejos: 460, cupula: [0x7fa4d8, 0xf0dccb], sol: 0xffe6c8 },
         escenario: 'moscuPlaza', suelo: 'nieve', tonoSuelo: 0xdfe3ea, hitos: [],
         entrada: { z: -81, fondo: 6 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'La MADRE del norte.',
         parte: ['La señal que emiten sale de debajo del Kremlin.',
           'Lo que la emite es una MADRE, y es la primera que no sale a pelear: espera.'],
@@ -767,7 +767,7 @@ export const PAISES = [
         // el agua y la montaña, con el sol de medianoche. Los alienz llegan en nave.
         fondo: { hora: 'ocaso', cielo: 0xe6b27a, niebla: 0xe2c4a4, nieblaCerca: 160, nieblaLejos: 520, cupula: [0x6f86c0, 0xf6c088], sol: 0xffd09a },
         escenario: 'anchorageSeward', suelo: 'losas', tonoSuelo: 0x8a8782, hitos: [],
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Se curan, se blindan, y no viene nadie a relevarte.',
         parte: ['El búnker del Ártico está debajo de la ensenada.',
           'Llevan caparazón, y detrás, quien se lo remienda.'],
@@ -782,7 +782,7 @@ export const PAISES = [
         fondo: { hora: 'dia', cielo: 0x8d98a4, niebla: 0xaab3ba, nieblaCerca: 110, nieblaLejos: 410, cupula: [0x5c6672, 0xb4bcc2], sol: 0xe6eef6 },
         escenario: 'seattlePike', suelo: 'losas', tonoSuelo: 0x6e443c, hitos: [],
         entrada: { z: -76, fondo: 3, abanico: { ancho: 0.9, hasta: -64.5 } },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Formas nuevas bajo la lluvia.',
         parte: ['Llueve desde que llegamos. Las formas de aquí salen del agua del puerto.',
           'El agua los esconde hasta que pisan la calle: se les ve tarde.'],
@@ -801,7 +801,7 @@ export const PAISES = [
         fondo: { hora: 'noche', cielo: 0x0b0a18, niebla: 0x1d1628, nieblaCerca: 120, nieblaLejos: 520, ambiente: 0x2a2232, cupula: [0x03040c, 0x3a2234], sol: 0xa8b4ff },
         escenario: 'nuevaYorkTimes', suelo: 'losas', tonoSuelo: 0x2a2a2e, hitos: [],
         entrada: { z: -81, fondo: 6 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'De noche, con las pantallas encendidas.',
         parte: ['El emisor está en algún sitio de la isla. Entramos de noche por la plaza: las pantallas siguen dando las noticias de hace cuatro meses, a nadie.',
           'Con esa luz se les ve venir tarde: salen de la sombra ya encima.'],
@@ -846,7 +846,7 @@ export const PAISES = [
         // Cerro de la Silla en la llegada. Los alienz llegan en nave.
         fondo: { hora: 'manana', cielo: 0xe8b796, niebla: 0xecccb4, nieblaCerca: 150, nieblaLejos: 480, cupula: [0x86a0dc, 0xf6c8a0], sol: 0xffdcb8 },
         escenario: 'monterreyMacroplaza', suelo: 'losas', tonoSuelo: 0xd6ccba, hitos: [],
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Llegan deprisa desde la frontera.',
         parte: ['Lo que huyó de Estados Unidos entró por aquí.',
           'Llegan deprisa por la carretera del norte.'],
@@ -860,7 +860,7 @@ export const PAISES = [
         fondo: { hora: 'dia', cielo: 0x9cc0e6, niebla: 0xe2dccb, nieblaCerca: 140, nieblaLejos: 460, cupula: [0x6f9cd8, 0xf0dcb8], sol: 0xffe4b8 },
         escenario: 'guadalajaraCatedral', suelo: 'losas', tonoSuelo: 0xd2c0ac, hitos: [],
         entrada: { z: -79, fondo: 2.5, abanico: { ancho: 0.36, hasta: -66 } },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Se curan y se blindan.',
         parte: ['La ciudad es su taller: aquí reparan lo que les rompemos.',
           'Aquí todos llevan los puntos recién dados.'],
@@ -873,7 +873,7 @@ export const PAISES = [
         // las jacarandas en flor. LA MADRE y los suyos llegan en nave.
         fondo: { hora: 'dia', cielo: 0x8fbdee, niebla: 0xd6dde6, nieblaCerca: 180, nieblaLejos: 520 },
         escenario: 'cdmxReforma', suelo: 'losas', tonoSuelo: 0x8e8c8a, hitos: [],
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'La MADRE del altiplano.',
         parte: ['Veinte kilómetros de campamento a lo largo de la calzada.',
           'Al fondo espera otra MADRE, y esta no se esconde: viene a por nosotros.'],
@@ -900,7 +900,7 @@ export const PAISES = [
         fondo: { hora: 'dia', cielo: 0x6fc0f2, niebla: 0xd0ecf2, nieblaCerca: 170, nieblaLejos: 520 },
         escenario: 'puntaCanaBavaro', suelo: 'arena', tonoSuelo: 0xf2e6cc, hitos: [],
         entrada: { z: -86, fondo: 8, abanico: { ancho: 1.4, hasta: -63 } },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Salen del mar y cruzan la arena.',
         parte: ['La playa de Bávaro era su muelle: las naves se posan junto al agua y la siembra sale andando por la arena.',
           'Aquí no hay carretera. Solo arena, palmeras y ellos.'],
@@ -913,7 +913,7 @@ export const PAISES = [
         // Alcázar iluminado y la cruz de luz del Faro en el cielo. Llegan en nave.
         fondo: { hora: 'noche', cielo: 0x121428, niebla: 0x241f30, nieblaCerca: 130, nieblaLejos: 460, ambiente: 0x2c2830, cupula: [0x050818, 0x2a2440], sol: 0xffd0a0 },
         escenario: 'santoDomingoAlcazar', suelo: 'losas', tonoSuelo: 0x3a3630, hitos: [],
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Se curan entre ellos.',
         parte: ['La ciudad vieja es su enfermería del Caribe. Por la plaza del Alcázar bajan los que ya han cosido.',
           'Al fondo, el Faro a Colón proyecta su cruz de luz: la usan para guiar las naves que cruzan desde México.'],
@@ -927,7 +927,7 @@ export const PAISES = [
         fondo: { hora: 'ocaso', cielo: 0xe9a367, niebla: 0xe4b98f, nieblaCerca: 150, nieblaLejos: 480, cupula: [0x7d7fb0, 0xf2a878], sol: 0xffc890 },
         escenario: 'puertoPlataFortaleza', suelo: 'losas', tonoSuelo: 0xd8c8ac, hitos: [],
         entrada: { z: -81, fondo: 5 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'La MADRE del Caribe.',
         parte: ['El muelle nuevo está aquí, al pie de la vieja fortaleza. De aquí sale todo lo que cruza hacia el sur.',
           'Sobre la arena espera otra MADRE.'],
@@ -955,7 +955,7 @@ export const PAISES = [
         // y se ven jugando.
         fondo: { hora: 'dia', cielo: 0x7cbcf2, niebla: 0xcfe2f0, nieblaCerca: 600, nieblaLejos: 13000, cupula: [0x2f6fd0, 0xbfe0f6] },
         escenario: 'rioCorcovado', suelo: 'losas', tonoSuelo: 0xb8b4ac, hitos: [],
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         // Sin nodriza ni cápsulas (cruzaban la estatua y caían en el vacío), y los
         // exploradores por los costados, bajo los brazos del Cristo.
         naves: { nodriza: false, capsulas: false, exploradores: [8.8, 10.4], lados: [-1], techo: 18 },
@@ -977,7 +977,7 @@ export const PAISES = [
         fondo: { hora: 'ocaso', cielo: 0xe6a47c, niebla: 0xd9a888, nieblaCerca: 80, nieblaLejos: 185, cupula: [0x4a5c9a, 0xf2a876], sol: 0xffc28a },
         suelo: 'losas', tonoSuelo: 0x3c3c3e, hitos: [],
         entrada: { z: -120, fondo: 10 },
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Se curan, y son todos.',
         parte: ['La ciudad más grande del sur es su último hospital.',
           'Todo lo que les queda protege el camino hacia el Amazonas.'],
@@ -990,7 +990,7 @@ export const PAISES = [
         // último sol entrando por debajo de una tormenta. Llegan en nave.
         fondo: { hora: 'ocaso', cielo: 0x8a5a52, niebla: 0xa87460, nieblaCerca: 140, nieblaLejos: 470, cupula: [0x1c1c34, 0xe07a44], sol: 0xffb47a },
         escenario: 'manaosTeatro', suelo: 'losas', tonoSuelo: 0x8a8880, hitos: [],
-        sinPajaros: true, sinNubes: true,
+        sinNubes: true,
         resumen: 'Todo a la vez, y al final no viene una MADRE: vienen dos.',
         parte: ['No queda nadie detrás de nosotros y no hay otro sitio al que ir.',
           'Bajarán todas las formas a la vez. Y al final, las dos últimas MADRES.'],

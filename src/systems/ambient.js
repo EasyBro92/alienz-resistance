@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FIELD } from '../config.js'
 import { fieldWidth } from '../world.js'
+import { crearAves } from './aves.js'
 
 // Vida del escenario. Nada de esto toca la partida: son cosas que pasan por su
 // cuenta para que el sitio no parezca una maqueta parada. Todo va por encima o
@@ -40,41 +41,9 @@ export function createAmbient (scene) {
   }
 
   // --- pájaros ----------------------------------------------------------------
-  // Un pájaro es dos alas que baten. A esta distancia no hace falta más, y con
-  // el aleteo desfasado la bandada se lee viva.
-  const birdMat = new THREE.MeshBasicMaterial({ color: 0x2b2b30, side: THREE.DoubleSide })
-  const wingGeo = new THREE.BufferGeometry()
-  wingGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
-    0, 0, 0, 1.1, 0.12, -0.35, 1.0, 0, 0.4
-  ]), 3))
-  wingGeo.computeVertexNormals()
-
-  function makeBird () {
-    const g = new THREE.Group()
-    const l = new THREE.Mesh(wingGeo, birdMat)
-    const r = new THREE.Mesh(wingGeo, birdMat)
-    r.scale.x = -1
-    g.add(l, r)
-    g.userData = { l, r, phase: Math.random() * Math.PI * 2, rate: rand(4.5, 7) }
-    return g
-  }
-
-  // Bandada que cruza el cielo entera y vuelve a pasar al rato.
-  const flock = new THREE.Group()
-  const birds = []
-  for (let i = 0; i < 9; i++) {
-    const b = makeBird()
-    // formación en uve
-    const side = i % 2 ? 1 : -1
-    const rank = Math.ceil(i / 2)
-    b.position.set(side * rank * rand(1.6, 2.4), rand(-1, 1), rank * rand(1.8, 2.6))
-    b.scale.setScalar(rand(0.5, 0.8))
-    flock.add(b)
-    birds.push(b)
-  }
-  scene.add(flock)
-  let flockTimer = rand(3, 10)
-  let flockActive = false
+  // Cómo vuelan (por encima de lo que haya en cada sitio) está en `aves.js`.
+  const aves = crearAves(scene)
+  const estorbos = []
   // Hay sitios sin pájaros: en Milán la bandada y los buitres se metían por
   // dentro del Duomo y de la Galleria (Isidro: «quita los pájaros porque se
   // chocan contra el edificio»).
@@ -86,79 +55,32 @@ export function createAmbient (scene) {
   // Las aves de cada sitio (`aves` en la misión): de qué color son y cuánto más
   // alto vuelan (donde la cámara va más baja se ve más cielo). Isidro: «muchos
   // mapas tienen los mismos pájaros». En una bahía, gaviotas: claras y altas.
-  let subenAves = 0
-  let aleteo = 1
   // Qué vuela en cada región. `cuantas` pasan en bandada y cómo van (`uve`,
   // `fila` o `nube`), y cuántas se quedan dando vueltas sobre el campo.
   const AVES = {
     // gaviotas
-    costa: { color: 0xe8e6e0, cuantas: 6, formacion: 'nube', circulan: 2, talla: 0.75 },
-    mediterraneo: { color: 0xe8e6e0, cuantas: 5, formacion: 'nube', circulan: 1, talla: 0.7 },
-    egeo: { color: 0xe8e6e0, cuantas: 4, formacion: 'fila', circulan: 2, talla: 0.7 },
-    caribe: { color: 0x4a4038, cuantas: 5, formacion: 'fila', circulan: 1, talla: 0.95 },      // pelícanos, en fila
+    costa: { color: 0xe8e6e0, planea: 0.4, cuantas: 6, formacion: 'nube', circulan: 2, talla: 0.75 },
+    mediterraneo: { color: 0xe8e6e0, planea: 0.4, cuantas: 5, formacion: 'nube', circulan: 1, talla: 0.7 },
+    egeo: { color: 0xe8e6e0, planea: 0.4, cuantas: 4, formacion: 'fila', circulan: 2, talla: 0.7 },
+    caribe: { color: 0x4a4038, planea: 0.4, cuantas: 5, formacion: 'fila', circulan: 1, talla: 0.95 },      // pelícanos, en fila
     // buitres y rapaces
-    desierto: { color: 0x2b2b30, cuantas: 3, formacion: 'fila', circulan: 3, talla: 1 },
-    sabana: { color: 0x2b2b30, cuantas: 4, formacion: 'uve', circulan: 3, talla: 1 },
-    altiplano: { color: 0x3a2f28, cuantas: 3, formacion: 'fila', circulan: 2, talla: 1.05 },
+    desierto: { color: 0x2b2b30, planea: 1.1, cuantas: 3, formacion: 'fila', circulan: 3, talla: 1 },
+    sabana: { color: 0x2b2b30, planea: 1.1, cuantas: 4, formacion: 'uve', circulan: 3, talla: 1 },
+    altiplano: { color: 0x3a2f28, planea: 1.1, cuantas: 3, formacion: 'fila', circulan: 2, talla: 1.05 },
     karstico: { color: 0xf0efe8, cuantas: 7, formacion: 'uve', circulan: 0, talla: 0.8 },      // garcetas
     monzon: { color: 0xf0efe8, cuantas: 6, formacion: 'fila', circulan: 1, talla: 0.8 },
-    selva: { color: 0xc8402a, cuantas: 8, formacion: 'nube', circulan: 0, talla: 0.6, aleteo: 1.6 },   // guacamayos
+    selva: { color: 0xc8402a, planea: -1.2, cuantas: 8, formacion: 'nube', circulan: 0, talla: 0.6, aleteo: 1.6 },   // guacamayos
     taiga: { color: 0x18181c, cuantas: 4, formacion: 'nube', circulan: 1, talla: 0.7 },       // cuervos
     artico: { color: 0xdfe3e8, cuantas: 9, formacion: 'uve', circulan: 0, talla: 0.85 },       // gansos
-    ciudad: { color: 0x7a7d86, cuantas: 9, formacion: 'nube', circulan: 0, talla: 0.5, aleteo: 1.5 },   // palomas
-    parque: { color: 0x7a7d86, cuantas: 7, formacion: 'nube', circulan: 0, talla: 0.5, aleteo: 1.5 },
+    ciudad: { color: 0x7a7d86, planea: -1.2, cuantas: 9, formacion: 'nube', circulan: 0, talla: 0.5, aleteo: 1.5 },   // palomas
+    parque: { color: 0x7a7d86, planea: -1.2, cuantas: 7, formacion: 'nube', circulan: 0, talla: 0.5, aleteo: 1.5 },
     volcanico: { color: 0x2b2b30, cuantas: 0, formacion: 'uve', circulan: 0, talla: 1 }
   }
   // De noche, murciélagos: pequeños, oscuros y de aleteo nervioso.
-  const DE_NOCHE = { color: 0x14141a, cuantas: 8, formacion: 'nube', circulan: 0, talla: 0.38, aleteo: 2.4 }
-  function vestirAves (destino) {
+  const DE_NOCHE = { color: 0x14141a, planea: -3, cuantas: 8, formacion: 'nube', circulan: 0, talla: 0.38, aleteo: 2.4 }
+  function estiloDeAves (destino) {
     const de = destino.fondo?.hora === 'noche' ? DE_NOCHE : (AVES[destino.bioma] ?? AVES.sabana)
-    const a = { ...de, ...(destino.aves ?? {}) }
-    birdMat.color.setHex(a.color)
-    subenAves = a.sube ?? 0
-    aleteo = a.aleteo ?? 1
-    birds.forEach((b, i) => {
-      b.visible = i < a.cuantas
-      const rango = Math.ceil(i / 2)
-      const lado = i % 2 ? 1 : -1
-      if (a.formacion === 'fila') b.position.set(lado * rango * 0.5, Math.sin(i * 1.7) * 0.5, i * 2.6)
-      else if (a.formacion === 'nube') b.position.set(Math.sin(i * 2.4) * 5.5, Math.cos(i * 1.3) * 1.8, Math.sin(i * 0.9 + 1) * 6)
-      else b.position.set(lado * rango * 2, Math.sin(i * 1.7) * 0.8, rango * 2.2)
-      b.scale.setScalar(a.talla * (0.85 + (i % 3) * 0.12))
-    })
-    vultures.forEach((v, i) => {
-      v.bird.visible = !sinPajaros && i < a.circulan
-      v.bird.scale.setScalar(a.talla * (1.1 + i * 0.15))
-    })
-  }
-
-  function launchFlock () {
-    flockActive = true
-    const dir = Math.random() < 0.5 ? 1 : -1
-    // Medido sobre la cámara real: la franja de cielo del encuadre corresponde a
-    // y≈6-11 y z más allá de -60. Más cerca, un pájaro se ve como un manchón.
-    flock.position.set(dir * -170, rand(6.5, 10.5) + subenAves, rand(-115, -62))
-    flock.rotation.y = dir > 0 ? 0 : Math.PI
-    flock.userData.speed = dir * rand(11, 17)
-  }
-  flock.visible = false
-
-  // --- buitres ----------------------------------------------------------------
-  // Dan vueltas sobre el campo sin irse nunca: el detalle que dice "aquí ya ha
-  // muerto gente".
-  const vultures = []
-  for (let i = 0; i < 3; i++) {
-    const v = makeBird()
-    v.scale.setScalar(rand(0.9, 1.3))
-    scene.add(v)
-    vultures.push({
-      bird: v,
-      angle: Math.random() * Math.PI * 2,
-      radius: rand(14, 26),
-      speed: rand(0.16, 0.28),
-      height: rand(6.5, 9.5),
-      centerZ: rand(-72, -46)
-    })
+    return { ...de, ...(destino.aves ?? {}) }
   }
 
   // --- lo que arrastra el viento -----------------------------------------------
@@ -631,7 +553,7 @@ export function createAmbient (scene) {
   return {
     // Al empezar cada misión: qué arrastra el viento y por dónde vuelan las naves
     // de paso. `alturaEn(zMin, zMax)` la da el mundo.
-    vestir (destino = {}, alturaEn = null) {
+    vestir (destino = {}, alturaEn = null, alturas = null) {
       const { bioma, suelo, hitos = [] } = destino
       // Los trapos van atados a los postes de la valla, y la valla solo existe en
       // los tramos de carretera. Isidro (02/10) preguntó qué eran esos cuadraditos
@@ -647,11 +569,20 @@ export function createAmbient (scene) {
       if (sinCapsulas) for (const p of pods) { p.active = false; p.mesh.visible = false }
       if (sinNodriza) mother.visible = false
       sinPajaros = !!destino.sinPajaros
-      if (sinPajaros) {
-        flockActive = false
-        flock.visible = false
-      }
-      vestirAves(destino)
+      // Las aves, lejos de por donde baja y sube la nave que trae a los alienz (cae a plomo
+      // sobre su sitio): esa columna no se sobrevuela a ninguna altura.
+      aves.vestir(sinPajaros ? null : estiloDeAves(destino), () => {
+        const R = alturas?.()
+        if (R && !sinNaves) {
+          for (let j = 0; j < R.nz; j++) {
+            for (let i = 0; i < R.nx; i++) {
+              const x = R.x0 + (i + 0.5) * R.paso; const z = R.z0 + (j + 0.5) * R.paso
+              if (Math.abs(x) < 9 && z > FIELD.entradaZ - 19 && z < FIELD.entradaZ + 1) R.h[j * R.nx + i] = 99
+            }
+          }
+        }
+        return R
+      })
       sinNubes = !!destino.sinNubes
       for (const c of clouds) c.group.visible = !sinNubes
       if (sinNaves) {
@@ -740,7 +671,11 @@ export function createAmbient (scene) {
       }
     },
     // Para las comprobaciones: cómo ha quedado lo que vuela en esta misión.
-    estado: () => ({ estilo: estiloNaves, carril, lados: ladosLibres, y: +vueloExplorador.y.toFixed(1), nodriza: mother.visible, sinNaves }),
+    asustarAves: aves.asustar,
+    naves: scouts.map(s => s.ship),
+    aves,
+    estiloDeAves,
+    estado: () => ({ estilo: estiloNaves, carril, lados: ladosLibres, y: +vueloExplorador.y.toFixed(1), nodriza: mother.visible, sinNaves, aves: aves.estado() }),
     update (dt) {
       clock += dt
 
@@ -820,37 +755,11 @@ export function createAmbient (scene) {
         if (c.group.position.x > 150) c.group.position.x = -150
       }
 
-      // aleteo compartido por pájaros y buitres
-      const flap = b => {
-        const u = b.userData
-        u.phase += dt * u.rate * aleteo
-        const a = Math.sin(u.phase) * 0.7
-        u.l.rotation.z = a
-        u.r.rotation.z = -a
-      }
-
-      // bandada de paso
-      if (!flockActive) {
-        flockTimer -= dt
-        if (flockTimer <= 0 && !sinPajaros) { launchFlock(); flock.visible = true }
-      } else {
-        flock.position.x += flock.userData.speed * dt
-        for (const b of birds) flap(b)
-        if (Math.abs(flock.position.x) > 175) {
-          flockActive = false
-          flock.visible = false
-          flockTimer = rand(8, 26)
-        }
-      }
-
-      // buitres en círculo
-      for (const v of vultures) {
-        v.angle += v.speed * dt
-        v.bird.position.set(Math.cos(v.angle) * v.radius, v.height + subenAves, v.centerZ + Math.sin(v.angle) * v.radius * 0.7)
-        v.bird.rotation.y = -v.angle + Math.PI / 2
-        v.bird.rotation.z = 0.25
-        flap(v.bird)
-      }
+      // A los exploradores y a la nodriza, que se mueven, los esquivan sobre la marcha.
+      estorbos.length = 0
+      for (const sc of scouts) if (sc.active) estorbos.push({ p: sc.ship.position, vx: 0, vz: sc.speed, r: 1.6 * sc.ship.scale.x })
+      if (mother.visible) estorbos.push({ p: mother.position, vx: 0.55, vz: 0, r: 12, alto: 3 })
+      aves.update(dt, estorbos)
 
       // lo que arrastra el viento
       weeds.forEach((w, i) => {

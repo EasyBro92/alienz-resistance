@@ -1708,45 +1708,62 @@ export function createWorld (canvas) {
   //   · lo que se MECE (banderas, copas de árbol): en las mallas `vert`, el alfa
   //     del color de cada vértice dice cuánto (lo pone `mecer` en horneado.py:
   //     1 = quieto). Los mapas de antes llevan todos 1 y no se mueven.
-  // En calidad baja el reloj se para (`quietud`): se ve igual, pero quieto.
+  // Hasta el 14/12 el reloj se paraba en calidad baja («se ve igual, pero quieto»), y
+  // como el ajuste automático baja solo, en muchos móviles no se movía NADA (Isidro:
+  // «el agua es como una foto, los árboles tampoco»). Son unas sumas por punto: se
+  // mueve siempre, y `quietud` solo quita ya los adornos de más.
   const reloj = { value: 0 }
   let relojQuieto = false
   function hacerAgua (m, cfg = {}) {
     const claro = new THREE.Color(cfg.claro ?? 0xbfd8e8)
     const filo = cfg.filo ?? 0.22                 // cuánto blanquean las crestas pequeñas
+    const olas = cfg.olas ?? 1                    // 1, mar abierto; un estanque, menos
     m.onBeforeCompile = sh => {
       sh.uniforms.uT = reloj
       sh.uniforms.uClaro = { value: claro }
       sh.uniforms.uFilo = { value: filo }
+      sh.uniforms.uOlas = { value: olas }
+      sh.uniforms.uUvMetro = { value: cfg.uvMetro ?? 0 }
+      sh.uniforms.uCorre = { value: cfg.corre ?? 0 }
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;')
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-varying vec3 vMundo; uniform float uT, uFilo; uniform vec3 uClaro;
+varying vec3 vMundo; uniform float uT, uFilo, uOlas, uUvMetro, uCorre; uniform vec3 uClaro;
 float azarAgua (vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float olaAgua (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(azarAgua(i), azarAgua(i + vec2(1.0, 0.0)), f.x), mix(azarAgua(i + vec2(0.0, 1.0)), azarAgua(i + vec2(1.0, 1.0)), f.x), f.y); }`)
-        .replace('#include <map_fragment>', `#include <map_fragment>
+        .replace('#include <map_fragment>', `
 {
   vec2 p = vMundo.xz;
   float lejos = smoothstep(150.0, 3200.0, distance(cameraPosition, vMundo));
   // Cuánta agua tapa un píxel. A ras de agua y lejos son decenas de metros: una
   // ola más pequeña que eso no se dibuja, que si no los píxeles bailan a puntos.
   float tapa = max(length(dFdx(p)), length(dFdy(p)));
-  // Las olas van TENDIDAS de lado a lado (largas en x, cortas en z), que es como
-  // se ve el reflejo del cielo en el agua; redondas, eran manchas de pintura.
-  // Tres tamaños, cada uno girado un poco para que no se vea la rejilla del ruido.
-  vec2 q = vec2(p.x * 0.94 + p.y * 0.34, p.y * 0.94 - p.x * 0.34);
-  float mar = olaAgua(vec2(p.x * 0.012, p.y * 0.05) + vec2(uT * 0.03, uT * 0.05)) - 0.5;
-  float ola = olaAgua(vec2(q.x * 0.07, q.y * 0.17) + vec2(-uT * 0.06, uT * 0.16)) - 0.5;
-  float rizo = olaAgua(vec2(p.x * 0.34, p.y * 0.8) + vec2(uT * 0.25, uT * 0.5)) - 0.5;
-  float fina = ola * 0.8 * (1.0 - smoothstep(1.6, 5.0, tapa)) + rizo * 0.6 * (1.0 - smoothstep(0.35, 1.0, tapa));
-  diffuseColor.rgb *= 1.0 + (mar * (1.0 - smoothstep(6.0, 22.0, tapa)) + fina) * 0.5;
-  // Solo el filo de las olas pequeñas coge la luz del cielo (con el mar de fondo
-  // en la cuenta salían charcos de color); hacia el horizonte, toda el agua.
-  float filo = smoothstep(0.3, 0.4, fina);
-  diffuseColor.rgb = mix(diffuseColor.rgb, uClaro, filo * uFilo + lejos * 0.5);
+  // Las olas son cuatro trenes que avanzan, cada uno con su rumbo, su largo y su paso
+  // (las largas, más deprisa, como en el mar). El ruido les tuerce la cresta y hace que
+  // en unos sitios haya más y en otros menos: si no, parece un tejado de uralita.
+  float mar = olaAgua(p * 0.028 + vec2(uT * 0.02, uT * 0.035)) - 0.5;
+  float tuerce = olaAgua(p * 0.11 + vec2(-uT * 0.05, uT * 0.07)) - 0.5;
+  vec2 q = p + vec2(mar * 9.0 + tuerce * 2.4, tuerce * 3.0 - mar * 5.0);
+  float f1 = dot(q, vec2(0.17, 0.52)) - uT * 1.5, f2 = dot(q, vec2(-0.42, 0.86)) - uT * 2.1;
+  float f3 = dot(q, vec2(0.9, 1.55)) - uT * 2.9, f4 = dot(q, vec2(-1.3, 2.7)) - uT * 3.9;
+  float v1 = 1.0 - smoothstep(2.5, 7.0, tapa), v2 = 1.0 - smoothstep(1.4, 4.0, tapa);
+  float v3 = 1.0 - smoothstep(0.6, 1.9, tapa), v4 = 1.0 - smoothstep(0.35, 1.1, tapa);
+  float viento = 0.55 + 0.9 * (mar + 0.5);
+  // La pendiente del agua hacia la cámara: es la que la aclara y la oscurece.
+  float cuesta = (cos(f1) * 0.34 * v1 + cos(f2) * 0.3 * v2 + cos(f3) * 0.26 * v3 * viento + cos(f4) * 0.2 * v4 * viento) * uOlas;
+  #ifdef USE_MAP
+    // El dibujo del agua se menea con ellas en vez de estar pintado en el fondo; y si la
+    // textura se repite (uCorre), además se la lleva la corriente.
+    vec2 menea = (vec2(sin(f2) * 0.5 + sin(f3) * 0.25, sin(f1) * 0.55 + sin(f3) * 0.2) * 0.55 * uOlas * v2 + vec2(0.22, 0.4) * uT * uCorre) * uUvMetro;
+    diffuseColor *= texture2D(map, vMapUv + menea);
+  #endif
+  diffuseColor.rgb *= 1.0 + cuesta * 0.3 + mar * 0.22 * (1.0 - smoothstep(6.0, 22.0, tapa));
+  // La cresta coge la luz del cielo: un brillo corto que nace, corre y se apaga.
+  float cresta = smoothstep(0.42, 0.8, cuesta + tuerce * 0.35);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uClaro, min(1.0, cresta * (uFilo + 0.1)) + lejos * 0.5 * (1.0 - cresta));
 }`)
     }
     m.customProgramCacheKey = () => 'agua'
@@ -1756,20 +1773,47 @@ float olaAgua (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   // través (0 = 2,6 m arena arriba, 1 = 16 m mar adentro) y la v, decenas de metros a lo
   // largo. Dos crestas que se acercan, la espuma que dejan en encaje y la lámina que
   // sube y baja; nada a la vez a lo largo de la playa, que si no parece una persiana.
-  function hacerRompiente (m) {
+  // Lo que necesita el agua de su malla: cuánto mide un metro en su textura y si la
+  // textura se repite (entonces puede correr; si es un dibujo único —un reflejo
+  // pintado, la sombra de un puente— solo se menea).
+  function medirAgua (o, cfg = {}) {
+    const p = o.geometry.attributes.position; const uv = o.geometry.attributes.uv
+    const m = o.material
+    // El agua encerrada, mansa.
+    const olas = cfg.olas ?? (/^(estanque|piscina|laguna|ensenada|agua-(canal|lago|estanque|pozo|charc|fuente))/.test(m.name) ? 0.55 : 1)
+    if (!uv || !m.map) return { ...cfg, olas }
+    const idx = o.geometry.index
+    const k = new THREE.Vector3().setFromMatrixScale(o.matrixWorld)
+    let metros = 0; let vueltas = 0; let lo = Infinity; let hi = -Infinity
+    const n = Math.min(idx ? idx.count : p.count, 3000)
+    for (let i = 0; i + 2 < n; i += 3) {
+      const a = idx ? idx.getX(i) : i; const b = idx ? idx.getX(i + 1) : i + 1
+      metros += Math.hypot((p.getX(a) - p.getX(b)) * k.x, (p.getY(a) - p.getY(b)) * k.y, (p.getZ(a) - p.getZ(b)) * k.z)
+      vueltas += Math.hypot(uv.getX(a) - uv.getX(b), uv.getY(a) - uv.getY(b))
+      for (const v of [uv.getX(a), uv.getY(a), uv.getX(b), uv.getY(b)]) { lo = Math.min(lo, v); hi = Math.max(hi, v) }
+    }
+    return { ...cfg, olas, uvMetro: metros > 0 ? vueltas / metros : 0, corre: cfg.corre ?? (hi - lo > 2.5 && m.map.wrapS === THREE.RepeatWrapping ? 1 : 0) }
+  }
+  function hacerRompiente (m, o) {
+    // Dónde empieza y acaba la tira, para que la espuma se vaya apagando en las puntas en
+    // vez de acabar en un corte recto.
+    const uv = o.geometry.attributes.uv
+    const puntas = new THREE.Vector2(Infinity, -Infinity)
+    for (let i = 0; i < uv.count; i++) { puntas.x = Math.min(puntas.x, uv.getY(i) * 10); puntas.y = Math.max(puntas.y, uv.getY(i) * 10) }
     m.transparent = true
     m.depthWrite = false
     m.polygonOffset = true
     m.polygonOffsetFactor = -2
     m.polygonOffsetUnits = -2
     m.onBeforeCompile = sh => {
+      sh.uniforms.uPuntas = { value: puntas }
       sh.uniforms.uT = reloj
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vRomp;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRomp = vec2(uv.x * 18.6 - 2.6, uv.y * 10.0);')
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-varying vec2 vRomp; uniform float uT;
+varying vec2 vRomp; uniform float uT; uniform vec2 uPuntas;
 float azarR (vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float ruidoR (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(azarR(i), azarR(i + vec2(1.0, 0.0)), f.x), mix(azarR(i + vec2(0.0, 1.0)), azarR(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -1802,6 +1846,7 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
   float agua = dentro * 0.3;
   vec3 tinte = mix(vec3(0.42, 0.62, 0.6), vec3(0.97, 0.985, 0.98), clamp(espuma * 1.5, 0.0, 1.0));
   float a = max(espuma, agua) * (1.0 - smoothstep(12.5, 15.5, d)) * smoothstep(-2.6, -2.4, d);
+  a *= smoothstep(0.0, 9.0, min(s - uPuntas.x, uPuntas.y - s) + (ruidoR(vec2(s * 0.6, d * 0.6)) - 0.5) * 4.0);
   if (a < 0.01) discard;
   diffuseColor = vec4(tinte, a);
 }`)
@@ -1817,14 +1862,36 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
 #ifdef USE_COLOR_ALPHA
   float mece = 1.0 - color.a;
   if (mece > 0.004) {
-    // Una copa de árbol se va entera de lado; una bandera hace ondas: cuanto más
-    // se mece un punto, más corta es la onda que lo mueve.
-    float onda = 0.25 + 2.2 * mece * mece;
-    float f = uT * 2.4 - (position.x + position.z) * onda + position.y * 0.3;
-    float cuanto = mece * mece * 0.8;
-    transformed.x += sin(f) * cuanto * 0.5;
-    transformed.z += cos(f * 0.83) * cuanto;
-    transformed.y += sin(f * 1.31) * cuanto * 0.2;
+    // La racha: cruza el sitio de lado a lado, más fuerte unos segundos y casi nada
+    // otros, así que los árboles se mueven uno tras otro y no todos a la vez.
+    float paso = uT * 0.9 - position.x * 0.07 - position.z * 0.05;
+    float racha = 0.55 + 0.3 * sin(paso * 0.8) + 0.25 * sin(paso * 0.37 + 1.3);
+    // Lo que es planta (0,3 a 0,65) se va de lado cuanto más alto está, y vuelve; encima,
+    // las ramas tiemblan cada una por su cuenta.
+    float planta = smoothstep(0.27, 0.33, mece) * (1.0 - smoothstep(0.62, 0.68, mece));
+    float alza = clamp(position.y * 0.13, 0.1, 1.15) * mece * planta;
+    float va = sin(uT * 1.35 - position.x * 0.16 - position.z * 0.11);
+    transformed.x += alza * (0.28 + 0.42 * va) * racha;
+    transformed.z += alza * 0.22 * cos(uT * 1.1 - position.x * 0.12) * racha;
+    vec3 tiembla = vec3(sin(uT * 3.1 + position.z * 1.3 + position.y * 0.9), sin(uT * 3.7 + position.x * 1.5 + position.z * 1.1), sin(uT * 2.8 + position.x * 1.2 - position.y));
+    transformed += tiembla * vec3(0.16, 0.2, 0.12) * alza * (0.4 + 0.6 * racha);
+    // Los barcos (flota en horneado.py, justo 0,09) suben, bajan y cabecean enteros: la
+    // fase cambia tan despacio de un punto a otro que el casco no se dobla.
+    if (mece > 0.075 && mece < 0.105) {
+      float mar = uT * 1.25 + position.x * 0.09 + position.z * 0.07;
+      float ladea = 0.045 * sin(uT * 0.95 + position.x * 0.03 + position.z * 0.04);
+      transformed.y += 0.13 * sin(mar) + 0.05 * sin(mar * 1.7 + 1.0);
+      transformed.x += position.y * ladea;
+      transformed.z += position.y * ladea * 0.6;
+      mece = 0.0;
+    }
+    // Banderas, toldos y velas hacen ondas: cuanto más se mece un punto, más corta es la
+    // onda que lo mueve.
+    float tela = (1.0 - planta) * mece * mece * 0.8 * (0.5 + 0.7 * racha);
+    float f = uT * 3.6 - (position.x + position.z) * (0.25 + 2.2 * mece * mece) + position.y * 0.3;
+    transformed.x += sin(f) * tela * 0.6;
+    transformed.z += cos(f * 0.83) * tela;
+    transformed.y += sin(f * 1.31) * tela * 0.25;
   }
 #endif`)
     }
@@ -1836,16 +1903,17 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
   // dice con `agua: false` en el escenario (el Moscova de Moscú).
   const ES_AGUA = /^(agua|mar($|-)|rio|laguna|lago|sena|estanque|ensenada|caribe|atlantico|bahia|piscina)/
   function conMovimiento (raiz, datos) {
+    raiz.updateMatrixWorld(true)
     raiz.traverse(o => {
       if (!o.isMesh) return
       const m = o.material
       if (!m || m.userData.conMovimiento) return
       if (m.name.startsWith('rompiente')) {
         m.userData.conMovimiento = true
-        hacerRompiente(m)
+        hacerRompiente(m, o)
       } else if (datos.agua !== false && ES_AGUA.test(m.name)) {
         m.userData.conMovimiento = true
-        hacerAgua(m, datos.agua)
+        hacerAgua(m, medirAgua(o, datos.agua))
       } else if (m.vertexColors && o.geometry.attributes.color?.itemSize === 4) {
         m.userData.conMovimiento = true
         hacerMecer(m)
@@ -1860,7 +1928,7 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
   // triángulo marca TODAS las casillas que pisa su caja (con solo los vértices, un
   // muro largo dejaba el medio a cero). Lo consulta `alturaEn`.
   function rejillaDeAlturas (piezas) {
-    const R = { x0: -60, z0: -160, paso: 4, nx: 30, nz: 41, h: new Float32Array(30 * 41) }
+    const R = { x0: -120, z0: -160, paso: 4, nx: 60, nz: 41, h: new Float32Array(60 * 41) }
     const a = new THREE.Vector3(); const b = new THREE.Vector3(); const c = new THREE.Vector3()
     for (const raiz of piezas) {
       raiz.updateMatrixWorld(true)
@@ -2341,7 +2409,7 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
   // La nevada (19/10/2026, Vladivostok: Isidro eligió «invierno con nieve»).
   // Mil copos en una caja alrededor del campo que caen despacio, se mecen con el
   // viento y, al llegar al suelo, vuelven a salir por arriba. Un solo `Points`:
-  // una llamada de dibujado. En calidad baja (reloj quieto) se quedan quietos.
+  // una llamada de dibujado.
   function nevada () {
     const N = 1400
     const CAJA = { x: 34, y0: 0, y1: 26, z0: -90, z1: 34 }
@@ -2388,8 +2456,8 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
 
   function animarArena (dt) {
     escenarioVisto?.userData.humo?.userData.animar(Math.min(dt, 0.1))
-    if (!relojQuieto) escenarioVisto?.userData.nevada?.userData.animar(Math.min(dt, 0.1))
-    if (!relojQuieto) reloj.value += Math.min(dt, 0.1)
+    escenarioVisto?.userData.nevada?.userData.animar(Math.min(dt, 0.1))
+    reloj.value += Math.min(dt, 0.1)
     const sitio = escenarioVisto
     if (sitio && sitio.userData.listo !== false) {
       // Lo que va y viene por su cuenta (`moviles` en el escenario: una malla del
@@ -2714,7 +2782,7 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
       if (m) m.position.y = 0
     },
     estadoAscensor: () => ({ estado: asc.estado, y: asc.y }),
-    // En calidad baja, el agua y lo que se mece se quedan quietos.
+    // En calidad baja, fuera los adornos de más (las mallas `…-extra`).
     quietud (si) { relojQuieto = !!si },
     vitorear: (fuerza = 1) => { vitoreo = Math.min(1, vitoreo + fuerza) },
     // La base del fondo de esta misión: el asalto final la hace reventar.
@@ -2745,6 +2813,26 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
         if (!c.isEmpty() && c.max.z >= zMin && c.min.z <= zMax && c.max.x >= xMin && c.min.x <= xMax) h = Math.max(h, c.max.y)
       }
       return h
+    },
+    // Lo mismo para las aves, entero y de una vez: lo más alto de cada casilla con el
+    // decorado y la base alien incluidos. Nulo mientras el sitio no ha llegado.
+    alturasDelCielo () {
+      const de = escenarioVisto?.userData
+      if (!de || de.listo === false || !de.alturas) return null
+      const R = { ...de.alturas, h: de.alturas.h.slice() }
+      const marca = (x0, x1, z0, z1, y) => {
+        for (let j = Math.max(0, Math.floor((z0 - R.z0) / R.paso)); j <= Math.min(R.nz - 1, Math.floor((z1 - R.z0) / R.paso)); j++) {
+          for (let i = Math.max(0, Math.floor((x0 - R.x0) / R.paso)); i <= Math.min(R.nx - 1, Math.floor((x1 - R.x0) / R.paso)); i++) R.h[j * R.nx + i] = Math.max(R.h[j * R.nx + i], y)
+        }
+      }
+      for (const o of bosqueVisible?.userData.obstaculos ?? []) marca(o.minX, o.maxX, o.minZ, o.maxZ, o.maxY)
+      if (baseVisible?.visible) {
+        const c = new THREE.Box3()
+        baseVisible.updateMatrixWorld(true)
+        baseVisible.traverse(o => { if (o.isMesh && !o.material.transparent) c.expandByObject(o) })
+        if (!c.isEmpty()) marca(c.min.x, c.max.x, c.min.z, c.max.z, c.max.y)
+      }
+      return R
     },
     focoMonumento: () => {
       const vivo = bosqueVisible?.userData.vivo

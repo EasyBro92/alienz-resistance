@@ -840,6 +840,7 @@ def pati (x, z, giro):
         cara('EV', VELA if i == 0 else TELAS[0], pts, hacia=V((1, 0, 0)))
         cara('EV', VELA if i == 0 else TELAS[0], [p + V((-0.02, 0, 0)) for p in pts], hacia=V((-1, 0, 0)))
 pati(-9.9, -30.5, 0.5)
+H.flota(-9.9, -30.5, 3.4)
 def llagut (x, z, giro, vuelco, y, pintura):
     """La barca de pesca de toda la vida, de madera, varada de costado."""
     m4 = en(x, z, y, giro, vuelco)
@@ -1316,6 +1317,7 @@ def velero (x, z, g, tam=1.0):
         cara('T', TELAS[2], [P(*f(4.6, 0), 1.2), P(*f(1.0, -0.6), 1.6), tope - V((0, 0, 2 * tam))], hacia=V((s_ * sg, c_ * sg, 0)))
 for x, z, g in ((-150, -150, 0.4), (-210, -40, 2.2), (-120, 90, 1.0), (-330, -210, 0.2), (-96, -235, 2.6), (-260, 170, 0.8)):
     velero(x, z, g, random.uniform(0.8, 1.2))
+    H.flota(x, z, 8)
 torno('T', BLANCO, en(-594, DIQUE(-594), 2), [(4, 0), (2.6, 18), (3.4, 18.2), (3.4, 19), (1.6, 19), (1.6, 22), (0, 24)], lados=10, tapas=(False, False))
 # El llano pasado el puerto, la costa que sigue y los montes de Prades.
 cara('CP', material('llano', color=(0.3, 0.32, 0.22), rug=1.0), [P(-100, -380, -0.1), P(1500, -300, -0.1), P(1500, -1900, -0.1), P(-620, -1700, -0.1)], hacia=ARRIBA)

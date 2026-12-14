@@ -698,6 +698,12 @@ se_mece = {}
 def mecer (mat, cuanto=1.0):
     se_mece[mat.name] = cuanto
     return mat
+# Lo que FLOTA (14/12): el mar se mueve y las barcas estaban clavadas en él. `flota(x, z, r)`
+# marca, en los grupos `vert`, todo lo que haya a menos de `r` metros de ahí: el juego lo
+# sube, lo baja y lo ladea entero, con el casco y la vela a una. Es el alfa 0,91 justo.
+flotan = []
+def flota (x, z, r):
+    flotan.append((x, -z, r))
 # El follaje se mece SOLO, por el nombre de su material (así valen los mapas de
 # antes sin tocar sus guiones, volviéndolos a exportar con `--reusar`): las copas
 # la mitad que una bandera, las palmas algo más y las coníferas menos. Los troncos
@@ -1447,6 +1453,11 @@ def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuer
                     alfa[es] = 1 - np.clip([cuanto(me.vertices[v].co) for v in vert[es]], 0, 1)
                 else:
                     alfa[es] = 1 - cuanto
+            if flotan:
+                sitios = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', sitios)
+                p = sitios.reshape(-1, 3)[vert]
+                for fx, fy, r in flotan:
+                    alfa[np.hypot(p[:, 0] - fx, p[:, 1] - fy) < r] = 0.91
         # La hoja del follaje (ver `tex_hojas`). Después de apuntar lo que se mece,
         # que va por el nombre del material y aquí el material cambia.
         me = o.data

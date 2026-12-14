@@ -1186,6 +1186,8 @@ const elDestello = document.createElement('div')
 elDestello.className = 'destello-bomba'
 document.getElementById('app')?.appendChild(elDestello) ?? document.body.appendChild(elDestello)
 function temblar (fuerza = 1) {
+  // Con un estallido cerca, las aves que rondan aletean y se van para arriba.
+  if (fuerza >= 0.35) ambient.asustarAves()
   // «Temblor y destellos» apagado en Ajustes (hay a quien le marea): solo vibra.
   if (document.documentElement.dataset.temblor === 'no') {
     if (fuerza >= 0.6) vibrar(30 + 40 * fuerza)
@@ -1560,7 +1562,7 @@ let ambientePendiente = false
 function simulate (dt) {
   if (ambientePendiente && world.escenarioListo()) {
     ambientePendiente = false
-    ambient.vestir(nivelActivo(), world.alturaEn)
+    ambient.vestir(nivelActivo(), world.alturaEn, world.alturasDelCielo)
   }
   // En pausa no avanza NADA: ni la horda, ni los efectos, ni la nave. Congelar
   // solo la partida y dejar el humo subiendo se lee como que el juego se ha
@@ -3204,7 +3206,7 @@ function start (indice = nivelActual) {
   world.vestir(nivelDeHoy.bioma, nivelDeHoy.hitos, nivelDeHoy.suelo, nivelDeHoy.tonoSuelo, nivelDeHoy.escenario, nivelDeHoy.fondo)
   world.reiniciarAscensor()
   // Lo que arrastra el viento en este sitio, y por dónde vuelan las naves de paso.
-  ambient.vestir(nivelDeHoy, world.alturaEn)
+  ambient.vestir(nivelDeHoy, world.alturaEn, world.alturasDelCielo)
   // Y otra vez cuando llegue el modelo del sitio, que es cuando se sabe lo que mide.
   ambientePendiente = true
   billetesPartida = 0
@@ -4360,6 +4362,10 @@ if (import.meta.env.DEV) {
     render: () => resplandor.render(),
     niveles: NIVELES,
     ambiente: () => ambient.estado(),
+    avesDePrueba: ambient.aves,
+    navesDePrueba: () => ambient.naves,
+    ambientePaso: dt => ambient.update(dt),
+    estiloDeAves: i => ambient.estiloDeAves(NIVELES[i]),
     // Para medir llamadas de dibujo y triángulos (renderer.info).
     renderer,
     fuego,
@@ -5265,7 +5271,7 @@ function empezarComoInvitado () {
   nivelActual = Math.max(0, Math.min(NIVELES.length - 1, tramoDelAnfitrion))
   const suyo = NIVELES[nivelActual]
   world.vestir(suyo.bioma, suyo.hitos, suyo.suelo, suyo.tonoSuelo, suyo.escenario)
-  ambient.vestir(suyo, world.alturaEn)
+  ambient.vestir(suyo, world.alturaEn, world.alturasDelCielo)
   baseHp = BASE.hp
   running = true
   ui.hideOverlay()
