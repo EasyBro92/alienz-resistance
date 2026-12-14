@@ -238,11 +238,10 @@ def copudo (grupo, x, z, y, tam=1.0, fino=2, mats_=None, alto=None, ancho=1.0):
         r = random.uniform(1.1, 1.75) * tam
         follaje_suelto(grupo, random.choice(mats_) if mats_ else uno('arbol', 3), px, pz, py, r * math.sqrt(ancho), r * random.uniform(0.7, 0.95), fino, 12, 0.42 * tam, 0.14)
 
-def abeto_rico (grupo, x, z, y, tam=1.0, mats_=None, nieve=None, lados=9):
+def abeto_rico (grupo, x, z, y, tam=1.0, mats_=None, nieve=None, lados=9, capas=5):
     """Un abeto de verdad: faldas de ramas con los bordes en punta, cada una algo girada."""
     alto = random.uniform(6.5, 10.0) * tam
     barra(grupo, mt('tronco'), P(x, z, y - 0.4), P(x, z, y + alto * 0.5), 0.3 * tam)
-    capas = 5
     mat = random.choice(mats_) if mats_ else uno('pino', 3)
     for k in range(capas):
         t = k / capas

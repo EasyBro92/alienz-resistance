@@ -769,9 +769,10 @@ function anchorageSeward () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
+    lejos: 700,
     baseX: 12.6,
-    baseZ: -44
+    baseZ: -44,
+    agua: { claro: 0xe8c8a4, filo: 0.1 }
   })
   return g
 }
