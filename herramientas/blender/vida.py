@@ -1,0 +1,726 @@
+# Piezas para que un mapa tenga VIDA y no salga a regla (14/12/2026).
+#
+# Nacieron en lugar_tarragona.py (Isidro: «muy básico, muy recto, sin vida; la
+# vegetación y el entorno parece totalmente recto») y, como le gustó («los mapas me
+# gustan más así, detallados»), pasan aquí para los demás. Se usan encima de
+# horneado.py:
+#
+#     from horneado import *
+#     import horneado as H
+#     from vida import *          # después de horneado
+#
+#   · `vn`, `fbm`: ruido suave por metros, para alturas, anchos y corros;
+#   · `Linea`: una línea curva (la costa, una calle, un río) con `C(s, o)`, metros a
+#     lo largo y metros hacia el lado, y `cinta`, una tira que la sigue;
+#   · `palma_rica`, `pino_rico`, `copudo`, `mata`, `barron`, `agave`, `roca`, `fleco`;
+#   · `Playa`: arena con relieve, mar que se aclara hacia la orilla y la rompiente que
+#     anima el juego (`hacerRompiente` en world.js);
+#   · `Huellas`: lo que se pinta en una textura de suelo: pisadas, rodadas, manchas;
+#   · cosas de la calle: `farol`, `banco`, `maceta`, `cajas`, `bidon`, `puesto`…
+#
+# Los materiales se crean la primera vez que se usan (`mt`), así un mapa solo carga lo
+# que pone. OJO: los colores lisos van en LINEAL.
+
+import math, random
+import numpy as np
+import bmesh
+from horneado import *
+import horneado as H
+
+H.HOJA_POR_CARA = True
+H.BALDOSA_HOJA = 3.4
+
+# ==================================================================================
+# 0. RUIDO Y LÍNEAS
+# ==================================================================================
+_tabla = np.random.default_rng(77).random((256, 256))
+def vn (x, z):
+    """Ruido de valores, de 0 a 1. Azar propio: no gasta `random`."""
+    ix, iz = math.floor(x), math.floor(z)
+    fx, fz = x - ix, z - iz
+    fx, fz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+    q = lambda a, b: float(_tabla[a & 255, b & 255])
+    return (q(ix, iz) * (1 - fx) + q(ix + 1, iz) * fx) * (1 - fz) + (q(ix, iz + 1) * (1 - fx) + q(ix + 1, iz + 1) * fx) * fz
+def fbm (x, z, k=3):
+    v, a, t = 0.0, 0.5, 0.0
+    for i in range(k):
+        v += a * vn(x + 17.3 * i, z - 9.1 * i); t += a
+        x, z, a = x * 2.03, z * 2.03, a * 0.5
+    return v / t
+def vn_np (x, z):
+    """Lo mismo que `vn`, para matrices enteras (texturas)."""
+    ix, iz = np.floor(x).astype(np.int64), np.floor(z).astype(np.int64)
+    fx, fz = x - ix, z - iz
+    fx, fz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+    q = lambda a, b: _tabla[a & 255, b & 255]
+    return ((q(ix, iz) * (1 - fx) + q(ix + 1, iz) * fx) * (1 - fz) + (q(ix, iz + 1) * (1 - fx) + q(ix + 1, iz + 1) * fx) * fz).astype(np.float32)
+
+class Linea:
+    """Una curva suave por puntos (x, z). `s` = 0 en el punto de z = 0 (o el más cercano) y
+    crece hacia el último punto; `o` positivo queda a la DERECHA según se avanza."""
+    def __init__ (self, puntos):
+        g = [np.array(p, float) for p in puntos]
+        g = [2 * g[0] - g[1]] + g + [2 * g[-1] - g[-2]]
+        pts = []
+        for i in range(1, len(g) - 2):
+            a, b, c, d = g[i - 1:i + 3]
+            for t in np.linspace(0, 1, 40, endpoint=False):
+                pts.append(0.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+        pts.append(g[-2])
+        self.p = np.array(pts)
+        acc = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(self.p, axis=0).T))])
+        self.s = acc - acc[int(np.argmin(np.abs(self.p[:, 1])))]
+        self.s0, self.s1 = float(self.s[0]), float(self.s[-1])
+    def C (self, s, o=0.0):
+        # Cuanto más lejos de la línea, más suave la dirección, o las filas se cruzan.
+        L, p = self.s, self.p
+        x, z = np.interp(s, L, p[:, 0]), np.interp(s, L, p[:, 1])
+        e = 1.5 + min(110.0, max(0.0, abs(o) - 8.0) * 0.8)
+        a, b = max(self.s0, s - e), min(self.s1, s + e)
+        tx, tz = np.interp(b, L, p[:, 0]) - np.interp(a, L, p[:, 0]), np.interp(b, L, p[:, 1]) - np.interp(a, L, p[:, 1])
+        n = math.hypot(tx, tz) or 1.0
+        return float(x - tz / n * o), float(z + tx / n * o)
+    def rumbo (self, s):
+        (ax, az), (bx, bz) = self.C(s - 1), self.C(s + 1)
+        return math.atan2(-(bz - az), bx - ax) - math.pi / 2
+    def so (self, x, z):
+        """Al revés: a qué `s` y `o` está un punto."""
+        ab = np.diff(self.p, axis=0)
+        ap = np.array((x, z)) - self.p[:-1]
+        t = np.clip((ap * ab).sum(1) / np.maximum((ab * ab).sum(1), 1e-9), 0, 1)
+        d = ap - ab * t[:, None]
+        k = int(np.argmin((d * d).sum(1)))
+        dist = math.hypot(*d[k])
+        lado = -1 if (ab[k][0] * ap[k][1] - ab[k][1] * ap[k][0]) < 0 else 1
+        return float(self.s[k] + (self.s[k + 1] - self.s[k]) * t[k]), dist * lado
+    def hacia (self, s, lado=-1):
+        """La dirección de través en el punto s (lado -1: hacia `o` negativo)."""
+        (ax, az), (bx, bz) = self.C(s, 0), self.C(s, lado)
+        return V((bx - ax, -(bz - az), 0))
+    def en (self, s, o, y=0.0, giro=0.0):
+        x, z = self.C(s, o)
+        return en(x, z, y, self.rumbo(s) + giro)
+    def cinta (self, grupo, mat, ss, o0, y0, o1, y1, uv=None, hacia=ARRIBA, baldosa=2.5):
+        """Una tira entre dos líneas; `o` e `y` pueden ser funciones de s.
+        uv: (u en la primera, u en la segunda, metros por vuelta a lo largo)."""
+        f = lambda q, s: q(s) if callable(q) else q
+        antes = None
+        for s in ss:
+            s = float(s)
+            fila = [P(*self.C(s, f(o0, s)), f(y0, s)), P(*self.C(s, f(o1, s)), f(y1, s))]
+            if antes:
+                uvs = None
+                if uv:
+                    ua, ub, vm = uv
+                    uvs = [(ua, antes[1] / vm), (ub, antes[1] / vm), (ub, s / vm), (ua, s / vm)]
+                cara(grupo, mat, [antes[0][0], antes[0][1], fila[1], fila[0]], uvs=uvs, hacia=hacia(s) if callable(hacia) else hacia, baldosa=None if uv else baldosa)
+            antes = (fila, s)
+
+def suave (grupo, mat):
+    """Luz redonda en vez de a facetas (arena, laderas)."""
+    for f in lote(grupo, mat)[0].faces:
+        f.smooth = True
+
+# ==================================================================================
+# 1. MATERIALES, A MEDIDA QUE HACEN FALTA
+# ==================================================================================
+_LISOS = {
+    'tronco': (0.17, 0.11, 0.07), 'tronco-palmera': (0.27, 0.19, 0.12), 'palmaseca': (0.32, 0.21, 0.1),
+    'palma-0': (0.07, 0.17, 0.04), 'palma-1': (0.1, 0.2, 0.05), 'palma-2': (0.14, 0.22, 0.07),
+    'pino-0': (0.05, 0.13, 0.035), 'pino-1': (0.08, 0.17, 0.045), 'pino-2': (0.11, 0.19, 0.06),
+    'arbol-0': (0.07, 0.16, 0.035), 'arbol-1': (0.11, 0.2, 0.045), 'arbol-2': (0.15, 0.23, 0.06),
+    'mata-0': (0.09, 0.17, 0.04), 'mata-1': (0.17, 0.21, 0.07), 'mata-2': (0.13, 0.19, 0.08), 'mata-3': (0.06, 0.13, 0.04),
+    'mata-flor-0': (0.55, 0.05, 0.25), 'mata-flor-1': (0.68, 0.2, 0.28), 'mata-flor-2': (0.75, 0.42, 0.05), 'mata-flor-3': (0.78, 0.74, 0.68),
+    'agave': (0.16, 0.26, 0.2), 'v-hierro': (0.06, 0.065, 0.07), 'v-blanco': (0.82, 0.81, 0.77), 'v-madera': (0.22, 0.13, 0.07),
+    'v-hueco': (0.03, 0.025, 0.02), 'v-quemado': (0.018, 0.016, 0.015), 'v-barro': (0.42, 0.16, 0.08), 'v-gris': (0.34, 0.34, 0.34),
+    'v-tela-0': (0.74, 0.22, 0.04), 'v-tela-1': (0.03, 0.24, 0.42), 'v-tela-2': (0.78, 0.72, 0.56), 'v-tela-3': (0.72, 0.5, 0.06), 'v-tela-4': (0.06, 0.36, 0.3), 'v-tela-5': (0.5, 0.05, 0.05),
+}
+def mt (nombre):
+    """El material liso de ese nombre, creado la primera vez que se pide."""
+    if nombre not in H.mats:
+        if nombre == 'barron':
+            mecer(material('barron', color=(0.36, 0.36, 0.15), rug=1.0), 0.28)
+        else:
+            material(nombre, color=_LISOS[nombre], rug=1.0)
+    return H.mats[nombre]
+def uno (raiz, n):
+    return mt(f'{raiz}-{random.randrange(n)}')
+TELA = lambda: uno('v-tela', 6)
+
+# ==================================================================================
+# 2. PLANTAS Y PIEDRAS
+# ==================================================================================
+_bola = []
+def roca (grupo, mat, x, z, y, r, chato=0.7, baldosa=2.4):
+    """Un bloque de piedra: una bola de veinte caras, rota a golpes."""
+    if not _bola:
+        bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+        bm.verts.ensure_lookup_table()
+        _bola.extend(([v.co.copy() for v in bm.verts], [[v.index for v in f.verts] for f in bm.faces])); bm.free()
+    g = M.Rotation(random.uniform(0, 6.28), 3, 'Z')
+    e = V((random.uniform(0.8, 1.25), random.uniform(0.75, 1.1), chato * random.uniform(0.8, 1.15))) * r
+    c = P(x, z, y)
+    vs = []
+    for v in _bola[0]:
+        k = random.uniform(0.82, 1.14)
+        vs.append(c + g @ V((v.x * e.x * k, v.y * e.y * k, v.z * e.z * k)))
+    for f in _bola[1]:
+        pts = [vs[i] for i in f]
+        cara(grupo, mat, pts, hacia=sum(pts, V((0, 0, 0))) / 3 - c, baldosa=baldosa)
+
+def fleco (grupo, mat, x, z, y, rx, ry, n, largo=0.42):
+    """Puntas de rama que asoman de una copa: rompen el contorno de bola."""
+    c = P(x, z, y)
+    for _ in range(n):
+        a1, a2 = random.random() * 6.283, math.asin(random.uniform(-0.35, 1.0))
+        d = V((math.cos(a1) * math.cos(a2), math.sin(a1) * math.cos(a2), math.sin(a2)))
+        p = c + V((d.x * rx, d.y * rx, d.z * ry)) * 0.93
+        l = V((-d.y, d.x, 0)); l = (l.normalized() if l.length > 0.01 else V((1, 0, 0))) * largo * random.uniform(0.35, 0.6)
+        u = (d + V((random.uniform(-0.5, 0.5), random.uniform(-0.5, 0.5), 0.25))).normalized() * largo * random.uniform(0.7, 1.3)
+        cara(grupo, mat, [p - l, p + l, p + u + l * 0.3, p + u - l * 0.3], hacia=d + V((0, 0, 0.6)))
+def follaje_suelto (grupo, mat, x, z, y, rx, ry, fino=2, n=12, largo=0.42, baila=0.13):
+    copa(grupo, mat, x, z, y, rx, ry, sub=fino, baila=baila)
+    fleco(grupo, mat, x, z, y, rx, ry, n if fino > 1 else max(3, n // 3), largo)
+
+def palma_rica (grupo, x, z, y, alto, hacia=0.0, curva=0.8, hojas=15, cocos=0, largo=2.9):
+    """Una palmera: el tronco que se ensancha en el pie y se tuerce, la falda de hojas secas
+    y la corona de hojas con sus flecos. Con `cocos`, un cocotero."""
+    dx, dz = math.cos(hacia) * curva, math.sin(hacia) * curva
+    pts = [P(x + dx * t ** 1.7, z + dz * t ** 1.7, y + alto * t) for t in (0, 0.12, 0.4, 0.7, 1.0)]
+    for a_, b, g0 in zip(pts, pts[1:], (0.62, 0.44, 0.38, 0.34) if not cocos else (0.5, 0.34, 0.28, 0.24)):
+        barra(grupo, mt('tronco-palmera'), a_, b, g0)
+    cima = pts[-1]
+    g0 = random.random() * 6.28
+    def hoja (an, largo, sube, cae, ancho, mat, n=7 if hojas > 10 else 5):
+        d = V((math.cos(an), math.sin(an), 0)); lado = V((-d.y, d.x, 0))
+        p = [cima + d * largo * t + V((0, 0, sube * math.sin(math.pi * min(1, t * 1.15)) - cae * t * t)) for t in (i / n for i in range(n + 1))]
+        for i in range(n):
+            w = ancho * math.sin(math.pi * (0.16 + 0.78 * (i + 0.6) / n))
+            for q in (-1, 1):
+                punta = p[i + 1] + lado * q * w + d * 0.12 * largo - V((0, 0, 0.34 * w))
+                cara(grupo, mat, [p[i], p[i + 1], punta], hacia=ARRIBA)
+    for i in range(hojas):
+        hoja(g0 + i * 2.4, largo * random.uniform(0.86, 1.14), random.choice((0.9, 0.5, 0.15)), random.uniform(1.0, 1.9) * largo / 2.9, 0.62, uno('palma', 3))
+    for i in range(5 if not cocos else 2):
+        hoja(g0 + i * 1.3, 1.3, -0.1, 1.9, 0.4, mt('palmaseca'), 2)
+    for k in range(cocos):
+        elipsoide(grupo, mt('v-madera'), M.Translation(cima + V((0.27 * math.cos(k * 1.7), 0.27 * math.sin(k * 1.7), -0.28))), (0.17, 0.17, 0.2))
+
+def pino_rico (grupo, x, z, y, tam=1.0, fino=2, mats_=None):
+    """El pino piñonero: tronco torcido, brazos y la copa en nubes achatadas."""
+    alto = random.uniform(5.2, 7.6) * tam
+    an, cae = random.random() * 6.28, random.uniform(0.3, 1.6) * tam
+    codo = P(x + math.cos(an) * cae * 0.35, z + math.sin(an) * cae * 0.35, y + alto * 0.5)
+    cx, cz = x + math.cos(an) * cae, z + math.sin(an) * cae
+    barra(grupo, mt('tronco'), P(x, z, y - 0.6), codo, 0.42 * tam)
+    barra(grupo, mt('tronco'), codo, P(cx, cz, y + alto), 0.32 * tam)
+    for k in range(random.randint(4, 6)):
+        a2, d = random.random() * 6.28, (0.4 if k == 0 else random.uniform(1.2, 2.6)) * tam
+        px, pz, py = cx + d * math.cos(a2), cz + d * math.sin(a2), y + alto + random.uniform(-0.5, 0.9) * tam
+        if k and fino > 1:
+            barra(grupo, mt('tronco'), codo.lerp(P(cx, cz, y + alto), 0.5), P(px, pz, py), 0.16 * tam)
+        r = random.uniform(1.5, 2.5) * tam
+        follaje_suelto(grupo, random.choice(mats_) if mats_ else uno('pino', 3), px, pz, py + 0.3 * tam, r, r * random.uniform(0.36, 0.5), fino, 16, 0.5 * tam, 0.12)
+
+def copudo (grupo, x, z, y, tam=1.0, fino=2, mats_=None, alto=None, ancho=1.0):
+    """Árbol de hoja ancha (plátano, ficus, mango, castaño): tronco con sus brazos y una copa
+    de seis a ocho masas desiguales. `mats_`: los verdes (o el morado de una jacaranda)."""
+    alto = (alto or random.uniform(2.8, 4.2)) * tam
+    an = random.random() * 6.28
+    cruz = P(x + math.cos(an) * 0.3 * tam, z + math.sin(an) * 0.3 * tam, y + alto)
+    barra(grupo, mt('tronco'), P(x, z, y - 0.3), cruz, 0.46 * tam)
+    n = random.randint(6, 8) if fino > 1 else 4
+    for k in range(n):
+        a2, d = k * 2.4 + random.uniform(-0.4, 0.4), (0.2 if k == 0 else random.uniform(0.9, 2.1)) * tam * ancho
+        px, pz, py = x + d * math.cos(a2), z + d * math.sin(a2), y + alto + (random.uniform(1.9, 2.7) if k == 0 else random.uniform(0.7, 2.2)) * tam
+        if k and fino > 1:
+            barra(grupo, mt('tronco'), cruz, P(px, pz, py - 0.4 * tam), 0.17 * tam)
+        r = random.uniform(1.1, 1.75) * tam
+        follaje_suelto(grupo, random.choice(mats_) if mats_ else uno('arbol', 3), px, pz, py, r * math.sqrt(ancho), r * random.uniform(0.7, 0.95), fino, 12, 0.42 * tam, 0.14)
+
+def abeto_rico (grupo, x, z, y, tam=1.0, mats_=None, nieve=None, lados=9):
+    """Un abeto de verdad: faldas de ramas con los bordes en punta, cada una algo girada."""
+    alto = random.uniform(6.5, 10.0) * tam
+    barra(grupo, mt('tronco'), P(x, z, y - 0.4), P(x, z, y + alto * 0.5), 0.3 * tam)
+    capas = 5
+    mat = random.choice(mats_) if mats_ else uno('pino', 3)
+    for k in range(capas):
+        t = k / capas
+        r = (1.9 * (1 - t) ** 0.85 + 0.25) * tam * random.uniform(0.88, 1.12)
+        yb, yt = y + alto * (0.14 + 0.76 * t), y + alto * (0.14 + 0.76 * t + 0.34)
+        g0, cim = random.random() * 6.28, P(x, z, min(yt, y + alto))
+        for i in range(lados):
+            a0, am, a1 = [g0 + 2 * math.pi * (i + q) / lados for q in (0, 0.5, 1)]
+            p0, p1 = P(x + r * 0.62 * math.cos(a0), z + r * 0.62 * math.sin(a0), yb + 0.25 * tam), P(x + r * 0.62 * math.cos(a1), z + r * 0.62 * math.sin(a1), yb + 0.25 * tam)
+            rr2 = r * random.uniform(0.85, 1.15)
+            pm = P(x + rr2 * math.cos(am), z + rr2 * math.sin(am), yb - random.uniform(0.05, 0.3) * tam)
+            fuera = pm - P(x, z, yb)
+            con = nieve if nieve and random.random() < 0.45 else mat
+            cara(grupo, con, [p0, pm, cim], hacia=fuera + V((0, 0, 1)))
+            cara(grupo, con, [pm, p1, cim], hacia=fuera + V((0, 0, 1)))
+
+def mata (grupo, x, z, y, r, mats_=None, fino=2):
+    mat = random.choice(mats_) if mats_ else uno('mata', 4)
+    for k in range(random.randint(2, 3)):
+        r2 = r * random.uniform(0.55, 1.0)
+        follaje_suelto(grupo, mat, x + random.uniform(-0.7, 0.7) * r, z + random.uniform(-0.7, 0.7) * r, y + r2 * 0.35, r2, r2 * random.uniform(0.55, 0.85), fino, 12, 0.3 + 0.2 * r, 0.15)
+def enredadera (grupo, x, z, y0, y1, ancho, mats_, n=6, a_lo_largo=(0, 1)):
+    """Lo que cuelga de un muro: bollos con sus flecos. `a_lo_largo`: hacia dónde corre el muro (dx, dz)."""
+    mat = random.choice(mats_)
+    for _ in range(n):
+        k = random.uniform(-0.5, 0.5) * ancho
+        follaje_suelto(grupo, mat, x + a_lo_largo[0] * k, z + a_lo_largo[1] * k, random.uniform(y0, y1), random.uniform(0.35, 0.8), random.uniform(0.3, 0.65), 1, 36, 0.34, 0.2)
+def barron (grupo, x, z, y, r=0.5, n=9, mat=None):
+    """Un manojo de hierba: hojas finas que se vencen."""
+    mat = mat or mt('barron')
+    for i in range(n):
+        an = random.random() * 6.28
+        d = V((math.cos(an), math.sin(an), 0)); l = V((-d.y, d.x, 0)) * 0.035
+        p0 = P(x, z, y - 0.05) + d * 0.12 * r
+        h = random.uniform(0.5, 1.0) * r * 1.3
+        p1, p2 = p0 + d * 0.22 * r + V((0, 0, h * 0.7)), p0 + d * 0.7 * r + V((0, 0, h * 0.95))
+        cara(grupo, mat, [p0 - l, p0 + l, p1 + l, p1 - l], hacia=ARRIBA)
+        cara(grupo, mat, [p1 - l, p1 + l, p2], hacia=ARRIBA)
+def agave (grupo, x, z, y, r=0.8, mat=None, n=11):
+    mat = mat or mt('agave')
+    for i in range(n):
+        an = i * 2.4; sube = random.uniform(0.35, 1.0)
+        d = V((math.cos(an), math.sin(an), 0)); l = V((-d.y, d.x, 0)) * 0.13 * r
+        p0 = P(x, z, y); p1 = p0 + d * 0.5 * r + V((0, 0, 0.55 * r * sube)); p2 = p0 + d * r + V((0, 0, 1.0 * r * sube))
+        cara(grupo, mat, [p0 - l, p0 + l, p1 + l * 1.1, p1 - l * 1.1], hacia=ARRIBA)
+        cara(grupo, mat, [p1 - l * 1.1, p1 + l * 1.1, p2], hacia=ARRIBA)
+
+# ==================================================================================
+# 3. PINTAR SUELOS
+# ==================================================================================
+class Huellas:
+    """Pincel sobre la textura de un suelo que se ve desde arriba: `a` es la matriz
+    (alto × ancho × 3), y los metros van de (x0, z0) a (x1, z1)."""
+    def __init__ (self, a, x0, x1, z0, z1):
+        self.a = a
+        self.h, self.w = a.shape[:2]
+        self.x0, self.x1, self.z0, self.z1 = x0, x1, z0, z1
+        self.kx, self.kz = self.w / (x1 - x0), self.h / (z1 - z0)
+    def malla (self):
+        yy, xx = np.mgrid[0:self.h, 0:self.w].astype(np.float32)
+        return self.x0 + xx / self.kx, self.z0 + yy / self.kz
+    def px (self, x, z):
+        return int(round((x - self.x0) * self.kx)), int(round((z - self.z0) * self.kz))
+    def trozo (self, x, z, r):
+        """La ventana de la textura alrededor de un punto: (rebanadas, u, v) en metros."""
+        c, f = self.px(x, z)
+        rc, rf = int(r * self.kx) + 2, int(r * self.kz) + 2
+        y0, y1, x0, x1 = max(0, f - rf), min(self.h, f + rf), max(0, c - rc), min(self.w, c + rc)
+        if y1 - y0 < 3 or x1 - x0 < 3:
+            return None
+        my, mx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+        return (slice(y0, y1), slice(x0, x1)), (mx - c) / self.kx, (my - f) / self.kz
+    def sello (self, x, z, w, h, ang, k, borde=0.07):
+        """Una huella: hondo oscuro y, al otro lado del sol, el labio claro."""
+        t = self.trozo(x, z, max(w, h) * 1.4)
+        if not t:
+            return
+        r, u, v = t
+        uu, vv = u * math.cos(ang) + v * math.sin(ang), -u * math.sin(ang) + v * math.cos(ang)
+        hondo = np.clip(1.3 - (uu / w) ** 2 - (vv / h) ** 2, 0, 1)
+        labio = np.clip(1.5 - ((uu - 0.03) / w) ** 2 - ((vv + 0.03) / h) ** 2, 0, 1) * (1 - hondo)
+        self.a[r] *= (1 - k * hondo + borde * labio)[..., None]
+    def pisadas (self, n, x0, x1, fuerza=(0.1, 0.24)):
+        """Gente que paseaba, en curva."""
+        for _ in range(n):
+            x, z = random.uniform(x0, x1), random.uniform(self.z0, self.z1)
+            ang, gira = random.choice((0, math.pi, random.uniform(0, 6.28))) + random.uniform(-0.4, 0.4), random.uniform(-0.06, 0.06)
+            hondo = random.uniform(*fuerza)
+            for k in range(random.randint(8, 34)):
+                lado = 0.12 if k % 2 else -0.12
+                self.sello(x + lado * math.cos(ang), z + lado * math.sin(ang), 0.055, 0.14, ang, hondo)
+                x += 0.62 * math.sin(ang); z -= 0.62 * math.cos(ang); ang += gira
+    def rodadas (self, centro, ancho=0.17, entre=1.55, k=1.0, taco=True):
+        """Las marcas de unas ruedas; `centro(mz)` da la x de la rueda izquierda (matriz de z)."""
+        mx, mz = self.malla()
+        trozos = np.clip((nube(self.h, self.w, 13, 2) - 0.3) * 4, 0, 1)
+        for dx in (0.0, entre):
+            d = np.abs(mx - (centro(mz) + dx))
+            t = 0.5 + 0.5 * np.sign(np.sin((mz + d * 0.9) * 2 * np.pi / 0.3)) if taco else 0.6
+            self.a *= (1 - k * np.clip((ancho - d) / 0.04, 0, 1) * trozos * (0.07 + 0.12 * t))[..., None]
+            self.a *= (1 + k * 0.07 * np.clip(1 - np.abs(d - ancho - 0.05) / 0.05, 0, 1) * trozos)[..., None]
+    def mancha (self, x, z, r_, k, forma=1.0):
+        """Oscurece (k < 1) una mancha de borde roto."""
+        t = self.trozo(x, z, r_ * 1.5 * max(1, forma))
+        if not t:
+            return
+        r, u, v = t
+        an = np.arctan2(v, u)
+        d = np.hypot(u / (r_ * forma), v / r_) * (1 + 0.16 * np.sin(an * 5 + x) + 0.1 * np.sin(an * 11 + z))
+        self.a[r] *= (1 - (1 - k) * np.clip(1 - d, 0, 1) ** 1.2)[..., None]
+    def quemado (self, x, z, r_):
+        self.mancha(x, z, r_ * 1.7, 0.78); self.mancha(x, z, r_, 0.36)
+    def tinta (self, x, z, r_, color, fuerza, forma=1.0):
+        """Un charco de color de borde roto (hojas, musgo, agua, luz de una farola)."""
+        t = self.trozo(x, z, r_ * 1.5 * max(1, forma))
+        if not t:
+            return
+        r, u, v = t
+        an = np.arctan2(v, u)
+        d = np.hypot(u / (r_ * forma), v / r_) * (1 + 0.14 * np.sin(an * 4 + x * 3) + 0.1 * np.sin(an * 9 + z))
+        m = (np.clip((1 - d) * 3, 0, 1) * fuerza)[..., None]
+        self.a[r] = self.a[r] * (1 - m) + np.array(color, np.float32) * m
+    def grieta (self, x, z, ang, largo, k=0.45, ancho=0.03):
+        """Una grieta que serpentea y se ramifica."""
+        while largo > 0:
+            t = self.trozo(x, z, 0.16)
+            if t:
+                r, u, v = t
+                self.a[r] *= (1 - (1 - k) * np.clip(1.4 - np.hypot(u, v) / ancho, 0, 1))[..., None]
+            x += 0.05 * math.sin(ang); z -= 0.05 * math.cos(ang)
+            ang += random.uniform(-0.32, 0.32); largo -= 0.05
+            if random.random() < 0.012 and largo > 0.6:
+                self.grieta(x, z, ang + random.choice((-0.9, 0.9)), largo * 0.45, k * 1.1, ancho * 0.8)
+    def rastro (self, n, x0, x1, largo=(5.0, 17.0)):
+        """Las venas verdes que dejan los alienz, desde el fondo."""
+        for k in range(n):
+            x, z = random.uniform(x0, x1), self.z0
+            for i in range(int(random.uniform(*largo) * self.kz)):
+                x += random.uniform(-0.022, 0.022); z += 1 / self.kz
+                c, f = self.px(x, z)
+                g = 1 + int(3 * vn(z * 2, x))
+                if 5 < c < self.w - 6 and 0 <= f < self.h:
+                    self.a[f, c - g:c + g + 1] = self.a[f, c - g:c + g + 1] * 0.62 + np.array((0.05, 0.16, 0.08), np.float32) * 0.38
+    def motas (self, n, colores, x0=None, x1=None):
+        """Piedrecillas, conchas, hojas, papelitos: un píxel o dos con su sombra."""
+        c0, c1 = (2, self.w - 3) if x0 is None else (max(2, self.px(x0, 0)[0]), min(self.w - 3, self.px(x1, 0)[0]))
+        for _ in range(n):
+            c, f = random.randrange(c0, c1), random.randrange(2, self.h - 3)
+            self.a[f + 1, c:c + 2] *= 0.8
+            self.a[f, c:c + random.choice((1, 1, 2))] = random.choice(colores)
+    def alfombra (self, x, z, w, h, ang, pinta, tapado=0.5):
+        """Algo plano con dibujo (toalla, tabla, cartón): `pinta(u, v)` da el color; `tapado`,
+        cuánto se lo come el suelo."""
+        t = self.trozo(x, z, max(w, h) * 1.3)
+        if not t:
+            return
+        r, u, v = t
+        uu, vv = u * math.cos(ang) + v * math.sin(ang), -u * math.sin(ang) + v * math.cos(ang)
+        uu = uu + 0.05 * np.sin(vv * 5); vv = vv + 0.04 * np.sin(uu * 8)
+        dentro = (np.abs(uu) < w / 2) & (np.abs(vv) < h / 2)
+        tapa = np.clip((vn_np(u * 2.4 + x, v * 2.4 + z) * 0.7 + vn_np(u * 9 + x, v * 9 + z) * 0.3 - (1 - tapado * 0.62)) * 8, 0, 1)
+        m = (dentro * (1 - tapa))[..., None]
+        self.a[r] = self.a[r] * (1 - m) + pinta(uu, vv) * m
+def rayas (c1, c2, paso=0.22):
+    return lambda u, v: np.where((np.floor((v + 4) / paso) % 2 == 0)[..., None], np.array(c1, np.float32), np.array(c2, np.float32)) * (0.85 + 0.15 * np.sin(u * 8 + v * 3))[..., None]
+def tejar (t, h, w):
+    """Una textura pequeña repetida hasta llenar h × w."""
+    return np.tile(t, (h // t.shape[0] + 1, w // t.shape[1] + 1, 1))[:h, :w].copy()
+def a_manchas (t1, t2, cy, cx, corte=0.42, dura=3.2):
+    """Dos suelos mezclados a manchas (matrices del mismo tamaño)."""
+    m = np.clip((nube(t1.shape[0], t1.shape[1], cy, cx) - corte) * dura, 0, 1)[..., None]
+    return t1 * (1 - m) + t2 * m
+def desgaste (a, fuerte=0.2):
+    """Que no haya dos metros iguales: nubes grandes, medianas y el grano."""
+    h, w = a.shape[:2]
+    a *= (1 - fuerte / 2 + fuerte * nube(h, w, max(2, h // 280), max(2, w // 340)))[..., None]
+    a *= (1 - fuerte / 4 + fuerte / 2 * nube(h, w, max(4, h // 34), max(4, w // 42)))[..., None]
+    a *= (0.97 + 0.06 * H.E.rng.random((h, w)).astype(np.float32))[..., None]
+    return a
+def losas (h, w, kx, kz, ancho, largo, tono, junta=0.035, varia=0.16, trabada=True):
+    """Losas en hiladas a matajunta, cada una con su tono: (color, distancia a la junta, número de losa)."""
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    mx, mz = xx / kx, yy / kz
+    fila = np.floor(mz / largo)
+    corre = (fila % 2) * 0.5 * ancho if trabada else 0.0
+    corre = corre + (np.sin(fila * 7.7) * 0.18 * ancho if trabada else 0.0)
+    col = np.floor((mx + corre) / ancho)
+    n = np.sin((col + fila * 57.0) * 12.9898) * 43758.5; n = n - np.floor(n)
+    fx, fz = (mx + corre) - col * ancho, mz - fila * largo
+    d = np.minimum(np.minimum(fx, ancho - fx), np.minimum(fz, largo - fz))
+    a = np.array(tono, np.float32) * (1 - varia / 2 + varia * n)[..., None]
+    a = a * (0.45 + 0.55 * np.clip(d / junta, 0, 1))[..., None]
+    return a, d, n
+
+# ==================================================================================
+# 4. LA PLAYA
+# ==================================================================================
+class Playa:
+    """La arena, el mar y las olas a lo largo de una `Linea` que es el borde de TIERRA de la
+    arena (`o` positivo = tierra adentro); el mar queda en `o` negativo, a `ancho(s)` metros.
+    El paso de los bichos (|x| < 7,4) solo puede bajar de cero."""
+    FIJAS = [-4.0, -1.4, 0.0, 0.5, 1.0, 1.6, 2.3]
+    def __init__ (self, linea, ancho, mar_y=-0.3, n=19, lejos=((66, 84), (9, 26)), paso=(-62, 6), duna=(0.2, 0.75)):
+        self.L, self.ancho, self.mar_y, self.n, self.lejos, self.paso, self.duna = linea, ancho, mar_y, n, lejos, paso, duna
+    def alto (self, x, z, b, a, s):
+        if b <= 0:
+            return self.mar_y + 0.35 * b
+        y = self.mar_y * (1 - sm(0, 1.9, b))
+        y -= 0.10 * fbm(x / 1.9, z / 2.3) * sm(1.0, 3.5, b) + 0.05 * vn(x / 0.75, z / 0.8) * sm(2.0, 4.0, b)
+        lejos = sm(*self.lejos[0], s) + sm(*self.lejos[1], -s)
+        y += lejos * (0.75 * fbm(x / 8.0, z / 10.0) - 0.2) * sm(1.5, 6.0, b)
+        if a < 2.3:
+            y += (self.duna[0] + self.duna[1] * fbm(s / 4.0, 3.3)) * (1 - max(0.0, a) / 2.3) ** 1.4
+        if abs(x) < 7.4 and self.paso[0] < z < self.paso[1]:
+            y = min(y, 0.0)
+        return y
+    def en (self, x, z):
+        s, o = self.L.so(x, z)
+        return self.alto(x, z, self.ancho(s) + o, -o, s)
+    def _b (self, i, w):
+        F = self.FIJAS
+        return F[i] if i < len(F) else 2.3 + (w - 2.3) * (i - len(F) + 1) / self.n
+    def arena (self, grupo, mat, ss, rect=None, largo=110.0):
+        """rect: (x0, x1, z0, z1) si la textura va en planta; si no, u de la orilla al borde y v cada `largo` metros."""
+        antes = None
+        for s in ss:
+            s = float(s); w = self.ancho(s)
+            fila = []
+            for i in range(len(self.FIJAS) + self.n):
+                b = self._b(i, w)
+                x, z = self.L.C(s, b - w)
+                uv = (min(0.999, max(0.001, (x - rect[0]) / (rect[1] - rect[0]))), min(0.999, max(0.001, 1 - (z - rect[2]) / (rect[3] - rect[2])))) if rect else (min(0.995, max(0.005, b / w)), s / largo)
+                fila.append((P(x, z, self.alto(x, z, b, w - b, s)), uv))
+            if antes:
+                for i in range(len(fila) - 1):
+                    q = [antes[i], antes[i + 1], fila[i + 1], fila[i]]
+                    cara(grupo, mat, [p for p, _ in q], uvs=[u for _, u in q], hacia=ARRIBA)
+            antes = fila
+        suave(grupo, mat)
+    def mar (self, grupo, mat, xs, zs, hondo=300.0):
+        """Una rejilla; la u es lo lejos que queda la orilla (1 = `hondo` metros)."""
+        def d (x, z):
+            s, o = self.L.so(x, z)
+            return max(0.0, -o - self.ancho(s))
+        t = [[(x, z, d(x, z)) for x in xs] for z in zs]
+        for j in range(len(zs) - 1):
+            for i in range(len(xs) - 1):
+                q = [t[j][i], t[j][i + 1], t[j + 1][i + 1], t[j + 1][i]]
+                cara(grupo, mat, [P(x, z, self.mar_y) for x, z, _ in q], uvs=[(min(0.995, k / hondo + 0.002), z / 240.0) for x, z, k in q], hacia=ARRIBA)
+    def rompiente (self, grupo, ss):
+        """La tira que anima el juego. El grupo, en `no_alumbran`: si no, tapa el sol en el horneado."""
+        mat = material('rompiente', color=(0.95, 0.98, 0.98), rug=0.5, alfa=0.98)
+        bs = [2.6, 1.9, 1.2, 0.6, 0.0, -2.0, -5.0, -9.0, -16.0]
+        antes = None
+        for s in ss:
+            s = float(s); w = self.ancho(s)
+            fila = []
+            for b in bs:
+                x, z = self.L.C(s, b - w)
+                fila.append((P(x, z, max(self.mar_y, self.alto(x, z, b, w - b, s)) + 0.07), ((2.6 - b) / 18.6, s / 10.0)))
+            if antes:
+                for i in range(len(bs) - 1):
+                    q = [antes[i], antes[i + 1], fila[i + 1], fila[i]]
+                    cara(grupo, mat, [p for p, _ in q], uvs=[u for _, u in q], hacia=ARRIBA)
+            antes = fila
+
+def tex_mar_vivo (paradas, prados=0.34, n=512):
+    """El mar por lo lejos que queda la orilla (u), con sus manchas de algas."""
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    u = xx / n
+    a = np.zeros((n, n, 3), np.float32)
+    v = np.clip(u + (H._manchas_fft(H.E.rng, n, 1.5) - 0.5) * 0.14 * np.clip(u * 9, 0, 1), 0, 1)
+    for (u0, c0), (u1, c1) in zip(paradas, paradas[1:]):
+        m = (v >= u0) & (v <= u1)
+        t = ((v - u0) / (u1 - u0))[..., None]
+        a = np.where(m[..., None], np.array(c0, np.float32) * (1 - t) + np.array(c1, np.float32) * t, a)
+    prado = np.clip((H._manchas_fft(H.E.rng, n, 1.25) - 0.6) * 5, 0, 1) * np.clip((u - 0.07) * 14, 0, 1) * np.clip((0.75 - u) * 4, 0, 1)
+    a *= (1 - prados * prado)[..., None]
+    return guardar('mar', np.clip(a, 0, 1), 88)
+
+def arena_base (h, w, fino, grueso, contraste=(0.42, 0.6), lado=512):
+    """Dos arenas a manchas, con sus nubes y su grano. `fino`, `grueso`: tonos 0xRRGGBB."""
+    a = a_manchas(tejar(foto('sand_01', lado, fino, contraste[0]), h, w), tejar(foto('coast_sand_01', lado, grueso, contraste[1]), h, w), max(3, h // 118), max(2, w // 146))
+    return desgaste(a)
+def mojar (a, b, tuerce, alga=(0.3, 0.23, 0.13), conchas=True):
+    """La marea sobre la arena: `b`, metros desde la orilla (matriz)."""
+    h, w = a.shape[:2]
+    moja = np.clip((3.0 + tuerce - b) / 1.1, 0, 1)
+    humeda = np.clip((5.2 + tuerce * 1.4 - b) / 2.4, 0, 1)
+    a *= (1 - 0.13 * humeda - 0.27 * moja)[..., None]
+    a[:] = a * (1 - 0.16 * moja[..., None]) + np.array((0.5, 0.47, 0.4), np.float32) * 0.16 * moja[..., None]
+    def raya (dist, ancho, fuerza, color, corte, celdas):
+        t = np.exp(-((b - dist - tuerce * 0.9) / ancho) ** 2) * (nube(h, w, *celdas) > corte) * fuerza
+        t = (t * (0.55 + 0.45 * H.E.rng.random((h, w)).astype(np.float32)))[..., None]
+        a[:] = a * (1 - t) + np.array(color, np.float32) * t
+    raya(3.5, 0.13, 0.7, alga, 0.5, (max(8, h // 7), max(8, w // 9)))
+    raya(4.2, 0.28, 0.5, [c * 1.2 for c in alga], 0.66, (max(8, h // 6), max(8, w // 8)))
+    if conchas:
+        raya(2.8, 0.2, 0.4, (0.94, 0.9, 0.82), 0.72, (max(8, h // 5), max(8, w // 6)))
+    return a
+def tex_playa_larga (fino, grueso, nombre='arena', largo=110.0, alga=(0.3, 0.23, 0.13)):
+    """El resto de la playa: u, de la orilla (0) al borde (1); v, `largo` metros (repite)."""
+    W, Hh = 512, 2048
+    b1 = np.clip(np.minimum(np.arange(Hh), np.arange(Hh)[::-1]) / 120, 0, 1).astype(np.float32)[:, None]
+    cicl = lambda cy, cx: nube(Hh, W, cy, cx) * b1 + 0.5 * (1 - b1)                       # iguales en las dos puntas, que repite
+    fina, gruesa = tejar(foto('sand_01', 128, fino, 0.4), Hh, W), tejar(foto('coast_sand_01', 128, grueso, 0.5), Hh, W)
+    m = np.clip((cicl(24, 6) - 0.42) * 3.2, 0, 1)[..., None]
+    a = fina * (1 - m) + gruesa * m
+    a *= (0.88 + 0.24 * cicl(13, 3))[..., None]
+    a *= (0.93 + 0.14 * cicl(80, 18))[..., None]
+    yy, xx = np.mgrid[0:Hh, 0:W].astype(np.float32)
+    b, s = xx / W * 20.0, yy / Hh * largo
+    mojar(a, b, (cicl(30, 3) - 0.5) * 1.6, alga)
+    for k, (c, w) in enumerate(((9.0, 0.5), (12.5, 0.8), (16.5, 0.6))):                    # los senderos pisados
+        d = np.abs(b - c - 1.5 * np.sin(s * 2 * np.pi / largo * (k + 2) + k))
+        a *= (1 - 0.1 * np.clip(1 - d / w, 0, 1) * (0.5 + nube(Hh, W, 240, 60)))[..., None]
+    huella = np.clip((nube(Hh, W, 420, 90) - 0.62) * 5, 0, 1) * np.clip((b - 4.5) / 2, 0, 1) * np.clip((cicl(18, 5) - 0.35) * 3, 0, 1)
+    a *= (1 - 0.2 * huella)[..., None]
+    return guardar(nombre, np.clip(a * 1.05, 0, 1), 86)
+
+# ==================================================================================
+# 5. COSAS DE LA CALLE (todas en grupos `vert`)
+# ==================================================================================
+def farol (grupo, x, z, y=0.0, alto=4.2, brazos=2, luz=None, giro=0.0):
+    mat = mt('v-hierro')
+    barra(grupo, mat, P(x, z, y), P(x, z, y + 0.5), 0.26); barra(grupo, mat, P(x, z, y + 0.5), P(x, z, y + alto), 0.11)
+    for k in range(brazos):
+        an = giro + 2 * math.pi * k / max(1, brazos)
+        x2, z2 = x + 0.5 * math.cos(an), z + 0.5 * math.sin(an)
+        barra(grupo, mat, P(x, z, y + alto - 0.3), P(x2, z2, y + alto), 0.06)
+        copa(grupo, luz or mt('v-blanco'), x2, z2, y + alto + 0.18, 0.22, 0.24, baila=0.0)
+def banco (grupo, x, z, giro=0.0, y=0.0, mat=None):
+    mat = mat or mt('v-madera')
+    m4 = en(x, z, y, giro)
+    for k in (-0.17, 0.0, 0.17):
+        cubo(grupo, mat, m4 @ V((k, 0, 0.44)), (0.13, 1.7, 0.06), giro)
+    for h in (0.62, 0.8):
+        cubo(grupo, mat, m4 @ V((0.28, 0, h)), (0.05, 1.7, 0.12), giro)
+    for sy in (-0.65, 0.65):
+        cubo(grupo, mt('v-hierro'), m4 @ V((0.03, sy, 0.22)), (0.44, 0.07, 0.44), giro)
+def maceta (grupo, x, z, y=0.0, r=0.4, planta='mata', mat=None):
+    """Un tiesto de barro con su planta: 'mata', 'flor', 'palma', 'agave'."""
+    torno(grupo, mat or mt('v-barro'), en(x, z, y), [(r * 0.66, 0), (r, r * 1.3), (r * 1.1, r * 1.35), (r * 1.1, r * 1.5), (r * 0.8, r * 1.45)], lados=9, tapas=(False, True))
+    h = y + r * 1.4
+    if planta == 'agave':
+        agave(grupo, x, z, h, r * 2.0)
+    elif planta == 'palma':
+        for i in range(9):
+            agave(grupo, x, z, h, r * 3.2, uno('palma', 3), 1) if i else agave(grupo, x, z, h, r * 3.4, uno('palma', 3), 9)
+    else:
+        mata(grupo, x, z, h, r * 1.2, [uno('mata-flor', 3)] if planta == 'flor' else None, 1)
+        if planta == 'flor':
+            mata(grupo, x, z, h - 0.1, r * 1.1, None, 1)
+def bidon (grupo, x, z, y=0.0, mat=None, tumbado=False):
+    m4 = en(x, z, y + (0.3 if tumbado else 0.0), random.random() * 6.28, (math.pi / 2, 0) if tumbado else (0, 0))
+    torno(grupo, mat or TELA(), m4, [(0.3, 0), (0.3, 0.28), (0.32, 0.3), (0.3, 0.32), (0.3, 0.6), (0.32, 0.62), (0.3, 0.64), (0.3, 0.9)], lados=10)
+def cajas (grupo, x, z, y=0.0, n=4, mat=None):
+    """Un montón de cajas de madera, cada una a su aire."""
+    mat = mat or mt('v-madera')
+    h = 0.0
+    for k in range(n):
+        t = random.uniform(0.45, 0.7)
+        if k and random.random() < 0.5:
+            cubo(grupo, mat, P(x + random.uniform(-0.1, 0.1), z + random.uniform(-0.1, 0.1), y + h + t / 2), (t, t, t), random.random() * 6.28); h += t
+        else:
+            cubo(grupo, mat, P(x + random.uniform(-0.9, 0.9), z + random.uniform(-0.9, 0.9), y + t / 2), (t, t * 1.2, t), random.random() * 6.28); h = max(h, t)
+def sacos (grupo, x, z, giro=0.0, y=0.0, n=4, filas=3, mat=None):
+    """Una barricada baja de sacos de arena."""
+    mat = mat or mt('v-tela-2')
+    for f in range(filas):
+        for k in range(n - f % 2):
+            u = (k - (n - 1 - f % 2) / 2) * 0.62 + random.uniform(-0.04, 0.04)
+            elipsoide(grupo, mat, en(x + u * math.cos(giro), z - u * math.sin(giro), y + 0.13 + f * 0.22, giro + random.uniform(-0.12, 0.12)), (0.36, 0.2, 0.14))
+def sombrilla (grupo, x, z, y=0.0, tela=None, caida=(0.0, 0.0), otra=None, r=1.25, alto=2.2):
+    m4 = en(x, z, y, 0.0, caida)
+    tela, otra = tela or TELA(), otra or mt('v-tela-2')
+    barra(grupo, mt('v-blanco'), m4 @ V((0, 0, -0.1)), m4 @ V((0, 0, alto + 0.05)), 0.06)
+    for i in range(8):
+        a0, a1 = i / 8 * 6.283, (i + 1) / 8 * 6.283
+        p = lambda r_, an, h: m4 @ V((r_ * math.cos(an), r_ * math.sin(an), h))
+        cara(grupo, tela if i % 2 else otra, [p(0, 0, alto), p(r, a0, alto - 0.4), p(r * 0.94, (a0 + a1) / 2, alto - 0.53), p(r, a1, alto - 0.4)], hacia=m4.to_3x3() @ V((0, 0, 1)))
+def puesto (grupo, x, z, giro=0.0, y=0.0, tela=None, frutas=True):
+    """Un puesto de mercado: mesa con género y su toldo a rayas, que se mece con el viento."""
+    m4 = en(x, z, y, giro)
+    q = lambda a, b, c: m4 @ V((a, b, c))
+    tela, otra = tela or TELA(), mt('v-tela-2')
+    for sx in (-0.75, 0.75):
+        for sy in (-1.2, 1.2):
+            barra(grupo, mt('v-madera'), q(sx, sy, 0), q(sx, sy, 2.1 if sx < 0 else 2.5), 0.08)
+    cubo(grupo, mt('v-madera'), q(0, 0, 0.78), (1.3, 2.5, 0.08), giro)
+    cara(grupo, random.choice((tela, otra)), [q(-0.66, -1.25, 0.8), q(-0.66, 1.25, 0.8), q(-0.68, 1.25, 0.1), q(-0.68, -1.25, 0.1)], hacia=m4.to_3x3() @ V((-1, 0, 0)))
+    n = 7
+    for i in range(n):
+        a0, a1 = -1.4 + 2.8 * i / n, -1.4 + 2.8 * (i + 1) / n
+        cara(grupo, tela if i % 2 else otra, [q(-1.15, a0, 1.95), q(-1.15, a1, 1.95), q(0.85, a1, 2.6), q(0.85, a0, 2.6)], hacia=ARRIBA)
+        cara(grupo, tela if i % 2 else otra, [q(-1.15, a0, 1.95), q(-1.15, a1, 1.95), q(-1.16, (a0 + a1) / 2, 1.68)], hacia=m4.to_3x3() @ V((-1, 0, 0)))
+    if frutas:
+        for k in range(5):
+            mat = TELA()
+            b = -1.0 + k * 0.5
+            cubo(grupo, mt('v-madera'), q(0, b, 0.88), (1.0, 0.42, 0.12), giro)
+            for _ in range(5):
+                elipsoide(grupo, mat, M.Translation(q(random.uniform(-0.4, 0.4), b + random.uniform(-0.14, 0.14), 0.98)), (0.11, 0.11, 0.1))
+def mesa (grupo, x, z, y=0.0, sillas=2, tela=None, caida=False):
+    """Una mesa de terraza con sus sillas (alguna, por el suelo)."""
+    tela = tela or TELA()
+    torno(grupo, mt('v-blanco'), en(x, z, y), [(0.24, 0), (0.05, 0.04), (0.05, 0.7), (0.42, 0.72), (0.42, 0.76)], lados=10, tapas=(False, True))
+    g0 = random.random() * 6.28
+    for k in range(sillas):
+        an = g0 + 2 * math.pi * k / sillas + random.uniform(-0.3, 0.3)
+        tumba = caida and k == 0
+        m4 = en(x + 0.85 * math.cos(an), z + 0.85 * math.sin(an), y + (0.22 if tumba else 0), -an, (1.5, 0) if tumba else (0, 0))
+        q = lambda a, b, c: m4 @ V((a, b, c))
+        for sx in (-0.18, 0.18):
+            for sy in (-0.18, 0.18):
+                barra(grupo, mt('v-hierro'), q(sx, sy, 0), q(sx, sy, 0.45 if sx < 0 else 0.88), 0.035)
+        cara(grupo, tela, [q(-0.2, -0.2, 0.46), q(0.2, -0.2, 0.46), q(0.2, 0.2, 0.46), q(-0.2, 0.2, 0.46)], hacia=m4.to_3x3() @ V((0, 0, 1)))
+        cara(grupo, tela, [q(0.2, -0.2, 0.6), q(0.2, 0.2, 0.6), q(0.22, 0.2, 0.9), q(0.22, -0.2, 0.9)], hacia=m4.to_3x3() @ V((-1, 0, 0)))
+        cara(grupo, tela, [q(0.22, -0.2, 0.6), q(0.22, 0.2, 0.6), q(0.24, 0.2, 0.9), q(0.24, -0.2, 0.9)], hacia=m4.to_3x3() @ V((1, 0, 0)))
+def coche_vivo (grupo, x, z, giro, y=0.0, chapa=None, luna=None, quemado=False, taxi=None, furgon=False, vuelco=(0.0, 0.0)):
+    """Un coche con capó, cabina que se estrecha, ruedas y faros (unas 60 caras)."""
+    m4 = en(x, z, y, giro, vuelco)
+    q = lambda a, b, c: m4 @ V((a, b, c))
+    r3 = m4.to_3x3()
+    chapa = mt('v-quemado') if quemado else (chapa or TELA())
+    luna = mt('v-hueco') if quemado else (luna or mt('v-hierro'))
+    L, W, h1, h2 = (2.4, 0.95, 1.05, 2.05) if furgon else (2.1, 0.88, 0.78, 1.36)
+    cab = [(-L * 0.72, h1), (-L * 0.56 if not furgon else -L * 0.95, h2), (L * 0.22 if not furgon else L * 0.5, h2), (L * 0.52 if not furgon else L * 0.72, h1)]
+    perfil = [(-L, 0.28), (-L, h1 * 0.94), (-L * 0.9, h1), (L * 0.6, h1), (L * 0.95, h1 * 0.84), (L, 0.5), (L * 0.96, 0.28)]
+    for lado in (-1, 1):
+        cara(grupo, chapa, [q(lado * W, b, c) for b, c in perfil], hacia=r3 @ V((lado, 0, 0)))
+        cara(grupo, luna, [q(lado * (W if c == h1 else W * 0.82), b, c) for b, c in cab], hacia=r3 @ V((lado, 0, 0.3)))
+        for b in (-L * 0.62, L * 0.62):
+            torno(grupo, mt('v-hueco'), m4 @ M.Translation(V((lado * (W - 0.12), b, 0.32))) @ M.Rotation(math.pi / 2, 4, 'Y'), [(0.32, -0.12), (0.32, 0.14)], lados=10)
+            torno(grupo, mt('v-gris'), m4 @ M.Translation(V((lado * (W + 0.03), b, 0.32))) @ M.Rotation(math.pi / 2, 4, 'Y'), [(0.17, -0.02), (0.17, 0.02)], lados=7)
+    for (b0, c0), (b1, c1) in zip(perfil, perfil[1:]):
+        n = V((0, -(c1 - c0), b1 - b0)) if b1 >= b0 else V((0, 1, 0.2))
+        cara(grupo, chapa, [q(-W, b0, c0), q(W, b0, c0), q(W, b1, c1), q(-W, b1, c1)], hacia=r3 @ (V((0, 0, 1)) + V((0, 1 if b0 > 0 else -1, 0)) * (2 if abs(b1 - b0) < 0.2 else 0.1)))
+    wa = lambda c: W if c == h1 else W * 0.82
+    for i, ((b0, c0), (b1, c1)) in enumerate(zip(cab, cab[1:])):
+        cara(grupo, chapa if i == 1 else luna, [q(-wa(c0), b0, c0), q(wa(c0), b0, c0), q(wa(c1), b1, c1), q(-wa(c1), b1, c1)], hacia=r3 @ V((0, (-1, 0, 1)[i], 0.6)))
+    if not quemado:
+        for lado in (-1, 1):
+            cubo(grupo, mt('v-blanco'), q(lado * W * 0.7, L * 0.985, 0.6), (0.28, 0.05, 0.15), giro)
+            cubo(grupo, mt('v-tela-5'), q(lado * W * 0.75, -L * 1.0, 0.66), (0.24, 0.05, 0.14), giro)
+    if taxi:
+        cubo(grupo, taxi, q(0, -L * 0.15, h2 + 0.08), (0.5, 0.2, 0.15), giro)
+def bandera_tela (grupo, m0, alto, franjas, vertical=False, ancho=1.8, caida=1.1, nombre='v-bandera'):
+    """Una bandera a franjas (colores lineales) en la punta de un palo que ya existe, meciéndose.
+    `m0`: matriz del pie del palo."""
+    q = lambda a, b, c: m0 @ V((a, b, c))
+    n = len(franjas)
+    for i, c in enumerate(franjas):
+        clave = f'{nombre}-{i}'
+        mat = H.mats.get(clave) or mecer(material(clave, color=c, rug=0.9), 0.45)
+        for k in range(4):
+            if vertical and not (i / n <= (k + 0.5) / 4 < (i + 1) / n):
+                continue
+            x0, x1 = ancho * k / 4, ancho * (k + 1) / 4
+            y1, y0 = (alto, alto - caida) if vertical else (alto - caida * i / n, alto - caida * (i + 1) / n)
+            o0, o1 = 0.1 * math.sin(k * 1.4), 0.1 * math.sin((k + 1) * 1.4)
+            pts = [q(x0, o0, y0), q(x1, o1, y0), q(x1, o1, y1), q(x0, o0, y1)]
+            cara(grupo, mat, pts, hacia=m0.to_3x3() @ V((0, -1, 0)))
+            cara(grupo, mat, [p + m0.to_3x3() @ V((0, 0.02, 0)) for p in pts], hacia=m0.to_3x3() @ V((0, 1, 0)))
+def guirnalda (grupo, a, b, cae=0.8, n=9, cada=None, colores=None):
+    """Un cable que cuelga de `a` a `b` (puntos de Blender) con banderines de colores."""
+    pts = [a.lerp(b, i / n) - V((0, 0, cae * 4 * (i / n) * (1 - i / n))) for i in range(n + 1)]
+    for p, q in zip(pts, pts[1:]):
+        barra(grupo, mt('v-hierro'), p, q, 0.03)
+        d = (q - p) * 0.4
+        m = (p + q) / 2
+        mat = random.choice(colores) if colores else TELA()
+        nrm = V((-d.y, d.x, 0)); nrm = nrm.normalized() if nrm.length > 1e-4 else V((1, 0, 0))
+        for sg in (1, -1):
+            cara(grupo, mat, [m - d, m + d, m - V((0, 0, 0.5))], hacia=nrm * sg)
+def escombro (grupo, mats_, x, z, r, n=10, y=0.0, tam=(0.15, 0.5)):
+    """Cascotes en corro, los gordos en medio."""
+    for _ in range(n):
+        an, d = random.random() * 6.28, r * random.random() ** 0.7
+        t = random.uniform(*tam) * (1.25 - 0.6 * d / r)
+        roca(grupo, random.choice(mats_), x + d * math.cos(an), z + d * math.sin(an), y + t * 0.2, t, 0.75, 1.4)

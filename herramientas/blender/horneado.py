@@ -783,16 +783,15 @@ def aligerar (o, caras):
 
 def comprobar_paso (grupos, salvo=(), ancho=7.4, z_lejos=-60, z_cerca=5):
     """Nada macizo donde andan los bichos."""
-    malos = set()
+    malos = {}
     for (grupo, nombre), (bm, _, _) in lotes.items():
         if grupo not in grupos or nombre in salvo:
             continue
         for v in bm.verts:
             if abs(v.co.x) < ancho and z_lejos < -v.co.y < z_cerca and 0.35 < v.co.z < 4:
-                malos.add(nombre)
-                break
+                malos.setdefault(nombre, f'{nombre} ({v.co.x:.1f}, {-v.co.y:.1f}, alto {v.co.z:.1f})')     # dónde: si no, a adivinar
     if malos:
-        raise SystemExit('PASO OCUPADO: ' + ', '.join(sorted(malos)))
+        raise SystemExit('PASO OCUPADO: ' + ', '.join(sorted(malos.values())))
 
 # ==================================================================================
 # PIEDRA CON OFICIO (06/10): fotos mezcladas, piezas de torno y sillares

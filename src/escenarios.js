@@ -884,9 +884,10 @@ function puntaCanaBavaro () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
-    baseX: 12.6,
-    baseZ: -44
+    lejos: 700,
+    baseX: -12.6,
+    baseZ: -44,
+    agua: { claro: 0xbdeee6, filo: 0.1 }
   })
   return g
 }

@@ -2424,8 +2424,8 @@ const CDMX_PLANOS = [
 // Punta Cana (10/10): la playa desde el agua, con el muelle negro entrando en la
 // arena y el palmeral detrás; la cámara cruza la orilla y sube a su sitio.
 const PUNTACANA_PLANOS = [
-  { k: 0, pos: [-90, 12, 20], mira: [10, 2, -70] },
-  { k: 0.3, pos: [-60, 30, 80], mira: [4, 2, -60] },
+  { k: 0, pos: [-50, 7, -6], mira: [16, 5, -58] },
+  { k: 0.3, pos: [-46, 20, 48], mira: [6, 3, -58] },
   { k: 0.56, pos: [-14, 40, 100], mira: [0, 3, -60] },
   { k: 0.76, pos: [3, 36, 78], mira: [0, 4, -58] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
