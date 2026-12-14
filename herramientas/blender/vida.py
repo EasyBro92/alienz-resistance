@@ -1167,7 +1167,7 @@ def ruina_muro (grupo, mats_, x0, x1, z0, z1, h, paso=5.0, baja=(0.45, 1.08), ba
         t = (i + 0.5) / n
         k = baja[0] + (baja[1] - baja[0]) * min(1, max(0, 1.5 * vn(f + i * 0.45, f) - 0.2))
         cx, cz = (x0 + (x1 - x0) * t, (z0 + z1) / 2) if en_x else ((x0 + x1) / 2, z0 + (z1 - z0) * t)
-        tam = (abs(x1 - x0) / n * 1.03, abs(z1 - z0), h * k) if en_x else (abs(x1 - x0), abs(z1 - z0) / n * 1.03, h * k)
+        tam = (abs(x1 - x0) / n * 0.985, abs(z1 - z0), h * k) if en_x else (abs(x1 - x0), abs(z1 - z0) / n * 0.985, h * k)
         bloque(grupo, random.choice(mats_), en(cx + random.gauss(0, 0.05), cz + random.gauss(0, 0.05), y, random.gauss(0, 0.012)), tam, baldosa=baldosa, mella=mella)
 def andamio (grupo, x, z, ancho, alto, giro=0.0, y=0.0, hondo=1.3):
     """Un andamio de obra con sus tablones."""
