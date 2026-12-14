@@ -145,6 +145,7 @@ while z > Z_FIN:
     z -= random.uniform(1.5, 2.1)
 rect('EP', MAR, BALA + 0.5, 1700, -900, 1400, MAR_Y, baldosa=26.0)
 
+@vivo('flota')
 def barca (grupo, x, z, giro, largo=4.6):
     """Un gozzo: casco de dos puntas, borda y bancada."""
     c, s = math.cos(giro), math.sin(giro)

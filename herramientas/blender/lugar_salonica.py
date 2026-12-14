@@ -434,6 +434,7 @@ for z in np.arange(9.0, Z_FIN, -22.0):
     cubo('EV', BLANCO, P(CALLE0 - 1.7, z, 8.32), (0.7, 0.3, 0.14))
 
 # --- las barcas amarradas y la goleta de los paseos ----------------------------------------------
+@vivo('flota')
 def barca (grupo, x, z, giro, largo=4.6):
     """Una barca de pesca: casco de dos puntas, borda y bancada."""
     c, s = math.cos(giro), math.sin(giro)
@@ -453,6 +454,7 @@ for z in (-17.0, -29.0, -40.5):
     g = barca('EV', 10.1 + random.uniform(0, 0.4), z, math.pi / 2 + random.uniform(-0.08, 0.08))
     barra('EV', CABO, g(1.6, 0.4, MAR_Y + 0.5), P(8.2, z - 1.2, 0.3), 0.04)
 
+@vivo('flota')
 def goleta (grupo, x, z_popa, largo=16.0, manga=4.6):
     """El barco de madera de los paseos por el golfo, amarrado de costado: casco
     negro con su franja ocre, dos palos con las velas aferradas y el bauprés."""

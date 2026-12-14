@@ -317,6 +317,7 @@ mesa('EV', 11.0, -8.0, 0.0, 3); sombrilla('EV', 11.0, -8.0, 0.0, TELA(), (0.15, 
 moto('EV', 10.0, -19.0, 0.6); moto('EV', 10.2, -19.9, 0.5); moto('EV', -8.7, -24.0, 0.9, 0.0, None, True); moto('EV', 10.2, -61.0, 2.2, 0.0, None, True)
 coche_vivo('EV', 12.0, -24.6, 0.5, 0.0, mt('v-tela-3')); coche_vivo('EV', 11.6, -68.0, -0.5, 0.0, quemado=True)
 sacos('EV', -8.5, 2.2, 1.5, 0.0, 3); sacos('EV', 8.9, 1.2, 1.6); bidon('EV', -8.6, -44.0); bidon('EV', -8.7, -45.1, 0.0, None, True); cajas('EV', -8.7, -52.0, 0.0, 3)
+@vivo('flota')
 def yola (grupo, x, z, giro, y=MAR_Y, largo=5.6, mat=None):
     """La yola de pescar: casco de colores con su banda blanca y las bancadas."""
     m4 = en(x, z, y, giro); q = lambda a, b, c: m4 @ V((a, b, c)); mat = mat or TELA(); n = 9

@@ -1885,13 +1885,33 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
       transformed.z += position.y * ladea * 0.6;
       mece = 0.0;
     }
-    // Banderas, toldos y velas hacen ondas: cuanto más se mece un punto, más corta es la
-    // onda que lo mueve.
-    float tela = (1.0 - planta) * mece * mece * 0.8 * (0.5 + 0.7 * racha);
-    float f = uT * 3.6 - (position.x + position.z) * (0.25 + 2.2 * mece * mece) + position.y * 0.3;
-    transformed.x += sin(f) * tela * 0.6;
-    transformed.z += cos(f * 0.83) * tela;
-    transformed.y += sin(f * 1.31) * tela * 0.25;
+    // Lo que cuelga de un cable (farolillos, guirnaldas, papel picado) se balancea de lado,
+    // entero; a ras de suelo no, que está apoyado. Los hielos, bajo cero, derivan despacio.
+    if (mece > 0.105 && mece < 0.14) {
+      float hielo = step(position.y, 0.0);
+      float va2 = uT * mix(1.9, 0.45, hielo) + position.x * 0.33 + position.z * 0.41;
+      float tanto = mix(smoothstep(0.6, 2.2, position.y) * 0.13 * (0.4 + racha), 0.22, hielo);
+      transformed.x += sin(va2) * tanto;
+      transformed.z += cos(va2 * 0.8 + 1.0) * tanto * 0.8;
+      mece = 0.0;
+    }
+    // Las lonas (toldos, sombrillas, velas recogidas) están tensas: se hinchan y se aflojan.
+    if (mece > 0.14 && mece < 0.27) {
+      float hincha = sin(uT * 2.6 - position.x * 1.1 - position.z * 0.9) + 0.5 * sin(uT * 4.3 + position.x * 2.3 - position.z * 1.7);
+      transformed.y += hincha * 0.05 * (0.3 + racha);
+      transformed.x += hincha * 0.03 * (0.3 + racha);
+      mece = 0.0;
+    }
+    // Las banderas: de 0,7 junto al palo a 1 en la punta. La onda sale del palo y crece, y
+    // con la racha floja caen un poco.
+    float punta = clamp((mece - 0.7) / 0.3, 0.0, 1.0);
+    if (punta > 0.0) {
+      float f = uT * 5.2 - punta * 7.5 + position.x * 0.2 + position.z * 0.2;
+      float ala = punta * (0.45 + 0.65 * racha);
+      transformed.z += sin(f) * ala * 0.3;
+      transformed.x += cos(f * 0.9) * ala * 0.2;
+      transformed.y += sin(f * 0.8 + 1.0) * ala * 0.1 - punta * punta * 0.35 * (1.0 - clamp(racha, 0.0, 1.0));
+    }
   }
 #endif`)
     }
@@ -1989,7 +2009,8 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
           opacity: viejo.opacity,
           depthWrite: !viejo.transparent,
           side: viejo.side,
-          vertexColors: nombre === 'vert',
+          // (Fuera de `vert`, un color con alfa es que ahí hay algo que se mueve.)
+          vertexColors: nombre === 'vert' || o.geometry.attributes.color?.itemSize === 4,
           // La cúpula del cielo no se va con la bruma, ni tapa nada.
           fog: !/^cielo/.test(viejo.name)
         })

@@ -319,6 +319,7 @@ for cx in (-4.8, 4.8):
     barcaza(cx, Z_MAR)
 barcaza(-22.0, Z_MAR - 26.0, 16.0, 8.0)                                              # otra llegando
 
+@vivo('flota')
 def lancha (grupo, x, z, giro, largo=11.0):
     """La lancha de Elefanta: casco de madera de dos puntas, toldo corrido y su banderita."""
     c, s = math.cos(giro), math.sin(giro)

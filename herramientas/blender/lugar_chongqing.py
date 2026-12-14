@@ -288,6 +288,7 @@ while z > ZH + 4:
 # ==================================================================================
 # 3. LOS PUESTOS DE LA DERECHA Y LA BASE ALIEN
 # ==================================================================================
+@vivo('cuelga')
 def farolillo (x, z, y, r=0.3):
     torno('EP', FAROL, en(x, z, y), [(r * 0.45, 0.0), (r, r * 0.5), (r, r * 1.0), (r * 0.45, r * 1.5)], lados=8, tapas=(False, False))
 def puesto (x, z, largo=5.0):
@@ -317,6 +318,7 @@ for i in range(28):
 # estaba vacío. Ahora: ristras de farolillos rojos entre farolas, mesas de hotpot
 # con sus taburetes de plástico y, al fondo a la derecha, la puerta china de la
 # calle de los puestos, con su letrero encendido.
+@vivo('cuelga')
 def ristra (x, z0, z1, y0=4.3, cae=0.6):
     pasos = max(2, int(abs(z1 - z0) / 1.3))
     prev = None
@@ -491,6 +493,7 @@ for s in (-1, 1):                                                               
 barra('CP', NEON[2], T_ + V((0, 0, 70)), T_ + V((0, 0, 110)), 1.6)
 for k in range(6): cubo('T', CLARO, A_ + e_ * (34 + k * 17) - V((0, 0, 4.2)), (16.4, 3.0, 3.4), g_); cubo('CP', TREN, A_ + e_ * (34 + k * 17) - V((0, 0, 3.8)), (15.4, 3.1, 1.2), g_)
 # Los barcos de paseo, hechos un farol.
+@vivo('flota')
 def crucero (x, z, giro, largo=34.0):
     m = en(x, z, RIO_Y, giro)
     for (w0, y0, l0), (w1, y1, l1) in (((3.4, 0.0, 0.9), (4.2, 2.2, 1.0)),):

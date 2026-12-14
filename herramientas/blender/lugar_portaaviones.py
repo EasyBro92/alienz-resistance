@@ -570,6 +570,7 @@ barra('FV', BLANCO_M, P(LX + 66, LZ + 20, MAR + 3.0), P(LX + 66, LZ + 20, MAR + 
 bandera(LX + 65.5, LZ + 20, MAR + 19.0, 10.0, 6.0, grupo='FV')
 
 # --- lo que navega ------------------------------------------------------------------------------------
+@vivo('flota')
 def velero (x, z, giro, tam=1.0):
     m = en(x, z, MAR, giro)
     bm, _, _ = H.lote('FV', BLANCO_M)

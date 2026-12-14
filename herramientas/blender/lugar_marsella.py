@@ -449,6 +449,7 @@ for z in np.arange(20.0, Z_ATRAS, -5.0):
     cubo('EV', METAL, P(ORILLA + 0.3, z, 0.25), (0.34, 0.34, 0.5))                                # bolardo
 
 # --- los barcos: veleros y lanchas amarrados de popa, entre pantalanes --------------------
+@vivo('flota')
 def barco_fino (grupo, xp, z, largo, rumbo=-1, quemado=False):
     """El barco de cerca, el que se ve jugando (Isidro: «¿podrías detallar más
     las barcas?»): casco en V con la borda que sube hacia la proa, fondo de
@@ -543,6 +544,7 @@ def barco_fino (grupo, xp, z, largo, rumbo=-1, quemado=False):
         cubo(grupo, NEGRO_BARCO, P(X(-0.035), z, AGUA_Y + 0.75), (0.45, 0.55, 0.95))     # el motor
         cubo(grupo, CUBIERTA, P(X(-0.02), z, AGUA_Y + 0.2), (0.35, semi(0) * 1.6, 0.08))  # la plataforma de baño
 
+@vivo('flota')
 def barco (grupo, x_popa, z, largo, rumbo=-1, quemado=False):
     """Un barco amarrado: la popa en x_popa y la proa hacia `rumbo` (±x). Los de
     cerca, con detalle (`barco_fino`); los del vuelo, en cuatro caras."""
@@ -591,6 +593,7 @@ def pantalan (grupo, x0, x1, z, grupo_barcos=None):
                 barco_lado(grupo_barcos or grupo, xp, z, lado, largo)
         k += 1
 
+@vivo('flota')
 def barco_lado (grupo, x, z_pantalan, lado, largo):
     """Barco amarrado de popa al pantalán: perpendicular a él (a lo largo de z)."""
     # Se construye girado: popa junto al pantalán, proa hacia ±z. Reutiliza

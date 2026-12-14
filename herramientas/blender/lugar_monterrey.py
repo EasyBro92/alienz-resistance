@@ -320,6 +320,7 @@ BLANCO_C = material('blanco-carrito', color=(0.82, 0.82, 0.8), rug=0.6)
 ELOTE = material('brillo-elote', color=(1.0, 0.78, 0.2), emite=0.5)
 SOMBRILLA = [material(f'brillo-sombrilla-{i}', color=c, emite=0.45) for i, c in enumerate([(0.9, 0.15, 0.1), (0.1, 0.5, 0.9)])]
 BANDERA_MX = [material(f'brillo-mx-{i}', color=c, emite=0.5) for i, c in enumerate([(0.0, 0.42, 0.22), (0.95, 0.95, 0.92), (0.8, 0.07, 0.12)])]
+@vivo('cuelga')
 def papel_picado (x0, x1, z, y0=4.6, cae=0.5):
     barra('EV', CUERDA, P(x0, z, y0), P((x0 + x1) / 2, z, y0 - cae), 0.025)
     barra('EV', CUERDA, P((x0 + x1) / 2, z, y0 - cae), P(x1, z, y0), 0.025)

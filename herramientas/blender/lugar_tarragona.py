@@ -393,7 +393,7 @@ TABLA = material('tabla', de_polyhaven('plywood', 256, 0x9c8562, 0.8), rug=0.95)
 TEJA = material('teja', de_polyhaven('ceramic_roof_01', 256, 0xb5704a, 0.9), rug=0.95)
 AZOTEA = material('azotea', tex_azotea((0.62, 0.56, 0.48)))
 LETRERO = material('letrero', tex_letrero(), rug=0.8)
-TOLDO = mecer(material('toldo', tex_toldo(), rug=0.9), 0.22)
+TOLDO = mecer(material('toldo', tex_toldo(), rug=0.9), 0.2)
 TREN = material('tren', tex_tren(), rug=0.6)
 FACHADAS = [material(f'f-{i}', tex_postigos(f'casa-{i}', c, p)) for i, (c, p) in enumerate([
     ((0.86, 0.74, 0.54), (0.3, 0.4, 0.3)), ((0.9, 0.82, 0.68), (0.4, 0.26, 0.16)), ((0.82, 0.62, 0.44), (0.36, 0.42, 0.44)), ((0.92, 0.88, 0.8), (0.5, 0.34, 0.22)), ((0.78, 0.5, 0.38), (0.22, 0.34, 0.26)), ((0.9, 0.78, 0.5), (0.28, 0.3, 0.36))])]
@@ -410,8 +410,8 @@ AZUL = material('azul', color=(0.03, 0.2, 0.36), rug=0.7)
 MADERA = material('madera', color=(0.22, 0.13, 0.07), rug=0.9)
 QUEMADO = material('quemado', color=(0.018, 0.016, 0.015), rug=1.0)
 TELAS = [material(f'tela-{i}', color=c, rug=0.9) for i, c in enumerate([(0.74, 0.22, 0.04), (0.03, 0.24, 0.42), (0.78, 0.72, 0.56), (0.72, 0.5, 0.06), (0.06, 0.36, 0.3)])]
-VELA = mecer(material('vela', color=(0.86, 0.84, 0.78), rug=0.9), 0.14)
-BANDERA = mecer(material('bandera', color=(0.8, 0.55, 0.03), rug=0.9), 0.7)
+VELA = mecer(material('vela', color=(0.86, 0.84, 0.78), rug=0.9), 0.2)
+BANDERA = material('bandera', color=(0.8, 0.55, 0.03), rug=0.9)
 TRONCO = material('tronco', color=(0.17, 0.11, 0.07), rug=1.0)
 TRONCO_P = material('tronco-palmera', color=(0.27, 0.19, 0.12), rug=1.0)
 PALMA = [material(f'palma-{i}', color=c, rug=1.0) for i, c in enumerate([(0.07, 0.17, 0.04), (0.1, 0.2, 0.05), (0.14, 0.22, 0.07)])]
@@ -819,6 +819,7 @@ for s in (11.0, 25.5, 48.5, 62.0, 80.0, 94.0):                                  
     mata('EV', *C(s, 2.9), PASEO_Y + 0.5, random.uniform(0.6, 1.0), [MATAS[2], FLOR[1], MATAS[1]])
 
 # --- lo que hay en la orilla --------------------------------------------------------
+@vivo('flota')
 def pati (x, z, giro):
     """El patí català: dos cascos finos, los bancos y la vela, sin timón. Nació en estas playas."""
     m4 = en(x, z, -0.2, giro, (0.0, 0.07))
@@ -840,7 +841,6 @@ def pati (x, z, giro):
         cara('EV', VELA if i == 0 else TELAS[0], pts, hacia=V((1, 0, 0)))
         cara('EV', VELA if i == 0 else TELAS[0], [p + V((-0.02, 0, 0)) for p in pts], hacia=V((-1, 0, 0)))
 pati(-9.9, -30.5, 0.5)
-H.flota(-9.9, -30.5, 3.4)
 def llagut (x, z, giro, vuelco, y, pintura):
     """La barca de pesca de toda la vida, de madera, varada de costado."""
     m4 = en(x, z, y, giro, vuelco)
@@ -1306,6 +1306,7 @@ def barco (x, z, largo, g, casco, alto=7.0):
         caja_g(random.choice((ROJO, AZUL, TELAS[2])), *f(-largo * 0.22 + k * largo * 0.12, 0), alto, alto + random.choice((3, 5, 8)), largo * 0.1, w * 1.6, g)
 barco(-300, DIQUE(-300) + 30, 120, DG, AZUL)
 barco(-760, -60, 170, 0.5, QUEMADO, 10); barco(-980, -420, 190, -0.3, ROJO, 10); barco(-900, 380, 150, 0.2, AZUL, 9)    # los que esperan fondeados
+@vivo('flota')
 def velero (x, z, g, tam=1.0):
     c_, s_ = math.cos(g), math.sin(g)
     f = lambda a_, b: (x + (a_ * c_ - b * s_) * tam, z + (a_ * s_ + b * c_) * tam)
@@ -1317,7 +1318,6 @@ def velero (x, z, g, tam=1.0):
         cara('T', TELAS[2], [P(*f(4.6, 0), 1.2), P(*f(1.0, -0.6), 1.6), tope - V((0, 0, 2 * tam))], hacia=V((s_ * sg, c_ * sg, 0)))
 for x, z, g in ((-150, -150, 0.4), (-210, -40, 2.2), (-120, 90, 1.0), (-330, -210, 0.2), (-96, -235, 2.6), (-260, 170, 0.8)):
     velero(x, z, g, random.uniform(0.8, 1.2))
-    H.flota(x, z, 8)
 torno('T', BLANCO, en(-594, DIQUE(-594), 2), [(4, 0), (2.6, 18), (3.4, 18.2), (3.4, 19), (1.6, 19), (1.6, 22), (0, 24)], lados=10, tapas=(False, False))
 # El llano pasado el puerto, la costa que sigue y los montes de Prades.
 cara('CP', material('llano', color=(0.3, 0.32, 0.22), rug=1.0), [P(-100, -380, -0.1), P(1500, -300, -0.1), P(1500, -1900, -0.1), P(-620, -1700, -0.1)], hacia=ARRIBA)

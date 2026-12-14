@@ -372,6 +372,7 @@ for _ in range(70):                                                             
     if vn(x / 26.0, z / 26.0) < 0.45 or (x > 0 and x < 24 and abs(z - BASE[1]) < 9):
         continue
     hojas_agua('T', x, z, AGUA + 0.05, random.uniform(2.0, 4.6), LILA, 13)
+@vivo('flota')
 def canoa (grupo, x, z, giro, largo=5.2, vela=False):
     c, s = math.cos(giro), math.sin(giro)
     g = lambda dx, dz, y: P(x + dx * c - dz * s, z + dx * s + dz * c, y)

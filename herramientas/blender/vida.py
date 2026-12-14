@@ -615,6 +615,7 @@ def sacos (grupo, x, z, giro=0.0, y=0.0, n=4, filas=3, mat=None):
         for k in range(n - f % 2):
             u = (k - (n - 1 - f % 2) / 2) * 0.62 + random.uniform(-0.04, 0.04)
             elipsoide(grupo, mat, en(x + u * math.cos(giro), z - u * math.sin(giro), y + 0.13 + f * 0.22, giro + random.uniform(-0.12, 0.12)), (0.36, 0.2, 0.14))
+@vivo('tela', r'^(v-tela|v-blanco|toldo)')
 def sombrilla (grupo, x, z, y=0.0, tela=None, caida=(0.0, 0.0), otra=None, r=1.25, alto=2.2):
     m4 = en(x, z, y, 0.0, caida)
     tela, otra = tela or TELA(), otra or mt('v-tela-2')
@@ -623,6 +624,7 @@ def sombrilla (grupo, x, z, y=0.0, tela=None, caida=(0.0, 0.0), otra=None, r=1.2
         a0, a1 = i / 8 * 6.283, (i + 1) / 8 * 6.283
         p = lambda r_, an, h: m4 @ V((r_ * math.cos(an), r_ * math.sin(an), h))
         cara(grupo, tela if i % 2 else otra, [p(0, 0, alto), p(r, a0, alto - 0.4), p(r * 0.94, (a0 + a1) / 2, alto - 0.53), p(r, a1, alto - 0.4)], hacia=m4.to_3x3() @ V((0, 0, 1)))
+@vivo('tela', r'^v-tela')
 def puesto (grupo, x, z, giro=0.0, y=0.0, tela=None, frutas=True):
     """Un puesto de mercado: mesa con género y su toldo a rayas, que se mece con el viento."""
     m4 = en(x, z, y, giro)
@@ -696,7 +698,7 @@ def bandera_tela (grupo, m0, alto, franjas, vertical=False, ancho=1.8, caida=1.1
     n = len(franjas)
     for i, c in enumerate(franjas):
         clave = f'{nombre}-{i}'
-        mat = H.mats.get(clave) or mecer(material(clave, color=c, rug=0.9), 0.45)
+        mat = H.mats.get(clave) or material(clave, color=c, rug=0.9)
         for k in range(4):
             if vertical and not (i / n <= (k + 0.5) / 4 < (i + 1) / n):
                 continue
@@ -706,6 +708,7 @@ def bandera_tela (grupo, m0, alto, franjas, vertical=False, ancho=1.8, caida=1.1
             pts = [q(x0, o0, y0), q(x1, o1, y0), q(x1, o1, y1), q(x0, o0, y1)]
             cara(grupo, mat, pts, hacia=m0.to_3x3() @ V((0, -1, 0)))
             cara(grupo, mat, [p + m0.to_3x3() @ V((0, 0.02, 0)) for p in pts], hacia=m0.to_3x3() @ V((0, 1, 0)))
+@vivo('cuelga')
 def guirnalda (grupo, a, b, cae=0.8, n=9, cada=None, colores=None):
     """Un cable que cuelga de `a` a `b` (puntos de Blender) con banderines de colores."""
     pts = [a.lerp(b, i / n) - V((0, 0, cae * 4 * (i / n) * (1 - i / n))) for i in range(n + 1)]
@@ -1114,6 +1117,7 @@ def pasos (*tramos):
             if not out or abs(v - out[-1]) > 1e-6:
                 out.append(float(v))
     return out
+@vivo('flota')
 def barca_viva (grupo, x, z, giro, y, largo=5.6, mat=None, banda=None):
     """Una barca de pesca: casco de color con su banda, las bancadas y la proa levantada."""
     m4 = en(x, z, y, giro); q = lambda a, b, c: m4 @ V((a, b, c)); mat = mat or TELA(); n = 9; banda = banda or mt('v-blanco')
@@ -1130,6 +1134,7 @@ def barca_viva (grupo, x, z, giro, y, largo=5.6, mat=None, banda=None):
     for k in (0.25, 0.5, 0.7):
         cubo(grupo, mt('v-madera'), q(0, largo * (k - 0.5), 0.5 * k_), (1.4 * k_, 0.28, 0.05), giro)
     return q
+@vivo('flota')
 def faluca_viva (grupo, x, z, giro, y, largo=9.0, vela=None, mat=None):
     """La faluca: casco blanco, palo corto y la gran vela latina, hinchada."""
     q = barca_viva(grupo, x, z, giro, y, largo, mat or mt('v-blanco'), mt('v-tela-1'))
@@ -1276,11 +1281,13 @@ def casa_china (grupo, g_luz, x, z, w, d, plantas, giro, y, fachadas, teja, cab,
             L = max(mx, mz) - min(mx, mz) * 0.55
             tejado_curvo(grupo, teja, m4 @ M.Translation(V((0, 0, h))), mx, mz, alto or min(mx, mz) * 0.85 + 0.6, 1.6, 1.0, (L, 0.08) if mx >= mz else (0.08, L), cab, luces, g_luz, nu, nv, bajo)
     return h
+@vivo('cuelga')
 def farolillo (grupo, g_luz, x, z, y, r=0.3, luz=None, lados=8):
     """El farolillo rojo encendido, con sus tapas doradas y su borla."""
     torno(g_luz, luz, en(x, z, y), [(r * 0.5, 0.0), (r, r * 0.45), (r, r * 1.0), (r * 0.5, r * 1.45)], lados=lados, tapas=(False, False))
     o = mt('v-oro')
     cubo(grupo, o, P(x, z, y - 0.03), (r * 0.9, r * 0.9, 0.07)); cubo(grupo, o, P(x, z, y + r * 1.48), (r * 0.9, r * 0.9, 0.07)); barra(grupo, mt('v-tela-5'), P(x, z, y - 0.04), P(x, z, y - r * 1.3), 0.06)
+@vivo('cuelga')
 def ristra (grupo, g_luz, a, b, n, luz, cae=1.0, r=0.22):
     """Farolillos colgados de un cable entre dos puntos de Blender."""
     pts = [a.lerp(b, i / n) - V((0, 0, cae * 4 * (i / n) * (1 - i / n))) for i in range(n + 1)]

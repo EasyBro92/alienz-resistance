@@ -32,6 +32,7 @@
 #   -- --rapido   mapas de 512 con 10 muestras (un minuto), para ajustar
 #   -- --reusar   no hornea: reaplica curva, escala y color a lo ya calculado
 
+import re
 import bpy, bmesh, os, sys, math, random, time, mathutils
 import numpy as np
 
@@ -362,6 +363,7 @@ def lote (grupo, mat):
     k = (grupo, mat.name)
     if k not in lotes:
         bm = bmesh.new()
+        bm.verts.layers.int.new('mueve')          # cómo se mueve cada punto (ver `movida`)
         lotes[k] = (bm, bm.loops.layers.uv.new('UVMap'), mat)
     return lotes[k]
 
@@ -698,18 +700,45 @@ se_mece = {}
 def mecer (mat, cuanto=1.0):
     se_mece[mat.name] = cuanto
     return mat
-# Lo que FLOTA (14/12): el mar se mueve y las barcas estaban clavadas en él. `flota(x, z, r)`
-# marca, en los grupos `vert`, todo lo que haya a menos de `r` metros de ahí: el juego lo
-# sube, lo baja y lo ladea entero, con el casco y la vela a una. Es el alfa 0,91 justo.
-flotan = []
-def flota (x, z, r):
-    flotan.append((x, -z, r))
+# Lo que se mueve POR SU FORMA y no por su material (14/12; Isidro: «haz lo mismo en todos
+# los mapas, dale vida a las cosas que se suelen mover con el viento»). Se envuelve la
+# función que hace la pieza y todo lo que construya queda marcado en sus vértices:
+#     barca = movida('flota', barca)        sube, baja y se ladea entera con el mar
+#     ristra = movida('cuelga', ristra)     se balancea de lado, como lo que cuelga de un cable
+#     sombrilla = movida('tela', sombrilla, r'^v-tela')   la lona se hincha; el palo, no
+# El último parámetro limita la marca a los materiales que casen. Cada manera es un alfa
+# fijo que el juego reconoce (`hacerMecer` en world.js).
+MUEVE = {'flota': (1, 0.09), 'cuelga': (2, 0.12), 'tela': (3, 0.2)}
+def marcar_movida (desde, como, solo=None):
+    for (grupo, nombre), (bm, _, _) in lotes.items():
+        if solo and not re.match(solo, nombre):
+            continue
+        capa = bm.verts.layers.int['mueve']
+        bm.verts.ensure_lookup_table()
+        for v in bm.verts[desde.get((grupo, nombre), 0):]:
+            v[capa] = MUEVE[como][0]
+def movida (como, f, solo=None):
+    def con_vida (*a, **k):
+        m = marca()
+        r = f(*a, **k)
+        marcar_movida(m, como, solo)
+        return r
+    return con_vida
+def vivo (como, solo=None):
+    """Lo mismo, encima de la función: `@vivo('flota')`."""
+    return lambda f: movida(como, f, solo)
+# Las TELAS y lo que cuelga, por el nombre del material. Las BANDERAS aparte: el palo se
+# busca solo (el extremo de la tela que tiene un palo al lado) y se mueven más cuanto más
+# lejos de él, de 0,7 junto al palo a 1 en la punta.
+TELAS = re.compile(r'^(toldo|lona|vela|tela|brillo-sombrilla)(-|$)')
+BANDERAS = re.compile(r'^(bandera|v-band|brillo-bandera|brillo-mx|gallardete|verde-bandera)')
+# Plantas que no casan con FOLLAJE y no deben cambiar de aspecto, solo mecerse.
+MECE_SOLO = re.compile(r'^(otono|laurel|framboyan|naranja|flor|hoja)(-|$)')
 # El follaje se mece SOLO, por el nombre de su material (así valen los mapas de
 # antes sin tocar sus guiones, volviéndolos a exportar con `--reusar`): las copas
 # la mitad que una bandera, las palmas algo más y las coníferas menos. Los troncos
 # llevan otro material y se quedan quietos. (`copa` no sirve para saberlo: con
 # ella se hacen también los globos de las farolas.)
-import re
 FOLLAJE = [(re.compile(r'^palma'), 0.6), (re.compile(r'^(pino|cipres|abeto)(-|d|$)'), 0.35),
            (re.compile(r'^(hojas?|selva|olivo|sauce|jacaranda|ipe|arbol|mata)(-|d|$)'), 0.5)]
 def cuanto_mece (nombre):
@@ -720,6 +749,10 @@ def cuanto_mece (nombre):
     for patron, cuanto in FOLLAJE:
         if patron.match(nombre):
             return cuanto
+    if MECE_SOLO.match(nombre):
+        return 0.5
+    if TELAS.match(nombre):
+        return 0.2
     return None
 
 def es_follaje (nombre):
@@ -1194,6 +1227,127 @@ def elipsoide (grupo, mat, m4, radios, sub=1):
 # ==================================================================================
 # HORNEAR Y EXPORTAR
 # ==================================================================================
+def medir_movimiento (objetos):
+    """El alfa de cada esquina de cada objeto: 1 quieto, y si no según `cuanto_mece`,
+    `movida` y, en las banderas, lo lejos que quede del palo."""
+    alfas, banderas, puntos = {}, {}, {}
+    for grupo, o in objetos.items():
+        me = o.data
+        n = len(me.loops)
+        alfa = np.ones(n, np.float32)
+        mat_cara = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('material_index', mat_cara)
+        lados = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('loop_total', lados)
+        de_esquina = np.repeat(mat_cara, lados)
+        vert = np.empty(n, np.int32); me.loops.foreach_get('vertex_index', vert)
+        sitios = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', sitios)
+        p = sitios.reshape(-1, 3)
+        puntos[grupo] = p
+        tela = np.zeros(len(p), bool)
+        for i, m in enumerate(me.materials):
+            if not m:
+                continue
+            es = np.nonzero(de_esquina == i)[0]
+            if BANDERAS.match(m.name):
+                tela[vert[es]] = True
+                banderas.setdefault(grupo, []).append(i)
+                continue
+            cuanto = cuanto_mece(m.name)
+            if cuanto is None:
+                continue
+            if callable(cuanto):
+                alfa[es] = 1 - np.clip([cuanto(me.vertices[v].co) for v in vert[es]], 0, 1)
+            else:
+                alfa[es] = 1 - cuanto
+        capa = me.attributes.get('mueve')
+        if capa:
+            como = np.zeros(len(p), np.int32); capa.data.foreach_get('value', como)
+            # La bandera de un barco va con el barco; una guirnalda de banderines, con su cable.
+            for k, a in MUEVE.values():
+                alfa[como[vert] == k] = 1 - a
+            tela &= como == 0
+            me.attributes.remove(capa)
+        alfas[grupo] = alfa
+        puntos[grupo] = (p, tela, vert)
+    # Las banderas: la tela de todos los objetos junta (las franjas son trozos sueltos), en
+    # corros, cada uno con su palo.
+    todas = np.concatenate([p[t] for p, t, _ in puntos.values()]) if puntos else np.zeros((0, 3))
+    if len(todas):
+        resto = np.concatenate([p[~t] for p, t, _ in puntos.values()])
+        # Trozos unidos por sus caras, y luego juntos los que se tocan por la caja.
+        padre = list(range(len(todas)))
+        def raiz (i):
+            while padre[i] != i:
+                padre[i] = padre[padre[i]]; i = padre[i]
+            return i
+        k = 0
+        for grupo, (p, tela, vert) in puntos.items():
+            if not tela.any():
+                continue
+            num = np.full(len(p), -1); num[tela] = k + np.arange(int(tela.sum())); k += int(tela.sum())
+            for pol in objetos[grupo].data.polygons:
+                v = [int(num[j]) for j in pol.vertices]
+                if min(v) >= 0:
+                    for j in v[1:]:
+                        padre[raiz(j)] = raiz(v[0])
+        corro = np.array([raiz(i) for i in range(len(todas))])
+        junto = True
+        while junto:
+            junto = False
+            cajas = [(c, todas[corro == c].min(axis=0) - 0.12, todas[corro == c].max(axis=0) + 0.12) for c in np.unique(corro)]
+            for i, (c, lo, hi) in enumerate(cajas):
+                for c2, lo2, hi2 in cajas[i + 1:]:
+                    if (lo <= hi2).all() and (lo2 <= hi).all():
+                        corro[corro == c2] = c; junto = True; break
+                if junto:
+                    break
+        palo, largo = {}, {}
+        for c in np.unique(corro):
+            q = todas[corro == c]
+            # El eje más largo en planta y sus dos puntas.
+            d = q[:, :2] - q[:, :2].mean(axis=0)
+            eje = np.linalg.svd(d, full_matrices=False)[2][0] if len(q) > 1 else np.array([1.0, 0.0])
+            t = d @ eje
+            puntas = [q[t <= t.min() + 0.02, :2].mean(axis=0), q[t >= t.max() - 0.02, :2].mean(axis=0)]
+            cuantos = [round(float(np.exp(-np.hypot(*(resto[:, :2] - u).T) / 0.08).sum()), 1) for u in puntas]
+            palo[c] = puntas[0] if cuantos[0] >= cuantos[1] else puntas[1]
+            largo[c] = max(float(t.max() - t.min()), 0.05)
+            print('BANDERA', np.round(q.mean(axis=0), 1), 'largo', round(largo[c], 1), 'palo', cuantos)
+        k = 0
+        for grupo, (p, tela, vert) in puntos.items():
+            if not tela.any():
+                continue
+            suyas = np.nonzero(tela)[0]
+            va = np.ones(len(p), np.float32)
+            for j, v in enumerate(suyas):
+                c = corro[k + j]
+                va[v] = 1 - (0.7 + 0.3 * min(1.0, float(np.hypot(*(p[v, :2] - palo[c]))) / largo[c]))
+            k += len(suyas)
+            es = tela[vert]
+            alfas[grupo][es] = va[vert[es]]
+    return alfas, banderas
+
+def ondear (objetos, banderas):
+    """Una bandera de cuatro esquinas solo se inclina: se parte en trozos para que haga ondas."""
+    # Se reconocen por el alfa: al fundir los materiales ya no se sabe cuál era la tela.
+    for grupo in banderas:
+        me = objetos[grupo].data
+        bm = bmesh.new(); bm.from_mesh(me)
+        largas = set()
+        capa = bm.loops.layers.float_color['Col']
+        for f in bm.faces:
+            if all(lp[capa][3] < 0.302 for lp in f.loops):
+                # Las aristas de lo largo: las que más se apartan en planta.
+                for e in f.edges:
+                    d = e.verts[1].co - e.verts[0].co
+                    if math.hypot(d.x, d.y) > 0.8 and abs(d.z) < math.hypot(d.x, d.y):
+                        largas.add(e)
+        if largas:
+            bmesh.ops.subdivide_edges(bm, edges=list(largas), cuts=5, use_grid_fill=True)
+            bm.to_mesh(me); me.update()
+            me.color_attributes.active_color = me.color_attributes['Col']
+            me.color_attributes.render_color_index = me.color_attributes.find('Col')
+        bm.free()
+
 def a_srgb (x):
     return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-6), 1 / 2.4) - 0.055)
 
@@ -1346,6 +1500,8 @@ def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuer
         im.filepath_raw = ruta; im.file_format = 'WEBP'
         im.save(quality=86)
         print('  ', os.path.basename(ruta), os.path.getsize(ruta))
+    # Cuánto y cómo se mueve cada esquina, antes de que nadie cambie los materiales.
+    alfas, caras_bandera = medir_movimiento(objetos)
     # La luz en los vértices.
     for grupo, o in objetos.items():
         if grupos[grupo][1] != 'vert':
@@ -1437,27 +1593,7 @@ def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuer
             me.update()
         # Lo que se mece: el alfa, ANTES de fundir materiales (después ya no se
         # sabe cuál era cada uno).
-        alfa = np.ones(len(col), np.float32)
-        if True:
-            me = o.data
-            mat_cara = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('material_index', mat_cara)
-            lados = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('loop_total', lados)
-            de_esquina = np.repeat(mat_cara, lados)
-            vert = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', vert)
-            for i, m in enumerate(me.materials):
-                cuanto = cuanto_mece(m.name) if m else None
-                if cuanto is None:
-                    continue
-                es = np.nonzero(de_esquina == i)[0]
-                if callable(cuanto):
-                    alfa[es] = 1 - np.clip([cuanto(me.vertices[v].co) for v in vert[es]], 0, 1)
-                else:
-                    alfa[es] = 1 - cuanto
-            if flotan:
-                sitios = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', sitios)
-                p = sitios.reshape(-1, 3)[vert]
-                for fx, fy, r in flotan:
-                    alfa[np.hypot(p[:, 0] - fx, p[:, 1] - fy) < r] = 0.91
+        alfa = alfas[grupo]
         # La hoja del follaje (ver `tex_hojas`). Después de apuntar lo que se mece,
         # que va por el nombre del material y aquí el material cambia.
         me = o.data
@@ -1527,6 +1663,16 @@ def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuer
         col[:, 3] = alfa
         atr.data.foreach_set('color', col.ravel())
         print('VERTICES', grupo, 'media', np.round(col[:, :3].mean(axis=0), 3))
+    # Lo que se mueve fuera de los grupos `vert` (los farolillos encendidos, una bandera sin
+    # luz, el casco de una barca en un atlas): un color blanco que solo lleva el alfa.
+    for grupo, o in objetos.items():
+        if grupos[grupo][1] in ('atlas', 'plano') and (alfas[grupo] < 0.998).any():
+            atr = o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+            o.data.color_attributes.active_color = atr
+            o.data.color_attributes.render_color_index = o.data.color_attributes.find('Col')
+            col = np.ones((len(o.data.loops), 4), np.float32); col[:, 3] = alfas[grupo]
+            atr.data.foreach_set('color', col.ravel())
+    ondear(objetos, caras_bandera)
 
     # --- exportar -------------------------------------------------------------------
     bpy.data.objects.remove(osol)

@@ -1150,7 +1150,12 @@ else:
     np.save(f'{CRUDO}-vertT.npy', col)
 col = col.reshape(-1, 4)
 col[:, :3] = np.clip(saturar(curva(col[:, :3] * ESCALA)), 0, 1)
+# El alfa dice cuánto se mece cada punto (ver `cuanto_mece` en horneado.py): las copas, la mitad.
 col[:, 3] = 1
+de_cara = np.empty(len(ot.data.polygons), np.int32); ot.data.polygons.foreach_get('material_index', de_cara)
+lados_ = np.empty(len(ot.data.polygons), np.int32); ot.data.polygons.foreach_get('loop_total', lados_)
+copas = [i for i, m in enumerate(ot.data.materials) if m and m.name.startswith('hojas')]
+col[np.isin(np.repeat(de_cara, lados_), copas), 3] = 0.5
 atr.data.foreach_set('color', col.ravel())
 print('VERTICES', round(time.time() - t), 's', 'media', col[:, :3].mean(axis=0))
 

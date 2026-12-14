@@ -296,6 +296,7 @@ for z in Z_FAROLES:
     farol(-9.5, z)
     if abs(z - BASE[1]) > 9.0:
         farol(9.5, z)
+@vivo('cuelga')
 def guirnalda_luz (a, b, cae=0.7, g='EV', gp='EP', paso=0.8):
     n = max(3, int((b - a).length / paso))
     prev = None

@@ -250,6 +250,7 @@ for _ in range(230):
     if x + r > -9.9 and -64 < z < 8:
         continue
     roca('EV', PENA, x, z, perfil(x, z, s, o) + r * 0.1, r, 0.75, 3.0)
+hielos = marca()
 for _ in range(46):                                                                     # hielos: placas de borde roto, con el canto azul, y algún témpano
     s = random.uniform(-40, 210); o = -(orilla(s) + random.uniform(2.5, 10 + 60 * random.random() ** 2))
     x, z = L.C(s, o)
@@ -267,6 +268,7 @@ for _ in range(240):
     s = random.uniform(-400, 480); x, z = L.C(s, -(orilla(s) + 40 + 400 * random.random()))
     r, n, g0 = random.uniform(1.0, 5.5), random.randint(5, 8), random.random() * 6.28
     cara('T', HIELO, [P(x + r * random.uniform(0.6, 1.0) * math.cos(g0 + 2 * math.pi * i / n), z + r * random.uniform(0.6, 1.0) * math.sin(g0 + 2 * math.pi * i / n), AGUA + 0.14) for i in range(n)], hacia=ARRIBA)
+marcar_movida(hielos, 'cuelga')                                                         # van y vienen con la marea: subiendo y bajando se hundirían
 def beluga (x, z, giro, tam=1.0):
     m4 = en(x, z, AGUA - 0.12, giro, (0.22, 0))
     elipsoide('EV', BELUGA, m4, (0.62 * tam, 2.1 * tam, 0.55 * tam), 2)
