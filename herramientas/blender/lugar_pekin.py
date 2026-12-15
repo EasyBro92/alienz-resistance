@@ -293,4 +293,5 @@ terminar(
     exportes=[('lugar-pekin', ['P', 'EV', 'EP']), ('lugar-pekin-ciudad', ['T', 'CP'])],
     # De día, la receta de Salónica: sol fuerte y algo dorado, cielo muy flojo.
     sol_hacia=SOL, sol_color=(1.0, 0.88, 0.7), sol_fuerza=7.5, cielo_fuerza=0.12, cielo_altura=42, cielo_giro=150,
-    escala=0.62, satura=0.9, no_alumbran=('CP',), suaves=('monte-cerca', 'monte-medio', 'monte-lejos'), fundir=True)
+    escala=0.62, satura=0.9, no_alumbran=('CP',), suaves=('monte-cerca', 'monte-medio', 'monte-lejos'), fundir=True,
+    huecos=[(('T', 'CP'), -MURO, MURO, ZT1, ZT0 + 8.0)])

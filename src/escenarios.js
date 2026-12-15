@@ -40,6 +40,8 @@ function vladivostokPuente () {
     sinSombra: true,
     sinCalzada: true,
     lejos: 470,
+    // La ventisca de donde salen: un banco al final del tablero (`bancoNiebla`).
+    banco: { z: [-74, -130], ancho: 9, alto: 8, capas: 8, alfa: 0.3 },
     // Nieva (`nevada` en world.js): solo aquí, que es invierno de verdad.
     nieva: true,
     baseX: -12.6,
@@ -103,6 +105,8 @@ function saoPauloInterlagos () {
     sinSombra: true,
     sinCalzada: true,
     lejos: 470,
+    // La calima de donde salen: un banco sobre la pista, al fondo.
+    banco: { z: [-74, -130], ancho: 10, alto: 7, capas: 8, alfa: 0.3 },
     baseX: -14,
     baseZ: -44
   })

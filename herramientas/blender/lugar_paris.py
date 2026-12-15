@@ -377,4 +377,4 @@ terminar(
     },
     exportes=[('lugar-paris', ['S', 'E', 'GN', 'EV', 'TV', 'EP']), ('lugar-paris-ciudad', ['C', 'G', 'T', 'CP'])],
     sol_hacia=SOL, sol_color=(1.0, 0.96, 0.88), sol_fuerza=3.5, cielo_fuerza=0.6, cielo_altura=45, cielo_giro=40,
-    escala=0.45, satura=0.8, no_alumbran=('CP',))
+    escala=0.45, satura=0.8, no_alumbran=('CP',), huecos=[(('G', 'C', 'T'), -HX, HX, HZ_FONDO, HZ_BORDE)])

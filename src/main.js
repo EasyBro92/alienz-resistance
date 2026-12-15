@@ -2039,6 +2039,8 @@ const tmpVueloMira = new THREE.Vector3()
 const suave = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2
 
 function empezarVuelo () {
+  // En el vuelo hace falta el sitio entero; jugando, solo lo que asoma.
+  world.soloLoVisible(false)
   // El helicóptero estaba puesto en trece tramos y a Isidro le sobraba en todos
   // menos en el puente de Vladivostok; el 19/10, al rehacer el puente en
   // Blender, eligió para él la llegada larga como Madrid, así que hoy no lo usa
@@ -2339,9 +2341,8 @@ const MOSCU_PLANOS = [
 // Vladivostok (19/10): desde abajo, sobre la bahía helada, con el puente
 // cruzando el cielo y el pilono en uve; la cámara sube por fuera del tablero,
 // pasa junto a la pata y entra por detrás de la línea.
-// Con `sinFondo` (abajo): al empezar la batalla la niebla se cierra, que Isidro
-// eligió que los alienz salgan de ella (ventisca). Sin eso se quedaba la del
-// vuelo, abierta, como en los demás mapas desde el 10/10.
+// Los alienz salen de la niebla, que eligió Isidro (ventisca): desde el 15/12 es un
+// banco al fondo del tablero (`banco` en el escenario) y lo demás se sigue viendo.
 const VLADIVOSTOK_PLANOS = [
   { k: 0, pos: [-150, -22, -110], mira: [0, 30, -40] },
   { k: 0.3, pos: [-90, 6, 20], mira: [0, 40, -26] },
@@ -2360,7 +2361,7 @@ const TIMESSQUARE_PLANOS = [
 ]
 // Interlagos (20/10): el circuito entero desde lo alto, con la tribuna y los
 // boxes al sol de la tarde; la cámara baja sobre la recta hasta la línea. Con
-// `sinFondo`: al empezar, la calima se cierra y los alienz salen de ella.
+// Los alienz salen de la calima: un banco de niebla al fondo (`banco` en el escenario).
 const INTERLAGOS_PLANOS = [
   { k: 0, pos: [-230, 120, 260], mira: [-80, 0, -40] },
   { k: 0.3, pos: [-120, 70, 150], mira: [0, 10, -60] },
@@ -2499,7 +2500,7 @@ const LLEGADAS = {
   lyon: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-lyon-v1', niebla: { cerca: 900, lejos: 3200 }, lejos: 4200, planos: LYON_PLANOS },
   paris: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-paris-v1', niebla: { cerca: 900, lejos: 3200 }, lejos: 4200, planos: PARIS_PLANOS },
   napoles: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-napoles-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: NAPOLES_PLANOS },
-  roma: { sinFondo: true, dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-roma-v1', niebla: { cerca: 900, lejos: 3200 }, lejos: 4200, planos: ROMA_PLANOS },
+  roma: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-roma-v1', niebla: { cerca: 900, lejos: 3200 }, lejos: 4200, planos: ROMA_PLANOS },
   atenas: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-atenas-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: ATENAS_PLANOS },
   salonica: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-salonica-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: SALONICA_PLANOS },
   cnosos: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-cnosos-v1', niebla: { cerca: 900, lejos: 3600 }, lejos: 4600, planos: CNOSOS_PLANOS },
@@ -2513,9 +2514,9 @@ const LLEGADAS = {
   shanghai: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-shanghai-v1', niebla: { cerca: 700, lejos: 3000 }, lejos: 4400, planos: SHANGHAI_PLANOS },
   chongqing: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-chongqing-v1', niebla: { cerca: 700, lejos: 3000 }, lejos: 4400, planos: CHONGQING_PLANOS },
   moscu: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-moscu-v1', niebla: { cerca: 700, lejos: 3000 }, lejos: 4400, planos: MOSCU_PLANOS },
-  vladivostok: { sinFondo: true, dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-vladivostok-v1', niebla: { cerca: 700, lejos: 2800 }, lejos: 4400, planos: VLADIVOSTOK_PLANOS },
+  vladivostok: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-vladivostok-v1', niebla: { cerca: 700, lejos: 2800 }, lejos: 4400, planos: VLADIVOSTOK_PLANOS },
   timessquare: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-timessquare-v1', niebla: { cerca: 600, lejos: 2600 }, lejos: 4400, planos: TIMESSQUARE_PLANOS },
-  interlagos: { sinFondo: true, dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-interlagos-v1', niebla: { cerca: 800, lejos: 3200 }, lejos: 4400, planos: INTERLAGOS_PLANOS },
+  interlagos: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-interlagos-v1', niebla: { cerca: 800, lejos: 3200 }, lejos: 4400, planos: INTERLAGOS_PLANOS },
   novosibirsk: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-novosibirsk-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: NOVOSIBIRSK_PLANOS },
   anchorage: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-anchorage-v1', niebla: { cerca: 900, lejos: 3600 }, lejos: 4600, planos: ANCHORAGE_PLANOS },
   seattle: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-seattle-v1', niebla: { cerca: 600, lejos: 2600 }, lejos: 4400, planos: SEATTLE_PLANOS },
@@ -2568,7 +2569,6 @@ function empezarLlegadaEstadio (cfg) {
     lente: { cerca: camera.near, lejos: camera.far }
   }
   try { localStorage.setItem(cfg.visto, '1') } catch { /* modo privado */ }
-  // La ciudad de alrededor solo existe durante el plano.
   world.verCiudad(true)
   if (scene.fog) { scene.fog.near = cfg.niebla.cerca; scene.fog.far = cfg.niebla.lejos }
   // La cámara del juego corta a 200 y la ciudad, desde el primer plano, llega a
@@ -2726,11 +2726,14 @@ function actualizarVuelo (dt) {
 // ve la ciudad, pero al empezar la batalla desaparece el fondo»). La ciudad de un
 // sitio de Blender es otro modelo, que solo se encendía para el vuelo de llegada;
 // ahora se queda, con la misma bruma y el mismo corte de lejos del vuelo, que son
-// los que la dejan ver. En calidad baja no: ahí sigue apagándose. Y tampoco donde
-// se juega DENTRO de algo que la tapa (`sinFondo` en la llegada: el estadio de
-// Madrid, el Coliseo).
+// los que la dejan ver. En calidad baja se apagaba, y era lo que Isidro veía en su
+// móvil («el fondo se pone blanco o verde»): ahora se queda en todas, porque
+// jugando solo se dibuja el trozo que asoma (`soloLoVisible` en world.js). Solo se
+// apaga donde se juega DENTRO de algo que la tapa (`sinFondo` en la llegada: el
+// estadio de Madrid). En Vladivostok e Interlagos, donde los alienz salen de la
+// niebla, la niebla es un banco al fondo del campo (`bancoNiebla` en world.js).
 function fondoDeJuego (cfg) {
-  if (!cfg || cfg.sinFondo || calidad.nivel === 'baja') return false
+  if (!cfg || cfg.sinFondo) return false
   if (!world.verCiudad(true)) return false
   if (scene.fog) { scene.fog.near = cfg.niebla.cerca; scene.fog.far = cfg.niebla.lejos }
   camera.far = Math.max(camera.far, cfg.lejos)
@@ -2754,6 +2757,7 @@ function terminarVuelo () {
   if (vuelo?.estadio && !fondoDeJuego(vuelo.cfg)) world.verCiudad(false)
   vuelo = null
   world.resize()
+  world.soloLoVisible(true)
 }
 
 // Un toque durante el vuelo lo salta, y no llega a nada más: no debe colocar un
@@ -4409,6 +4413,8 @@ if (import.meta.env.DEV) {
     // a que salga en una oleada: __zr.meter('leaper', 2)
     meter: (clave, lane = 2) => createZombie(clave, ZOMBIES[clave], lane, 1).then(z => { if (running) alAparecer(z); else scene.remove(z.mesh); return z }),
     asaltarYa: () => { if (running) empezarAsalto() },
+    // Para ver un mapa como lo ve un móvil justo (el automático baja solo).
+    ponerCalidad: v => { calidad.elegir(v); return calidad.nivel },
     sinVuelo: () => { if (vuelo) terminarVuelo() },
     // Ver una arena del duelo sin montar un duelo: __zr.arena()
     arena: (i = 0) => { const a = ARENAS[i]; world.vestir(a.bioma, [], a.suelo, a.tono) },
@@ -4416,6 +4422,7 @@ if (import.meta.env.DEV) {
     verEstadio: (k = 0) => {
       const cfg = LLEGADAS[nivelActivo().llegada]
       if (!cfg) return null
+      world.soloLoVisible(false)
       world.verCiudad(true)
       if (scene.fog) { scene.fog.near = cfg.niebla.cerca; scene.fog.far = cfg.niebla.lejos }
       camera.near = 1; camera.far = cfg.lejos; camera.updateProjectionMatrix()

@@ -1332,6 +1332,8 @@ export function createWorld (canvas) {
     camera.lookAt(camTarget)
     camera.updateProjectionMatrix()
     for (const fn of oyentesTam) fn(w, h)
+    // Al girar el móvil o cambiar la ventana, lo que asoma es otro trozo.
+    if (jugandoYa) soloLoVisible(escenarioVisto, true)
   }
 
   // --- vestir la región ------------------------------------------------------
@@ -1973,6 +1975,75 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
     }
     return R
   }
+  // --- solo lo que se ve desde el sitio de juego --------------------------------
+  //
+  // Isidro (15/12): «al empezar la partida el fondo se pone blanco o verde, parece
+  // como si desaparece parte del mapa». En calidad baja —la que el ajuste
+  // automático pone solo en un móvil justo— la ciudad se apagaba al acabar el
+  // vuelo para no pagarla, y detrás quedaba el cielo liso: Pekín se quedaba sin
+  // montañas. Apagarla no era la cuenta buena: jugando la cámara está CLAVADA en
+  // su sitio, así que de una ciudad de 200.000 triángulos solo asoman unos
+  // pocos. Se escogen una vez los triángulos que caen en el cuadro (con margen
+  // para el temblor de la cámara y lo que mece el viento) y durante la partida
+  // cada malla se dibuja solo con esos: los vértices son los mismos, cambia la
+  // lista. En el vuelo vuelve la lista entera.
+  const MARGEN_VISTA = 1.1
+  function listaVisible (o, pv) {
+    const geo = o.geometry
+    const p = geo.attributes.position
+    const m = new THREE.Matrix4().multiplyMatrices(pv, o.matrixWorld).elements
+    // Por cada vértice, de qué lados del cuadro se sale (un bit por lado).
+    const fuera = new Uint8Array(p.count)
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i); const y = p.getY(i); const z = p.getZ(i)
+      const cx = m[0] * x + m[4] * y + m[8] * z + m[12]
+      const cy = m[1] * x + m[5] * y + m[9] * z + m[13]
+      const w = m[3] * x + m[7] * y + m[11] * z + m[15]
+      const tope = w * MARGEN_VISTA + 1.5
+      fuera[i] = (cx > tope ? 1 : 0) | (cx < -tope ? 2 : 0) | (cy > tope ? 4 : 0) | (cy < -tope ? 8 : 0) | (w < -1.5 ? 16 : 0)
+    }
+    const idx = geo.index
+    const n = idx ? idx.count : p.count
+    const lista = p.count > 65535 ? new Uint32Array(n) : new Uint16Array(n)
+    let k = 0
+    for (let i = 0; i < n; i += 3) {
+      const a = idx ? idx.getX(i) : i; const b = idx ? idx.getX(i + 1) : i + 1; const c = idx ? idx.getX(i + 2) : i + 2
+      if (fuera[a] & fuera[b] & fuera[c]) continue
+      lista[k++] = a; lista[k++] = b; lista[k++] = c
+    }
+    const corta = new THREE.BufferGeometry()
+    for (const [nombre, at] of Object.entries(geo.attributes)) corta.setAttribute(nombre, at)
+    corta.setIndex(new THREE.BufferAttribute(lista.slice(0, k), 1))
+    corta.userData = geo.userData
+    if (!geo.boundingSphere) geo.computeBoundingSphere()
+    corta.boundingBox = geo.boundingBox
+    // La que no asoma nada, fuera del cuadro: así ni se llama a dibujarla.
+    corta.boundingSphere = k ? geo.boundingSphere : new THREE.Sphere(new THREE.Vector3(0, 1e7, 0), 0)
+    return corta
+  }
+  // `jugando`: cada malla del sitio, con solo lo que se ve. La cámara tiene que
+  // estar ya en su sitio de juego. Se vuelve a escoger si cambia el tamaño.
+  let jugandoYa = false
+  function soloLoVisible (sitio, jugando) {
+    jugandoYa = jugando
+    if (!sitio?.userData.modelo || !sitio.userData.listo) return
+    if (jugando) {
+      camera.updateMatrixWorld()
+      const pv = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      const clave = [camera.aspect.toFixed(3), ...camera.position.toArray().map(n => n.toFixed(1))].join()
+      const rehacer = sitio.userData.vistaHecha !== clave
+      sitio.userData.vistaHecha = clave
+      const moviles = new Set((sitio.userData.moviles ?? []).map(mv => mv.malla))
+      sitio.updateMatrixWorld(true)
+      sitio.traverse(o => {
+        if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || moviles.has(o.name) || o === asc.malla || /ascensor/.test(o.name)) return
+        const entera = o.userData.entera ??= o.geometry
+        if (rehacer) { o.geometry = entera; o.userData.corta?.dispose(); o.userData.corta = null }
+        o.geometry = o.userData.corta ??= listaVisible(o, pv)
+      })
+    } else sitio.traverse(o => { if (o.userData.entera) o.geometry = o.userData.entera })
+  }
+
   // --- el ascensor del hangar (el portaaviones de Nueva York) --------------------
   // Los alienz nacen en el hangar, bajo la cubierta, donde no se ven; pasan a la
   // plataforma cuando está ABAJO, suben con ella y salen a la cubierta cuando
@@ -2074,6 +2145,8 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
         g.add(h)
         g.userData.humo = h
       }
+      // Un banco de niebla donde nacen los alienz (`banco`: Vladivostok, Interlagos).
+      if (crudo.userData.banco) g.add(bancoNiebla(crudo.userData.banco, fondo?.niebla ?? 0xdddddd))
       // Los lugares hechos en Blender traen su decorado en un .glb. Se carga una
       // vez y se cuelga dentro del grupo: llega un momento después, como las
       // arenas del duelo, y hasta entonces se ve la plaza vacía.
@@ -2137,7 +2210,11 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
             if (ciudad?.isObject3D) ciudad.visible = !!g.userData.ciudadPedida
           })
           .catch(e => console.warn('Sin modelo del lugar:', e))
-          .then(() => { g.userData.listo = true })
+          .then(() => {
+            g.userData.listo = true
+            // Quien se salta el vuelo antes de que llegue el sitio ya está jugando.
+            if (jugandoYa && g === escenarioVisto) soloLoVisible(g, true)
+          })
       }
     }
     escenarioVisto = nombre ? escenariosHechos.get(nombre) ?? null : null
@@ -2340,6 +2417,67 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
   let texHumo = null
   // `color`: el del humo, por escenario (`colorHumo`). El de siempre es el negro
   // de lo que arde; el de las estufas de Novosibirsk es gris claro.
+  // --- un banco de niebla -----------------------------------------------------------
+  // En Vladivostok y en Interlagos Isidro eligió que los alienz salieran de la
+  // niebla, y para eso la niebla de la partida se cerraba a 175 m: al acabar el
+  // vuelo el fondo entero se volvía blanco, o naranja, de golpe (15/12: «el fondo se
+  // pone blanco o verde, parece como si desaparece parte del mapa»). Ahora la
+  // partida tiene la niebla abierta de los demás mapas y la niebla es un BANCO al
+  // fondo del campo: unas cuantas láminas de bruma, una detrás de otra, que se
+  // espesan hacia donde nacen. Los alienz salen de ella y el resto se ve.
+  // `banco`: { z: [cerca, lejos], ancho, alto, capas, alfa }.
+  function bancoNiebla (b, color) {
+    const g = new THREE.Group()
+    g.name = 'banco-niebla'
+    const capas = b.capas ?? 7
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { color: { value: new THREE.Color(color) }, t: reloj, alfa: { value: b.alfa ?? 0.34 } },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vMundo;
+        void main () {
+          vUv = uv;
+          vec4 m = modelMatrix * vec4(position, 1.0);
+          vMundo = m.xyz;
+          gl_Position = projectionMatrix * viewMatrix * m;
+        }`,
+      fragmentShader: `
+        uniform vec3 color;
+        uniform float t;
+        uniform float alfa;
+        varying vec2 vUv;
+        varying vec3 vMundo;
+        float h (vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float ruido (vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        void main () {
+          // Bocanadas que van de lado y se deshacen; espesa abajo y se abre arriba.
+          vec2 p = vec2(vMundo.x * 0.09 + t * 0.05, vMundo.y * 0.16 + vMundo.z * 0.07);
+          float n = ruido(p) * 0.6 + ruido(p * 2.3 - vec2(t * 0.07, 0.0)) * 0.4;
+          float lados = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
+          float arriba = pow(1.0 - vUv.y, 1.4);
+          float a = alfa * lados * arriba * (0.45 + 0.9 * n);
+          gl_FragColor = vec4(color * (0.94 + 0.12 * n), a);
+        }`,
+      transparent: true,
+      depthWrite: false,
+      fog: false
+    })
+    for (let i = 0; i < capas; i++) {
+      const k = i / Math.max(1, capas - 1)
+      const z = b.z[0] + (b.z[1] - b.z[0]) * k
+      // Las de más al fondo, más anchas y más altas: tapan más de lo que hay detrás.
+      const lam = new THREE.Mesh(new THREE.PlaneGeometry(b.ancho * (1 + 0.5 * k) * 2, b.alto * (1 + 0.6 * k)), mat)
+      lam.position.set(0, b.alto * (1 + 0.6 * k) / 2 - 0.5, z)
+      lam.raycast = () => {}
+      lam.renderOrder = 2
+      g.add(lam)
+    }
+    return g
+  }
+
   function humareda (humos, color = 0x2c2926) {
     if (!texHumo) {
       const lienzo = document.createElement('canvas')
@@ -2690,6 +2828,8 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
     // La ciudad de alrededor del estadio: encendida durante el plano de llegada
     // y apagada el resto del tiempo (jugando estás dentro y no se ve ni una
     // ventana). Devuelve si había ciudad que encender.
+    // Jugando, cada malla del sitio con solo los triángulos que entran en el cuadro.
+    soloLoVisible: jugando => soloLoVisible(escenarioVisto, jugando),
     verCiudad (encendida) {
       const e = escenarioVisto
       if (!e || !(e.userData.ciudad || e.userData.modeloCiudad)) return false

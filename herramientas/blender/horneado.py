@@ -1348,12 +1348,42 @@ def ondear (objetos, banderas):
             me.color_attributes.render_color_index = me.color_attributes.find('Col')
         bm.free()
 
+def abrir_huecos (objetos, huecos):
+    """Recorta la ciudad donde el campo tiene una boca (rampa, túnel, puerta): cada
+    hueco es ([claves], x0, x1, z0, z1) en coordenadas de juego, a cualquier altura.
+    Desde que el fondo se queda encendido jugando (10/10), el suelo del modelo de la
+    ciudad tapaba las bocas de París, Creta y Pekín y los alienz salían de debajo.
+    Se hace al final, con la luz ya puesta: el corte reparte solo la UV y el color."""
+    for claves, x0, x1, z0, z1 in huecos:
+        a, b = -z1, -z0                                       # en Blender, y = -z
+        for k in claves:
+            if k not in objetos:
+                continue
+            me = objetos[k].data
+            bm = bmesh.new(); bm.from_mesh(me)
+            def toca ():
+                r = []
+                for f in bm.faces:
+                    xs_, ys_ = [v.co.x for v in f.verts], [v.co.y for v in f.verts]
+                    if min(xs_) < x1 - 1e-4 and max(xs_) > x0 + 1e-4 and min(ys_) < b - 1e-4 and max(ys_) > a + 1e-4:
+                        r.append(f)
+                return r
+            for co, no in (((x0, 0, 0), (1, 0, 0)), ((x1, 0, 0), (1, 0, 0)), ((0, a, 0), (0, 1, 0)), ((0, b, 0), (0, 1, 0))):
+                fs = toca()
+                geo = list({*fs, *(e for f in fs for e in f.edges), *(v for f in fs for v in f.verts)})
+                if geo:
+                    bmesh.ops.bisect_plane(bm, geom=geo, dist=1e-5, plane_co=co, plane_no=no)
+            fuera = [f for f in toca() if x0 < f.calc_center_median().x < x1 and a < f.calc_center_median().y < b]
+            bmesh.ops.delete(bm, geom=fuera, context='FACES')
+            bm.to_mesh(me); bm.free()
+            print('HUECO', k, len(fuera), 'caras fuera')
+
 def a_srgb (x):
     return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-6), 1 / 2.4) - 0.055)
 
 def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuerza=3.5, sol_ancho=3.0,
               cielo_fuerza=0.7, cielo_altura=50.0, cielo_giro=0.0, escala=0.5, satura=1.0, rebotes=3,
-              no_alumbran=(), suaves=(), fundir=False):
+              no_alumbran=(), suaves=(), fundir=False, huecos=()):
     """grupos: {clave: (nombre del objeto, tipo, mapa)}; tipo 'atlas' | 'planta' |
     'vert' | 'plano' | 'juego'; `mapa` es el nombre del mapa de luz (luzE…), y dos
     grupos de tipo 'planta' pueden compartirlo.
@@ -1363,7 +1393,8 @@ def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuer
     promediada por vértice (montes y lomas: con una luz por esquina de cada cara
     se les ven las facetas; en un edificio, en cambio, es lo que hace falta).
     fundir: en los grupos 'vert', junta en un solo material todos los de color
-    liso (menos llamadas de dibujado; se ve igual)."""
+    liso (menos llamadas de dibujado; se ve igual).
+    huecos: donde la ciudad no puede tapar una boca (ver `abrir_huecos`)."""
     esc = bpy.context.scene
     env = lambda k, d: float(os.environ.get(f'{E.nombre.upper()}_{k}', d))
     escala, satura = env('ESCALA', escala), env('SATURA', satura)
@@ -1673,6 +1704,7 @@ def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuer
             col = np.ones((len(o.data.loops), 4), np.float32); col[:, 3] = alfas[grupo]
             atr.data.foreach_set('color', col.ravel())
     ondear(objetos, caras_bandera)
+    abrir_huecos(objetos, huecos)
 
     # --- exportar -------------------------------------------------------------------
     bpy.data.objects.remove(osol)

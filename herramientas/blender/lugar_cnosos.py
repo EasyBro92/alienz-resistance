@@ -715,4 +715,6 @@ terminar(
     # fría. Con el sol tan bajo al suelo le llega poca luz directa (el seno de 28°) y
     # el azul del cielo se nota el doble: a 0,2 de cielo el patio salía frío.
     sol_hacia=SOL, sol_color=(1.0, 0.7, 0.42), sol_fuerza=6.5, sol_ancho=3.0, cielo_fuerza=0.16, cielo_altura=20, cielo_giro=120,
-    escala=0.72, satura=0.95, no_alumbran=('CP',), suaves=('monte-lejos', 'monte-cerca', 'hierba'), fundir=True)
+    escala=0.72, satura=0.95, no_alumbran=('CP',), suaves=('monte-lejos', 'monte-cerca', 'hierba'), fundir=True,
+    # (y el muro de ruinas que el sorteo dejó cruzado a la entrada de la rampa, en z = -60,4)
+    huecos=[(('G', 'C', 'T'), -ZANJA - 0.6, ZANJA + 0.6, Z_ALA - 12.5, Z_BOCA), (('T',), -PATIO - 0.6, PATIO + 0.6, Z_BOCA - 0.1, -59.4)])
