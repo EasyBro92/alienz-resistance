@@ -113,11 +113,24 @@ MAR_Y = -3.0
 ESCOLLERA = 16.5                         # hasta dónde llegan las rocas
 
 # --- el paseo: basalto con cenefas de piedra clara ------------------------------------
-rect('S', BASALTO, IZQ, BALA, -175, Z_CERCA, 0.0, baldosa=4.0)
-for z in np.arange(22.0, -175.0, -16.0):
-    rect('S', PIEDRA, IZQ, BALA, z - 0.35, z + 0.35, 0.012, baldosa=2.0)
-for x in (IZQ + 0.3, BALA - 0.3):
-    rect('S', PIEDRA, x - 0.3, x + 0.3, -175, Z_CERCA, 0.014, baldosa=2.0)
+# 15/12: la pista, pintada de una pieza (pista.py). Era una losa de 4 m repetida y
+# de lejos, una franja lisa (Isidro: «trozos sin detalle, como plano»). Ahora el
+# basolato de verdad: losas de lava de su tono, las cenefas de piedra clara pintadas
+# en la misma textura, la sombra de las palmeras, arena que trae el viento del mar
+# junto a la balaustrada, charcos y el rastro de los alienz.
+from pista import pista_viva
+PISTA, uv_p = pista_viva(
+    'pista', IZQ, BALA, -175.0, Z_CERCA, kpx=21.0, losa=(1.2, 0.6),
+    tonos=((0.95, 0.95, 0.97), (1.06, 1.05, 1.04), (0.86, 0.86, 0.88), (1.0, 0.98, 0.96), (1.12, 1.1, 1.08)),
+    foto=('rock_tile_floor', 0x5c5b5c), foto2=('concrete_floor_worn_001', 0x626062), junta_color=(0.2, 0.2, 0.21),
+    cenefas=[(IZQ, IZQ + 0.6, (0.86, 0.82, 0.74), (0.6, 0.4)), (BALA - 0.6, BALA, (0.86, 0.82, 0.74), (0.6, 0.4))],
+    bandas=[(float(z), 0.35, (0.86, 0.82, 0.74), (0.7, 0.35)) for z in np.arange(22.0, -175.0, -16.0)],
+    copas=[(IZQ - 0.9, float(z), 2.6) for z in np.arange(28.0, -180.0, -13.0)],
+    hojas=([(0.78, 0.72, 0.58), (0.7, 0.64, 0.5), (0.85, 0.8, 0.68)], [(BALA - 2.6, BALA - 0.6)]),
+    charcos=[(5.2, -26.0, 1.2, 0.8), (-3.6, -71.0, 0.9, 1.4), (1.8, -118.0, 1.5, 0.9)],
+    manchas=60, grietas=24, rastro=12, pisadas=14, semilla=6)
+rect('S', PISTA, IZQ, BALA, -175.0, Z_CERCA, 0.0,
+     uvs=[uv_p(IZQ, Z_CERCA), uv_p(BALA, Z_CERCA), uv_p(BALA, -175.0), uv_p(IZQ, -175.0)])
 suelo('GN', BASALTO, IZQ, BALA, Z_FIN, -175, 0.0, 4.0)
 
 # --- la balaustrada blanca, con sus farolas de hierro -------------------------------------

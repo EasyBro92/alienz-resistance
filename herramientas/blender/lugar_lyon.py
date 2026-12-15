@@ -105,7 +105,27 @@ ABAJO_Y, RIO_Y = -4.0, -5.0              # el puerto bajo y el agua
 RIO_X0, RIO_X1 = 17.0, 45.0              # el Saona
 
 # --- el muelle: granito en hiladas, con la hilera de plátanos y los bancos ---------------
-rect('S', LOSA, IZQ, PARAPETO, -175, Z_CERCA, 0.0, baldosa=4.0)
+# 15/12: la pista, pintada de una pieza (pista.py). Era la foto de la losa repetida
+# cada 4 m y de lejos se veía la repetición, una franja lisa gris (Isidro: «trozos
+# sin detalle, como plano»). Ahora: granito a hiladas, cada losa de su tono, cenefa
+# oscura junto al bordillo y al parapeto, la sombra moteada y las hojas de los
+# plátanos, bancos que dejan su marca, y el rastro de los alienz desde la pasarela.
+from pista import pista_viva
+PZ_LEJOS, PZ_CERCA = -175.0, 14.0
+PISTA, uv_p = pista_viva(
+    'pista', IZQ, PARAPETO, PZ_LEJOS, PZ_CERCA, kpx=21.0, losa=(1.4, 0.7),
+    tonos=((0.96, 0.96, 0.98), (1.06, 1.02, 0.96), (0.84, 0.85, 0.88), (1.0, 0.95, 0.9), (0.9, 0.88, 0.86), (1.1, 1.08, 1.04)),
+    foto=('concrete_floor_worn_001', 0x8f8b85), foto2=('rock_tile_floor', 0x8a8780), junta_color=(0.3, 0.29, 0.28),
+    cenefas=[(IZQ, IZQ + 0.6, (0.55, 0.54, 0.55), (0.6, 0.3)), (PARAPETO - 0.7, PARAPETO, (0.6, 0.58, 0.56), (0.7, 0.35))],
+    bandas=[(z, 0.18, (0.62, 0.6, 0.58), (0.36, 0.36)) for z in np.arange(8.0, PZ_LEJOS, -18.0)],
+    copas=[(10.2, float(z), 4.6) for z in np.arange(26.0, PZ_LEJOS - 4, -9.0) if abs(z - Z_PASARELA) >= 5],
+    hojas=([(0.55, 0.42, 0.2), (0.62, 0.5, 0.24), (0.42, 0.36, 0.18), (0.35, 0.4, 0.17)], [(6.5, PARAPETO - 0.7)]),
+    charcos=[(-6.8, -21.0, 1.1, 0.7), (3.4, -63.0, 0.8, 1.3), (-2.0, -101.0, 1.4, 0.8)],
+    quemados=[(1.6, -38.0, 0.9), (-4.2, -84.0, 1.1)], manchas=70, grietas=30, rastro=12, pisadas=18,
+    hierba=[(IZQ + 0.6, IZQ + 1.2)], semilla=4)
+rect('S', PISTA, IZQ, PARAPETO, PZ_LEJOS, PZ_CERCA, 0.0,
+     uvs=[uv_p(IZQ, PZ_CERCA), uv_p(PARAPETO, PZ_CERCA), uv_p(PARAPETO, PZ_LEJOS), uv_p(IZQ, PZ_LEJOS)])
+rect('S', LOSA, IZQ, PARAPETO, PZ_CERCA, Z_CERCA, 0.0, baldosa=4.0)
 suelo('GN', LOSA, IZQ, PARAPETO, -520, -175, 0.0, 4.0)
 # el parapeto de piedra, cortado donde llega la pasarela
 for (a, b) in ((Z_PASARELA + 2.6, 300.0), (-520.0, Z_PASARELA - 2.6)):

@@ -246,7 +246,22 @@ Z_FONDO, Z_ATRAS, Z_BOCANA = 24.0, -140.0, -400.0
 AGUA_Y = -1.6
 
 # --- el muelle: losas claras, cenefa de granito y el canto de piedra -------------------
-rect('S', LOSA, ORILLA + 1.0, 9.0, Z_ATRAS, Z_FONDO, 0.0, baldosa=4.0)
+# 15/12: el muelle donde se juega, pintado de una pieza (pista.py). Era la losa de
+# 4 m repetida y de lejos se veía la repetición (Isidro: «trozos sin detalle, como
+# plano»). Ahora: caliza clara a matajunta, cada losa de su tono, las argollas y el
+# verdín junto al canto, manchas de gasoil, charcos y grietas. En coordenadas del
+# GUION (luego se da la vuelta): los alienz vienen de Z_FONDO, así que el rastro
+# va aparte (`rastro=0`).
+from pista import pista_viva
+PISTA, uv_p = pista_viva(
+    'pista', ORILLA + 1.0, 9.0, Z_ATRAS, Z_FONDO, kpx=21.0, losa=(1.3, 0.65),
+    tonos=((1.0, 0.98, 0.95), (1.05, 1.0, 0.92), (0.92, 0.9, 0.87), (0.97, 0.94, 0.9), (1.08, 1.05, 1.0)),
+    foto=('concrete_floor_worn_001', 0xb4afa6), foto2=('pavement_02', 0xb2ab9f), junta_color=(0.42, 0.39, 0.34),
+    hojas=([(0.3, 0.36, 0.22), (0.36, 0.4, 0.26), (0.26, 0.3, 0.2)], [(ORILLA + 1.0, ORILLA + 1.5)]),
+    charcos=[(-2.6, -12.0, 1.3, 0.8), (3.8, -58.0, 0.9, 1.5), (-4.4, -96.0, 1.4, 0.9)],
+    manchas=70, grietas=26, rastro=0, pisadas=16, semilla=3)
+rect('S', PISTA, ORILLA + 1.0, 9.0, Z_ATRAS, Z_FONDO, 0.0,
+     uvs=[uv_p(ORILLA + 1.0, Z_FONDO), uv_p(9.0, Z_FONDO), uv_p(9.0, Z_ATRAS), uv_p(ORILLA + 1.0, Z_ATRAS)])
 rect('S', GRANITO, ORILLA, ORILLA + 1.0, Z_ATRAS, Z_FONDO, 0.0, baldosa=3.0)    # la cenefa del canto
 rect('S', GRANITO, 9.0, CALLE0, Z_ATRAS, Z_FONDO, 0.0, baldosa=3.0)            # el bordillo
 uv_calle = lambda x0, x1, z0, z1: [((x - CALLE0) / 3.5, zz / 12) for x, zz in ((x0, z1), (x1, z1), (x1, z0), (x0, z0))]
