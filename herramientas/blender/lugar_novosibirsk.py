@@ -97,6 +97,64 @@ def grietas (a, cuantas, largo=(40, 220)):
                 a[fi, ci] = (0.88, 0.94, 0.98)
                 a[fi, ci + 1] *= 0.86
 
+def nieve_viva (a, m):
+    """17/12 (auditoría: «la pista de Novosibirsk es lisa»): de cerca la nieve era
+    un blanco sin nada. Grano de foto (arena de Poly Haven pasada a gris: la
+    costra de nieve tiene el mismo grano), las ondas que talla el viento
+    (sastrugi: cresta clara, sombra azul), el labio de nieve donde el viento barre
+    el hielo, el hielo con burbujas y vetas de nieve arrastrada, y lo que pasa
+    por encima (el rastro verde de los alienz desde el boquete y botas).
+    No gasta el azar del guion: todo lo que se sortea después sale igual y vale
+    con `--reusar`."""
+    import pista
+    VI = pista.V
+    azar, azar_np = random.getstate(), H.E.rng.bit_generator.state
+    random.seed(2317)
+    H.E.rng = np.random.default_rng(2317)
+    try:
+        yy, xx = np.mgrid[0:PH_, 0:PW].astype(np.float32)
+        X, Z = PX0 + (xx + 0.5) / KX, PZ0 + (yy + 0.5) / KZ
+        nv = m[..., None]                                                 # 1 nieve, 0 hielo barrido
+        # El grano: dos fotos a dos tamaños, a manchas, solo la luz (el color lo pone la nieve).
+        def gris (nombre, lado):
+            g = H.foto(nombre, lado).mean(axis=2)
+            return ((g - g.mean()) / (g.std() + 1e-4))[..., None]
+        g = VI.a_manchas(VI.tejar(gris('sand_01', 96), PH_, PW), VI.tejar(gris('coast_sand_01', 160), PH_, PW), 22, 6)
+        a *= (1 + 0.075 * np.clip(g, -2.5, 2.5) * (0.5 + 0.5 * nv))
+        # Sastrugi: ondas de través, torcidas, solo en la nieve y a rodales.
+        tuerce = 1.6 * VI.vn_np(X / 7.0, Z / 7.0) + 0.5 * VI.vn_np(X / 2.2 + 9, Z / 2.2)
+        fase = (X * math.cos(0.42) + Z * math.sin(0.42)) * (2 * np.pi / 0.85) + tuerce * 2 * np.pi
+        rodal = np.clip((VI.vn_np(X / 5.0 + 3, Z / 5.0) - 0.35) * 3.2, 0, 1)
+        luz = np.cos(fase) * np.clip(np.sin(fase) * 1.4 + 0.4, 0, 1)        # cara al sol, clara; detrás, azul
+        a *= 1 + (0.09 * luz * rodal * m)[..., None]
+        a += (np.clip(-np.cos(fase), 0, 1) ** 3 * rodal * m * 0.05)[..., None] * np.array((-0.6, -0.3, 0.2), np.float32)
+        # El labio: donde la nieve se acaba contra el hielo barrido, un cordón claro
+        # del lado del viento y su sombra del otro.
+        tras = np.roll(m, 5, axis=0) * 0.5 + np.roll(m, 4, axis=1) * 0.5
+        labio = np.clip(m - tras, 0, 1)
+        a += (labio * 0.22)[..., None] * np.array((0.9, 0.95, 1.0), np.float32)
+        a *= (1 - 0.25 * np.clip(tras - m, 0, 1))[..., None]
+        # El hielo: burbujas blancas presas y vetas de nieve que arrastra el viento.
+        hielo_ = 1 - m
+        # Más claro que antes: el suelo oscuro se come a los alienz (Isidro, 17/12:
+        # «los personajes no quedan bien resaltados cuando el fondo es oscuro»).
+        a += (hielo_ * 0.3)[..., None] * (np.array((0.42, 0.55, 0.7), np.float32) - a)
+        veta = np.clip(np.sin((X * math.cos(0.42) + Z * math.sin(0.42) + 0.4 * VI.vn_np(X, Z)) * (2 * np.pi / 0.37)) * 3 - 2.2, 0, 1)
+        veta *= np.clip((VI.vn_np(X / 1.5, Z / 1.5 + 4) - 0.45) * 4, 0, 1)
+        a[:] = a + (hielo_ * veta * 0.45)[..., None] * (np.array((0.78, 0.85, 0.95), np.float32) - a)
+        q = VI.Huellas(a, PX0, PX1, PZ0, PZ1)
+        for _ in range(900):
+            c, f_ = random.randrange(2, PW - 3), random.randrange(2, PH_ - 3)
+            if m[f_, c] < 0.3:
+                a[f_, c] = a[f_, c] * 0.4 + 0.6 * np.array((0.85, 0.92, 1.0), np.float32)
+        q.motas(2600, [(0.95, 0.97, 1.0), (0.88, 0.93, 1.0), (0.6, 0.68, 0.8)])
+        q.pisadas(14, PX0 + 1, PX1 - 1, (0.1, 0.2))
+        q.rastro(12, -6.0, 6.0, (6.0, 22.0))
+    finally:
+        random.setstate(azar)
+        H.E.rng = np.random.default_rng()
+        H.E.rng.bit_generator.state = azar_np
+
 def tex_pista ():
     """El hielo donde se juega: grietas blancas, nieve barrida y, bajo el hielo
     limpio, las siluetas oscuras de lo que espera la primavera."""
@@ -194,6 +252,7 @@ def tex_pista ():
             c, f_ = a_px(x, z)
             if 3 <= c < PW - 4 and 6 <= f_ < PH_ - 7:
                 a[f_ - 4:f_ + 4, c - 2:c + 3] *= 0.8
+    nieve_viva(a, m)
     # La luz que echan las ventanas de las casetas y los bidones ardiendo, pintada:
     # de noche es lo único cálido del río, y sin ella el campo era un plano azul.
     yy, xx = np.mgrid[0:PH_, 0:PW].astype(np.float32)
@@ -212,7 +271,11 @@ def tex_pista ():
     return guardar('pista', np.clip(a, 0, 1), 88)
 
 def tex_hielo ():
-    a, _ = hielo(512, 512, 8, 8)
+    a, m = hielo(512, 512, 8, 8)
+    # 17/12: lejos, las calvas de hielo oscuro marcaban una cuadrícula (se veía que
+    # la baldosa se repite cada 24 m). A medio camino de la nieve se leen como
+    # hielo y no dibujan la repetición.
+    a += ((1 - m) * 0.45)[..., None] * (np.array((0.6, 0.68, 0.82), np.float32) - a)
     grietas(a, 30, (60, 300))
     return guardar('hielo-obi', np.clip(a, 0, 1), 88)
 
