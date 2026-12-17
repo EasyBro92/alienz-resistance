@@ -259,7 +259,9 @@ export const PAISES = [
         // Salen por la puerta del Palau de les Arts (z = -124) y vienen andando
         // por el paseo, sin nave: nacen detrás de la puerta y hasta pasar el puente
         // vienen a cuatro veces su paso, como en Milán.
-        entrada: { z: -127, fondo: 6 },
+        // La puerta del Palau es estrecha: salen en abanico cerrado y se abren
+        // al pasar el puente (sin eso atravesaban las jambas; auditoría 17/12).
+        entrada: { z: -127, fondo: 6, abanico: { ancho: 0.7, hasta: -110 } },
         // De día y con el aire limpio: la bruma del juego lavaba el Palau.
         fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xcfe2f0, nieblaCerca: 140, nieblaLejos: 460 },
         sinNubes: true,
@@ -300,7 +302,7 @@ export const PAISES = [
       'Francia no tuvo tiempo de esconder a nadie. Las naves bajaron sobre Marsella de noche y por la mañana la costa entera era suya.',
       'El búnker de París sigue emitiendo. Cada seis horas, la misma frase: seguimos aquí.'
     ],
-    cierre: 'El búnker de París cambia la frase por primera vez. El Mando nos pide que no lo comentemos por radio.',
+    cierre: 'El búnker de París cambia la frase por primera vez. El Estado Mayor nos pide que no lo comentemos por radio.',
     misiones: [
       {
         name: 'Marsella', llegada: 'marsella', lugar: 'Vieux Port · muelle de los pescadores', mapa: sitio(43.30, 5.37),
@@ -423,7 +425,7 @@ export const PAISES = [
         resumen: 'Formas nuevas. Aquí prueban cosas.',
         parte: ['Milán era su laboratorio de diseño. Lo que funcionaba aquí lo copiaban en el resto de Europa.',
           'Aquí probaban lo nuevo: espera formas que todavía no has visto.'],
-        cierre: 'Quemamos los planos. El Mando pregunta por radio por qué no se los guardamos.',
+        cierre: 'Quemamos los planos. El Estado Mayor pregunta por radio por qué no se los guardamos.',
         // Isidro, después de jugarla: «el nivel es muy fácil, haz las hordas más
         // largas, pero solo en este mapa». La misma tabla con cada horda de 1,75
         // veces más bichos y saliendo algo más seguidos.
@@ -550,8 +552,8 @@ export const PAISES = [
         sinNubes: true,
         resumen: 'El campamento de la meseta, y lo que lo dirige.',
         parte: ['De aquí salió todo lo que pisó Europa. Las naves se posan en la meseta a la vista de las pirámides.',
-          'Lo dirige una MADRE más grande que la de París. El Mando insiste en una cosa: la sala de abajo, intacta.'],
-        cierre: 'La MADRE cayó. En el mapa de la sala hay un punto que brilla más que los otros: el Amazonas. El Mando pide fotos de las firmas antes que el parte de heridos.',
+          'Lo dirige una MADRE más grande que la de París. El Estado Mayor insiste en una cosa: la sala de abajo, intacta.'],
+        cierre: 'La MADRE cayó. En el mapa de la sala hay un punto que brilla más que los otros: el Amazonas. El Estado Mayor pide fotos de las firmas antes que el parte de heridos.',
         waves: OLEADAS.madre
       }
     ]
@@ -577,7 +579,7 @@ export const PAISES = [
         sinNubes: true,
         resumen: 'Llegan deprisa. Hay que aguantar el puente.',
         parte: ['Si cae el puente, aquí no vuelve a entrar nadie.',
-          'El Mando dice que aguantemos hasta que evacúen. No dice cuánto. Y algunos ya no vienen por arriba: cavan.'],
+          'El Estado Mayor dice que aguantemos hasta que evacúen. No dice cuánto. Y algunos ya no vienen por arriba: cavan.'],
         cierre: 'El puente sigue en pie. La primera columna de evacuados ya ha cruzado.',
         waves: OLEADAS.contraflujo
       }
@@ -686,7 +688,7 @@ export const PAISES = [
         sinNubes: true,
         resumen: 'El campamento más grande del mundo.',
         parte: ['Todas las formas a la vez, desde las torres del río.',
-          'El Mando ordena marcar la cría y retirarse. Si cae, cae la mitad de lo que tienen en Asia.'],
+          'El Estado Mayor ordena marcar la cría y retirarse. Si cae, cae la mitad de lo que tienen en Asia.'],
         cierre: 'Reventamos la cría, contra la orden. La luz de las nubes se apaga, y por primera vez se ven las estrellas sobre la ciudad.',
         waves: OLEADAS.todas
       }
@@ -697,7 +699,7 @@ export const PAISES = [
     bioma: 'taiga',
     mapa: sitio(58.0, 95.0),
     intro: ['Lo que escapó de Chongqing se fue al norte, al frío, donde nadie iba a seguirles.',
-          'El frío no les hace nada. A nosotros sí. Y desde Chongqing, el Mando ya no nos manda munición de sobra.'],
+          'El frío no les hace nada. A nosotros sí. Y desde Chongqing, el Estado Mayor ya no nos manda munición de sobra.'],
     cierre: 'En Moscú encontramos sus señales. No iban hacia arriba: iban hacia el otro lado del estrecho. Hacia América.',
     misiones: [
       {
@@ -759,7 +761,7 @@ export const PAISES = [
       'La señal de Moscú respondía a algo en Alaska. El búnker del Ártico lleva cuatro meses sin contestar.',
       'Venimos a ver por qué, con la munición contada y sin extracción hasta que esto acabe.'
     ],
-    cierre: 'Nueva York queda limpia. En la antena del portaaviones estaba el emisor que hablaba con Moscú. Apuntaba al sur. Desde hoy, la compañía deja de contestar al Mando.',
+    cierre: 'Nueva York queda limpia. En la antena del portaaviones estaba el emisor que hablaba con Moscú. Apuntaba al sur. Desde hoy, la compañía deja de contestar al Estado Mayor.',
     misiones: [
       {
         name: 'Anchorage', llegada: 'anchorage', lugar: 'Seward Highway · ensenada de Turnagain', mapa: sitio(61.22, -149.90),
@@ -824,7 +826,7 @@ export const PAISES = [
         resumen: 'Todas las formas y dos MADRES.',
         parte: ['El portaaviones lleva semanas fondeado frente a la Estatua, sin una luz. Lo que guarda en el hangar ya no son aviones.',
           'Suben por el ascensor de la cubierta: todas las formas a la vez, y al final vienen dos.'],
-        cierre: 'Las dos cayeron sobre la cubierta. Por la radio del barco entra la voz del Mando: «Retiraos y no toquéis la antena». La tocamos.',
+        cierre: 'Las dos cayeron sobre la cubierta. Por la radio del barco entra la voz del Estado Mayor: «Retiraos y no toquéis la antena». La tocamos.',
         waves: OLEADAS.todas
       }
     ]
@@ -864,7 +866,7 @@ export const PAISES = [
         resumen: 'Se curan y se blindan.',
         parte: ['La ciudad es su taller: aquí reparan lo que les rompemos.',
           'Aquí todos llevan los puntos recién dados.'],
-        cierre: 'Quemamos las salas de reparación. El Mando había ordenado lo contrario. Desde hoy, las órdenes las da Halcón.',
+        cierre: 'Quemamos las salas de reparación. El Estado Mayor había ordenado lo contrario. Desde hoy, las órdenes las da Halcón.',
         waves: OLEADAS.colmena
       },
       {

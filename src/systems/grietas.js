@@ -62,6 +62,8 @@ export function createGrietas (scene, world) {
   const texAgujero = texturaGrieta(true)
   const texGrieta = texturaGrieta(false)
   const plano = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
+  const MAX_CALCAS = 240
+  const tmpC = new THREE.Object3D()
   const cascoteGeo = new THREE.DodecahedronGeometry(0.5, 0)
   const bultoGeo = new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2)
   const tmp = new THREE.Object3D()
@@ -106,20 +108,38 @@ export function createGrietas (scene, world) {
     let bulto = null
     let ultimoAgujero = null
 
-    const calca = (tex, x, z, ancho, largo, giro) => {
+    // Las calcas van en DOS mallas repetidas, una por dibujo (grieta y agujero),
+    // como los cascotes. Antes era una malla y un material por tramo de surco:
+    // un Escarbador dejaba 60-160 llamadas de dibujado (auditoría 17/12).
+    const capaDe = tex => {
       const mat = new THREE.MeshStandardMaterial({
         map: tex, transparent: true, depthWrite: false, roughness: 1,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
       })
-      const m = new THREE.Mesh(plano, mat)
-      m.position.set(x, 0.02 + calcas.length * 0.0005, z)
-      m.rotation.y = giro
-      m.scale.set(ancho, 1, largo)
-      m.receiveShadow = true
-      m.userData.base = { ancho, largo }
-      grupo.add(m)
-      calcas.push(m)
-      return m
+      const im = new THREE.InstancedMesh(plano, mat, MAX_CALCAS)
+      im.count = 0
+      im.receiveShadow = true
+      im.frustumCulled = false
+      grupo.add(im)
+      return im
+    }
+    const capas = new Map([[texGrieta, capaDe(texGrieta)], [texAgujero, capaDe(texAgujero)]])
+    const colocar = c => {
+      tmpC.position.set(c.x, c.y, c.z)
+      tmpC.rotation.set(0, c.giro, 0)
+      tmpC.scale.set(c.ancho, 1, c.largo)
+      tmpC.updateMatrix()
+      c.im.setMatrixAt(c.i, tmpC.matrix)
+      c.im.instanceMatrix.needsUpdate = true
+    }
+    const calca = (tex, x, z, ancho, largo, giro) => {
+      const im = capas.get(tex)
+      if (im.count >= MAX_CALCAS) return null
+      // Cada una un pelo más alta que la anterior, para que no parpadeen al pisarse.
+      const c = { im, i: im.count++, x, y: 0.02 + calcas.length * 0.0005, z, giro, ancho, largo, base: { ancho, largo } }
+      colocar(c)
+      calcas.push(c)
+      return c
     }
     const cascote = (x, z, s, alto = 0) => {
       if (piezas.length >= MAX_CASCOTES) return
@@ -150,9 +170,11 @@ export function createGrietas (scene, world) {
       // El agujero de salida se abre poco a poco antes de que asome.
       crecer (k) {
         if (!ultimoAgujero) return
-        const { ancho, largo } = ultimoAgujero.userData.base
+        const { ancho, largo } = ultimoAgujero.base
         const e = 0.25 + 0.75 * k
-        ultimoAgujero.scale.set(ancho * e, 1, largo * e)
+        ultimoAgujero.ancho = ancho * e
+        ultimoAgujero.largo = largo * e
+        colocar(ultimoAgujero)
       },
       bulto (x, z) {
         if (!bulto) {
@@ -179,7 +201,7 @@ export function createGrietas (scene, world) {
         if (this.cerrando) {
           this.t += dt
           factor = Math.max(0, 1 - this.t / DURA_RECUPERA)
-          for (const m of calcas) m.material.opacity = factor
+          for (const im of capas.values()) im.material.opacity = factor
         }
         let cambio = this.cerrando
         cascotes.count = piezas.length
@@ -200,7 +222,7 @@ export function createGrietas (scene, world) {
       },
       tirar () {
         scene.remove(grupo)
-        for (const m of calcas) m.material.dispose()
+        for (const im of capas.values()) { im.material.dispose(); im.dispose() }
         cascotes.dispose()
       }
     }

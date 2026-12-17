@@ -20,6 +20,10 @@
 //     database`) el servidor las rechaza, y aquí se dice en vez de fallar en
 //     silencio.
 
+
+// Los números de `usuarios/{uid}` los escribe el propio jugador: se pintan como
+// números, nunca como texto (un HTML en «tramos» corría con la sesión del admin).
+const num = v => (Number.isFinite(Number(v)) ? Math.floor(Number(v)) : 0)
 const $ = id => document.getElementById(id)
 
 const fecha = ms => (ms ? new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
@@ -106,10 +110,10 @@ export function montarUsuarios ({ almacen, escapar, total }) {
           </div>
           <p class="usuario-correo">${escapar(u.correo ?? '')}${bloqueados.has(uid) ? ' <i class="usuario-mudo">chat silenciado</i>' : ''}</p>
           <div class="usuario-datos">
-            <span><b>${u.tramos ?? 0}</b>/${TOTAL_TRAMOS} tramos</span>
-            <span><b>${u.estrellas ?? 0}</b> ★</span>
-            <span><b>${u.billetes ?? 0}</b> billetes</span>
-            <span><b>${u.puntos ?? '—'}</b> pts 1c1</span>
+            <span><b>${num(u.tramos)}</b>/${TOTAL_TRAMOS} tramos</span>
+            <span><b>${num(u.estrellas)}</b> ★</span>
+            <span><b>${num(u.billetes)}</b> billetes</span>
+            <span><b>${Number.isFinite(Number(u.puntos)) ? Number(u.puntos) : '—'}</b> pts 1c1</span>
           </div>
           <small>Alta: ${fecha(u.alta)}</small>
         </li>`).join('')
@@ -130,9 +134,9 @@ export function montarUsuarios ({ almacen, escapar, total }) {
         <h2>${escapar(u.alias ?? '¿?')}</h2>
         <p class="usuario-correo">${escapar(u.correo ?? '')}</p>
         <div class="usuario-datos ficha-datos">
-          <span><b>${u.tramos ?? 0}</b>/${TOTAL_TRAMOS} tramos</span>
-          <span><b>${u.estrellas ?? 0}</b> estrellas</span>
-          <span><b>${u.billetes ?? 0}</b> billetes</span>
+          <span><b>${num(u.tramos)}</b>/${TOTAL_TRAMOS} tramos</span>
+          <span><b>${num(u.estrellas)}</b> estrellas</span>
+          <span><b>${num(u.billetes)}</b> billetes</span>
           <span><b>${puntos.get(uid) ?? '—'}</b> puntos 1c1</span>
         </div>
         <p class="ajuste-pie">Alta el ${fecha(u.alta)} · última vez ${hace(u.ultima)}</p>

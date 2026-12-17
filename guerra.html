@@ -15,7 +15,7 @@
   <!-- Menú del modo -->
   <div id="gc-menu" class="gc-capa">
     <!-- 18/10: el botón redondo de atrás de los menús de la campaña. -->
-    <a class="gc-atras" href="./" aria-label="Atrás"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></a>
+    <a class="gc-atras" href="./" onclick="try { sessionStorage.setItem('alienz-abrir', 'multi') } catch (e) {}" aria-label="Atrás"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></a>
     <div class="gc-caja">
       <p class="gc-antetitulo">Estado Mayor del búnker · Frente interior</p>
       <h1>Guerra civil</h1>
@@ -46,7 +46,7 @@
         </div>
       </div>
       <p id="gc-aviso" class="gc-aviso" aria-live="polite"></p>
-      <a class="gc-boton gc-volver" href="./">Volver</a>
+      <a class="gc-boton gc-volver" href="./" onclick="try { sessionStorage.setItem('alienz-abrir', 'multi') } catch (e) {}">Volver</a>
     </div>
   </div>
 
@@ -92,7 +92,7 @@
       <p id="gc-final-texto" class="gc-texto"></p>
       <button id="gc-otra" class="gc-boton gc-principal" type="button">OTRA PARTIDA</button>
       <button id="gc-menu-otra" class="gc-boton" type="button">MENÚ DE GUERRA CIVIL</button>
-      <a class="gc-boton gc-volver" href="./">Volver al juego</a>
+      <a class="gc-boton gc-volver" href="./" onclick="try { sessionStorage.setItem('alienz-abrir', 'multi') } catch (e) {}">Volver al juego</a>
     </div>
   </div>
 

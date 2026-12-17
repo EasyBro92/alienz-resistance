@@ -2885,7 +2885,7 @@ a.multi-boton { text-decoration: none; }
 .correo-mando p { margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
 .correo-mando::before {
   content: 'LÍDER SUPREMO'; display: block; margin-bottom: 4px;
-  font-size: 9.5px; font-weight: 800; letter-spacing: 2px; color: var(--verde-texto);
+  font-size: 11px; font-weight: 800; letter-spacing: 2px; color: var(--verde-texto);
 }
 
 /* ---------- expediente: los papeles de cada país ---------- */
@@ -3260,3 +3260,91 @@ a.multi-boton { text-decoration: none; }
 
 /* Consejo de la derrota (04/12): pequeño, debajo del resumen, que no tape los botones. */
 .consejo-derrota { margin: -8px 0 14px; font-size: 13px; line-height: 1.35; color: var(--green); opacity: 0.9; }
+
+/* ==========================================================================
+   Repaso de la auditoría (17/12). Un agente midió todas las pantallas en los
+   dos temas y en cuatro tamaños de móvil (360 a 768 de ancho): letra por
+   debajo de 11 px, contraste, botones pequeños para el dedo, cosas que se
+   tapan o se cortan. Va todo junto y al final para que gane sin tocar las
+   reglas de arriba, que se fueron acumulando por pantallas.
+   ========================================================================== */
+
+/* Los controles heredan la letra del juego: sin esto los botones salían en la
+   letra por defecto del navegador (Arial en Windows) junto a textos que no. */
+button, input, select, textarea { font-family: inherit; }
+
+/* Contraste del texto tenue en oscuro: a 0,34 quedaba en 2-3:1 (antetítulos,
+   marcadores, carpetas cerradas del Expediente, estrellas apagadas). */
+:root:not([data-tema="claro"]) { --tinta-4: rgba(255,255,255,0.5); }
+
+/* Antetítulos: a 9 px no se leían y en 360 se partían. */
+.eyebrow { font-size: 10.5px; letter-spacing: 2px; }
+
+/* Tienda › Cajas: las dos cajas y su texto van a lo ancho, no apretadas en la
+   primera columna de la rejilla («Caja alienígena» salía cortada). */
+.tienda-lista > .cajas-lista, .tienda-lista > .tienda-pie { grid-column: 1 / -1; }
+/* Cinco pestañas en una rejilla de cuatro dejaban «Comparar» sola debajo. */
+.tienda-pestanas { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.tienda-pestanas .pestana { grid-column: span 2; min-height: 40px; }
+.tienda-pestanas .pestana:nth-child(n+4) { grid-column: span 3; }
+.baraja-flecha { flex: none; }
+.mejora-pista .articulo-comprar { min-height: 36px; }
+
+/* La línea de oleada no se mete debajo del botón de velocidad en 360. */
+.wave-label { font-size: clamp(10px, 2.9vw, 12px); letter-spacing: 0.3px; overflow: hidden; text-overflow: ellipsis; }
+
+/* En retos y cooperativo el botón grande no flota: tapaba el campo del código,
+   «Buscar» y los «−» de la lista. */
+.retos-capa .big-btn, .coop-capa .big-btn { position: static; }
+
+/* El parte tapa del todo la pantalla del país (se veía detrás como un fantasma)
+   y sus datos son píldoras sueltas, no píldoras dentro de píldoras. */
+.parte-capa { background: var(--fondo-capa); }
+.parte-datos span span, .parte-datos span i { padding: 0; border: 0; background: none; border-radius: 0; }
+
+/* Victoria y derrota: la nota de las monedas va debajo, no en una tercera columna. */
+.botin-billetes { flex-wrap: wrap; }
+.botin-billetes small { flex-basis: 100%; text-align: center; }
+
+/* Ruleta del botín: RECOGER ya no pisa la nota de debajo. */
+.ruleta-final { gap: 14px; }
+.ruleta-recoger { margin-top: 10px; }
+.ruleta-parada .ruleta-ventana, .ruleta-parada .ruleta-cabeza { opacity: 0.06; }
+
+/* Los tres modos del 1 contra 1, de verdad iguales y legibles. */
+#duelo-capa .big-btn { width: min(100%, 280px); font-size: 13px; padding: 12px 18px; }
+
+/* Portada en móvil pequeño: las viñetas y la firma no bajan de 11 px y los
+   botones de abajo tienen altura de dedo. */
+.panel-portada .relato em { font-size: clamp(11px, 1.32dvh, 12.5px); }
+.panel-portada .relato b { font-size: clamp(11px, 1.4dvh, 13px); }
+.panel-portada .firma { font-size: clamp(11px, 1.3dvh, 12px); }
+.panel-portada .menu-boton { min-height: clamp(42px, 4.8dvh, 48px); }
+
+/* Titulares de Enemigos y Ajustes con el molde de los demás menús. */
+.panel-enemigos h2, .panel-ajustes h2 {
+  font-size: clamp(28px, 9vw, 40px); font-weight: 900; letter-spacing: 2px;
+  background: linear-gradient(180deg, var(--titulo-alto), var(--green));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+/* Alto de dedo en lo que se toca a menudo. */
+.chip, .ajuste-op { min-height: 40px; }
+
+/* El correo con el email largo se parte por un sitio con sentido. */
+.cuenta-menu { overflow-wrap: anywhere; word-break: normal; }
+
+/* El documento del Expediente va sobre un velo oscuro en los dos temas. */
+.documento-capa .chip { color: #e8ecef; border-color: rgba(255,255,255,0.35); }
+
+/* ---- tema claro: lo que tenía colores fijos pensados para el oscuro ---- */
+:root[data-tema="claro"] .correo-mando {
+  background: linear-gradient(135deg, #e3f6e7, #ffffff); color: var(--tinta);
+  box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+}
+:root[data-tema="claro"] .mando-premio { color: #8a6400; }
+:root[data-tema="claro"] .mando-dificultad { color: color-mix(in srgb, var(--dif) 55%, #000); border-color: color-mix(in srgb, var(--dif) 60%, #000); }
+:root[data-tema="claro"] .panel h1.lost { background: linear-gradient(180deg, #d9412f, #8f1d12); -webkit-background-clip: text; background-clip: text; }
+:root[data-tema="claro"] #contador-fps { background: rgba(0,0,0,0.7); }
+:root[data-tema="claro"] .estrella.on { color: #b07d00; text-shadow: none; }
+:root[data-tema="claro"] .pais-peaje b { color: #8a6400; }

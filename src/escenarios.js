@@ -581,7 +581,9 @@ function agraTaj () {
     sinCalzada: true,
     lejos: 900,
     // 11/12: el zócalo a su altura (6,7 m) con una escalinata de 22 m.
-    hueco: { x: 7.6, zFondo: -88.0, zBorde: -66.0, hondo: -6.7 },
+    // `peldanos`: son 30 escalones y la rampa recta les pasa por la arista de
+    // abajo; sin esto los alienz bajaban hundidos en el mármol (auditoría 17/12).
+    hueco: { x: 7.6, zFondo: -88.0, zBorde: -66.0, hondo: -6.7, peldanos: 30 },
     baseX: 12.6,
     baseZ: -44,
   })

@@ -99,7 +99,8 @@ export function createEffects (scene, camera) {
       m.position.copy(position)
       scene.add(m)
       debris.push({
-        mesh: m, life: 0.5 + Math.random() * 0.3, grow: 3.5, fade: true,
+        // `propio`: su material es de esta bocanada y se suelta al acabar.
+        mesh: m, life: 0.5 + Math.random() * 0.3, grow: 3.5, fade: true, propio: true,
         v: new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.7 + Math.random() * 0.6, -1.2 - Math.random())
       })
     }
@@ -171,11 +172,12 @@ export function createEffects (scene, camera) {
   // El misil de la Misilera. Va recto y rápido, no en arco como el mortero, y
   // deja estela de humo: es lo que hace que se lea como un misil y no como una
   // piedra. Rasante, a la altura del pecho del alien.
+  // Pieza y material compartidos: antes se hacían nuevos en cada disparo y no se
+  // soltaban nunca (auditoría 17/12).
+  const misilGeo = new THREE.CylinderGeometry(0.055, 0.085, 0.42, 6)
+  const misilMat = new THREE.MeshStandardMaterial({ color: 0xd8d2cc, roughness: 0.5, metalness: 0.3 })
   function misil (from, to, onImpact) {
-    const m = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055, 0.085, 0.42, 6),
-      new THREE.MeshStandardMaterial({ color: 0xd8d2cc, roughness: 0.5, metalness: 0.3 })
-    )
+    const m = new THREE.Mesh(misilGeo, misilMat)
     m.position.copy(from)
     // Tumbado a lo largo de su camino.
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize())
@@ -218,6 +220,7 @@ export function createEffects (scene, camera) {
       if (d.life <= 0) {
         if (d.onDone) d.onDone(d.mesh.position.clone())
         scene.remove(d.mesh)
+        if (d.propio) d.mesh.material.dispose()
         debris.splice(i, 1)
       }
     }
@@ -232,14 +235,22 @@ export function createEffects (scene, camera) {
       b.v.y -= 14 * dt
       b.mesh.position.addScaledVector(b.v, dt)
       b.mesh.scale.setScalar(Math.max(0.05, b.life * 2))
-      if (b.life <= 0) { scene.remove(b.mesh); bursts.splice(i, 1) }
+      // El material es de la explosión entera; soltarlo dos veces no hace nada.
+      if (b.life <= 0) { scene.remove(b.mesh); b.mesh.material.dispose(); bursts.splice(i, 1) }
     }
     for (let i = texts.length - 1; i >= 0; i--) {
       const t = texts[i]
       t.life -= dt
       t.sprite.position.y += dt * 1.6
       t.sprite.material.opacity = Math.min(1, t.life * 1.8)
-      if (t.life <= 0) { scene.remove(t.sprite); texts.splice(i, 1) }
+      // Cada número lleva su lienzo y su textura: sin soltarlos, la memoria
+      // gráfica subía con cada golpe de la partida.
+      if (t.life <= 0) {
+        scene.remove(t.sprite)
+        t.sprite.material.map.dispose()
+        t.sprite.material.dispose()
+        texts.splice(i, 1)
+      }
     }
   }
 

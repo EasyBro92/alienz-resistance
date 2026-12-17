@@ -7,7 +7,9 @@ import { ATAQUES, PASOS } from './entities/gestos.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clone as clonarConHuesos } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { MeshoptSimplifier } from 'meshoptimizer'
+// Solo el simplificador: el paquete entero metía el codificador y el decodificador
+// (ya viene de gltf.js) en el trozo común, 80 KB y cuatro wasm al arrancar.
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 import { seg as lados, CON_OCLUSION, CON_ADORNOS } from './systems/detalle.js'
 
 // ---------------------------------------------------------------------------

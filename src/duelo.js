@@ -31,7 +31,9 @@ const CLAVE_VISTA = 'alienz-duelo-vista-v2'
 const MARCA_AGUANTE = 'alienz-aguante-v1'
 const CLAVE_FIJA = 'alienz-duelo-bandeja-v1'
 const ESPERA_VUELTA = 20
-const hex = n => '#' + (n ?? 0x888888).toString(16).padStart(6, '0')
+// El color llega del otro jugador: si no es un número, el gris de siempre (iba
+// dentro de un `style` sin comprobar).
+const hex = n => '#' + (Number.isInteger(n) && n >= 0 && n <= 0xffffff ? n : 0x888888).toString(16).padStart(6, '0')
 const $ = id => document.getElementById(id)
 
 // Con `?local` en desarrollo, el duelo va entre pestañas de este navegador y
@@ -420,7 +422,7 @@ export function crearDuelo ({ cuenta, audio, escapar, juego }) {
         <b>${escapar(r.alias ?? 'Rival')}</b>
         ${r.mote ? `<i>«${escapar(r.mote)}»</i>` : `<i>${rango.nombre}</i>`}
         ${r.como ? `<p>${escapar(r.como)}</p>` : ''}
-        ${r.nivel != null ? `<small>Nivel ${r.nivel + 1} de 6</small>` : ''}
+        ${Number.isInteger(r.nivel) && r.nivel >= 0 && r.nivel < 6 ? `<small>Nivel ${r.nivel + 1} de 6</small>` : ''}
       </div>`
     capa.hidden = false
     setTimeout(() => { capa.hidden = true }, 2400)

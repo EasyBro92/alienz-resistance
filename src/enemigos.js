@@ -522,7 +522,8 @@ export function crearBaraja ({ contenedor, pie, capa, claves, zombies, textos, f
       bucleVivo = 0
     }
   }
-  if (capa) new MutationObserver(revisar).observe(capa, { attributes: true, attributeFilter: ['class'] })
+  const vigia = capa ? new MutationObserver(revisar) : null
+  vigia?.observe(capa, { attributes: true, attributeFilter: ['class'] })
   document.addEventListener('visibilitychange', revisar)
 
   pintar()
@@ -545,6 +546,17 @@ export function crearBaraja ({ contenedor, pie, capa, claves, zombies, textos, f
       }
     },
     ir,
+    // Al rehacer la baraja, la vieja suelta su lienzo de WebGL: el navegador
+    // tiene pocos contextos y cada uno guarda las texturas de su figura
+    // (auditoría 17/12: pintarAmenazas dejaba el viejo vivo).
+    destruir () {
+      vigia?.disconnect()
+      document.removeEventListener('visibilitychange', revisar)
+      if (bucleVivo) cancelAnimationFrame(bucleVivo)
+      if (bucleMuelle) cancelAnimationFrame(bucleMuelle)
+      bucleVivo = 0
+      if (renderer) { renderer.dispose(); renderer.forceContextLoss(); renderer = null }
+    },
     estado: () => ({ pos, objetivo, vel, activa, bucleMuelle, arrastrando: !!arrastre })
   }
 }

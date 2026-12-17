@@ -110,7 +110,10 @@ export function createWaveDirector (level, onSpawn, onWaveStart, onCleared, onLl
         // en monedas (`premio`): un alien que vale por dos suelta por dos.
         const deMas = level.waves[waveIndex].vida ?? 1
         const scale = escalaDe(waveIndex)
-        createZombie(type, spec, lane, scale).then(z => { z.premio = deMas; pending--; onSpawn(z) })
+        createZombie(type, spec, lane, scale)
+          .then(z => { z.premio = deMas; pending--; onSpawn(z) })
+          // Si un modelo no llega, la oleada no puede quedarse esperándolo para siempre.
+          .catch(e => { pending--; console.warn('Sin alien:', e) })
       }
 
       // En cuanto ha salido el último, la nave ya no pinta nada ahí y se va:

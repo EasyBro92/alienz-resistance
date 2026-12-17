@@ -1258,7 +1258,7 @@ export function createWorld (canvas) {
   for (let lane = 0; lane < FIELD.lanes; lane++) {
     for (let row = 0; row < FIELD.rows; row++) {
       const cell = new THREE.Mesh(slotGeo, new THREE.MeshBasicMaterial({
-        color: 0xffffff, transparent: true, opacity: 0, depthWrite: false
+        color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, visible: false
       }))
       cell.rotation.x = -Math.PI / 2
       cell.position.set(laneX(lane), 0.04, rowZ(row))
@@ -1274,6 +1274,10 @@ export function createWorld (canvas) {
       // enseñan, el jugador apunta ahí y el toque no hace nada.
       const abierto = carrilAbierto(c.userData.lane)
       c.visible = abierto
+      // Sin dibujar cuando no tocan: con opacidad 0 three las dibujaba igual,
+      // veinte llamadas en cada fotograma (auditoría 17/12). Va por el MATERIAL
+      // porque `c.visible` es «carril abierto» para `casillaCercana` y compañía.
+      c.material.visible = on && abierto
       c.material.opacity = on && abierto ? 0.16 : 0
       c.material.color.setHex(0xffffff)
     }
@@ -1289,6 +1293,7 @@ export function createWorld (canvas) {
       // El carril entero se enciende un punto más que el resto: al soltar a un
       // soldado, lo que importa no es solo la casilla, es por dónde le van a
       // venir. Con la rejilla plana no se leía el carril que estabas eligiendo.
+      c.material.visible = c.visible
       c.material.opacity = suya ? (libre ? 0.5 : 0.34) : suCarril ? 0.26 : 0.12
       c.material.color.setHex(suya ? (libre ? 0x8dffb8 : 0xff7a6a) : suCarril ? 0xd6ffe6 : 0xffffff)
     }
@@ -2090,8 +2095,15 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
           // y el sombreador de three la divide entre π: se deshacen las dos cosas.
           // La piel de acero, un tercio más: es lo que más luz devuelve.
           m.lightMapIntensity = Math.PI * 2 * (viejo.name === 'piel' ? 1.35 : 1)
-          esperas.push(mapaDeLuz(`${prefijo}-${nombre}.webp`).then(t => { m.lightMap = t; m.needsUpdate = true }))
+          esperas.push(mapaDeLuz(`${prefijo}-${nombre}.webp`).then(t => {
+            // Filtro anisótropo: el suelo se mira muy de canto y sin él la pista
+            // se emborronaba a pocos metros (auditoría de mapas, 17/12).
+            t.anisotropy = ANISO()
+            m.lightMap = t
+            m.needsUpdate = true
+          }))
         }
+        if (m.map) m.map.anisotropy = ANISO()
         hechos.set(clave, m)
       }
       o.material = hechos.get(clave)
@@ -2102,6 +2114,8 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
   // Si el escenario se come el horizonte. Lo miran el bosque, los cerros y el
   // mobiliario de la carretera al final de `vestir`.
   let escenarioTapa = false
+  // Hasta 8, lo que dé la tarjeta (en un móvil suele ser 16).
+  const ANISO = () => Math.min(8, renderer.capabilities.getMaxAnisotropy())
   function ponerEscenario (nombre, fondo = null) {
     for (const [n, g] of escenariosHechos) g.visible = n === nombre
     if (nombre && !escenariosHechos.has(nombre) && ESCENARIOS[nombre]) {
@@ -2882,7 +2896,10 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
       const h = escenarioVisto?.userData.hueco
       if (!h || Math.abs(x) > h.x || z > h.zBorde) return 0
       if (z <= h.zFondo) return -h.hondo
-      return -h.hondo * (h.zBorde - z) / (h.zBorde - h.zFondo)
+      // Una escalinata (`peldanos`) va medio escalón por encima de la rampa: así
+      // los pies quedan entre la arista y la huella, ni hundidos ni flotando.
+      const medio = h.peldanos ? Math.abs(h.hondo) / h.peldanos / 2 : 0
+      return -h.hondo * (h.zBorde - z) / (h.zBorde - h.zFondo) + medio
     },
     // El ascensor del hangar, cada fotograma: decide cuándo sube y cuándo baja
     // según quién espera abajo y quién va encima. Devuelve 'sube', 'arriba' o

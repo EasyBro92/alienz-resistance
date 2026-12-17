@@ -1,8 +1,40 @@
 import * as THREE from 'three'
 
-const BAR_GEO = new THREE.PlaneGeometry(1, 0.2)
-const MARCO_GEO = new THREE.PlaneGeometry(1.1, 0.32)
-const CAPA_GEO = new THREE.PlaneGeometry(1, 0.12)
+// UNA malla por barra (auditoría 17/12): marco, fondo, relleno y coraza eran
+// cuatro mallas con cuatro materiales, o sea cuatro llamadas de dibujado por
+// unidad tocada; con treinta en el campo eran un centenar. Ahora es un plano
+// que cubre las cuatro piezas y el sombreador pinta cada una en su sitio, con
+// las mismas medidas de antes (marco 1,1 × 0,32; barra 1 × 0,2; coraza 1 × 0,12
+// a 0,26 por encima).
+const GEO = new THREE.PlaneGeometry(1.1, 0.48).translate(0, 0.08, 0)
+const VERT = `
+varying vec2 vPos;
+void main () {
+  vPos = position.xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`
+const FRAG = `
+uniform float ratio;
+uniform float costra;
+uniform vec3 relleno;
+uniform vec3 fondo;
+uniform vec3 marco;
+uniform vec3 capa;
+varying vec2 vPos;
+void main () {
+  vec4 c;
+  if (abs(vPos.x) < 0.5 && abs(vPos.y) < 0.1) {
+    c = vec4(vPos.x < ratio - 0.5 ? relleno : fondo, 1.0);
+  } else if (costra > 0.0 && vPos.y > 0.2 && vPos.y < 0.32 && vPos.x > -0.5 && vPos.x < costra - 0.5) {
+    c = vec4(capa, 1.0);
+  } else if (abs(vPos.x) < 0.55 && abs(vPos.y) < 0.16) {
+    c = vec4(marco, 0.85);
+  } else {
+    discard;
+  }
+  gl_FragColor = c;
+  #include <colorspace_fragment>
+}`
 
 // Distancia a la que la barra se ve a su tamaño nominal. Más cerca se encoge y
 // más lejos se agranda, de forma que en pantalla mide SIEMPRE lo mismo.
@@ -22,28 +54,23 @@ export function createHealthBar (width = 1, y = 2) {
 
   // Marco oscuro por detrás: sobre la arena clara, una barra verde sin borde se
   // desvanecía; el rojo del final se confundía con las manchas del asfalto.
-  const marco = new THREE.Mesh(MARCO_GEO, new THREE.MeshBasicMaterial({
-    color: 0x0d1117, depthTest: false, transparent: true, opacity: 0.85
-  }))
-  const back = new THREE.Mesh(BAR_GEO, new THREE.MeshBasicMaterial({
-    color: 0x3a2c2c, depthTest: false, transparent: true
-  }))
-  const fill = new THREE.Mesh(BAR_GEO, new THREE.MeshBasicMaterial({
-    color: 0x5fd97a, depthTest: false, transparent: true
-  }))
-  // La coraza de resina (11/12): una tira verde pálida ENCIMA de la barra, que
+  // La coraza de resina (11/12) es la tira verde pálida ENCIMA de la barra, que
   // se gasta con las explosiones. Mientras la tenga, la barra se ve siempre,
   // aunque no le hayan tocado: así se sabe de lejos a quién hay que reventar.
-  const capa = new THREE.Mesh(CAPA_GEO, new THREE.MeshBasicMaterial({
-    color: 0xb8ffd0, depthTest: false, transparent: true
+  const u = {
+    ratio: { value: 1 },
+    costra: { value: 0 },
+    relleno: { value: new THREE.Color(0x5fd97a) },
+    fondo: { value: new THREE.Color(0x3a2c2c) },
+    marco: { value: new THREE.Color(0x0d1117) },
+    capa: { value: new THREE.Color(0xb8ffd0) }
+  }
+  const barra = new THREE.Mesh(GEO, new THREE.ShaderMaterial({
+    uniforms: u, vertexShader: VERT, fragmentShader: FRAG,
+    depthTest: false, depthWrite: false, transparent: true
   }))
-  capa.position.y = 0.26
-  capa.visible = false
-  marco.renderOrder = 9
-  back.renderOrder = 10
-  fill.renderOrder = 11
-  capa.renderOrder = 12
-  group.add(marco, back, fill, capa)
+  barra.renderOrder = 11
+  group.add(barra)
   group.position.y = y
   group.visible = false
 
@@ -61,18 +88,15 @@ export function createHealthBar (width = 1, y = 2) {
       if (v < ratio - 0.0001) golpe = 1
       ratio = v
       group.visible = v < 0.999 || costra > 0
-      fill.scale.x = v
-      fill.position.x = -(1 - v) / 2
-      fill.material.color.setHex(v > 0.55 ? 0x5fd97a : v > 0.25 ? 0xf0c445 : 0xe8523f)
+      u.ratio.value = v
+      u.relleno.value.setHex(v > 0.55 ? 0x5fd97a : v > 0.25 ? 0xf0c445 : 0xe8523f)
     },
 
     coraza (r) {
       const v = Math.max(0, Math.min(1, r))
       if (v < costra - 0.0001) golpe = 1
       costra = v
-      capa.visible = v > 0
-      capa.scale.x = v
-      capa.position.x = -(1 - v) / 2
+      u.costra.value = v
       group.visible = ratio < 0.999 || v > 0
     },
 
@@ -85,11 +109,16 @@ export function createHealthBar (width = 1, y = 2) {
       // apuntando justo al lado contrario. Un plano de una cara no se ve por
       // detrás, así que las barras de los huéspedes no se habían visto nunca.
       // Se descuenta la rotación del padre para que la de mundo salga exacta.
-      if (group.parent) {
-        group.parent.getWorldQuaternion(_q).invert()
-        group.quaternion.copy(_q).multiply(camera.quaternion)
+      // La matriz del padre se pone al día UNA vez y de ella salen giro, escala
+      // y sitio (antes eran tres recorridos de la cadena de padres por barra).
+      const padreObj = group.parent
+      if (padreObj) {
+        padreObj.updateWorldMatrix(true, false)
+        padreObj.matrixWorld.decompose(_p, _q, _e)
+        group.quaternion.copy(_q.invert()).multiply(camera.quaternion)
       } else {
         group.quaternion.copy(camera.quaternion)
+        _e.set(1, 1, 1)
       }
 
       golpe = Math.max(0, golpe - dt * 4)
@@ -97,15 +126,15 @@ export function createHealthBar (width = 1, y = 2) {
 
       // Escala igual a la distancia: en perspectiva el tamaño aparente va con
       // 1/d, así que multiplicar por d lo deja clavado en pantalla.
-      group.getWorldPosition(_v)
+      _v.copy(group.position)
+      if (padreObj) _v.applyMatrix4(padreObj.matrixWorld)
       const d = camera.position.distanceTo(_v)
       const k = Math.min(1.9, Math.max(0.55, d / REFERENCIA))
 
       // La barra cuelga de la figura, así que hereda su escala: la del Coloso
       // es 3,4 veces la de un Portador y la de los soldados respira con ellos.
       // Se descuenta para que el tamaño en pantalla sea el mismo para todos.
-      let padre = 1
-      if (group.parent) padre = group.parent.getWorldScale(_e).x || 1
+      const padre = _e.x || 1
       const s = width * k * punch / padre
       group.scale.set(s, s, 1)
     }
@@ -115,3 +144,4 @@ export function createHealthBar (width = 1, y = 2) {
 const _v = new THREE.Vector3()
 const _e = new THREE.Vector3()
 const _q = new THREE.Quaternion()
+const _p = new THREE.Vector3()

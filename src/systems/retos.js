@@ -100,7 +100,19 @@ export async function leerReto (codigo) {
   const limpio = String(codigo ?? '').trim().toUpperCase()
   if (!/^[A-Z2-9]{5}$/.test(limpio)) return null
   const snap = await fs.getDoc(fs.doc(db, 'retos', limpio))
-  return snap.exists() ? { codigo: limpio, ...snap.data() } : null
+  if (!snap.exists()) return null
+  // Lo guardado se comprueba al leerlo, no solo al crearlo: un reto escrito a
+  // mano con cien mil alienz, con LA MADRE o con un escenario que no existe
+  // colgaba el móvil de quien metía el código (auditoría 17/12).
+  const d = snap.data() ?? {}
+  const composicion = {}
+  for (const c of CATALOGO) {
+    const n = Number(d.composicion?.[c.clave])
+    if (Number.isInteger(n) && n > 0) composicion[c.clave] = Math.min(n, 200)
+  }
+  if (!Object.keys(composicion).length || costeDe(composicion) > PRESUPUESTO) return null
+  const escenario = Number.isInteger(d.escenario) && d.escenario >= 0 && d.escenario < 64 ? d.escenario : 0
+  return { ...d, codigo: limpio, composicion, escenario, mando: false, sinMejoras: false }
 }
 
 export async function apuntarIntento (usuario, codigo, porcentaje) {

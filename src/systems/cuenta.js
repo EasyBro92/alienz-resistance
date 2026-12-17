@@ -37,6 +37,16 @@ const CAMPO_PROGRESO = 'progreso' + VERSION_PROGRESO
 const progresoDeLaNube = nube => nube?.[CAMPO_PROGRESO] ?? subirProgreso(nube?.progreso, 2) ?? {}
 // Marca de que en este móvil hubo sesión: solo entonces se carga Firebase al arrancar.
 const CLAVE_SESION = 'alienz-cuenta-v1'
+// Lo que había en la nube la última vez que este móvil y la cuenta se pusieron
+// de acuerdo (billetes, monedas y cajas). Con eso la fusión suma lo ganado en
+// cada lado en vez de quedarse entero con el guardado más reciente (auditoría
+// 17/12: un móvil nuevo jugaba Tarragona, entraba con su cuenta y la cartera del
+// móvil, más reciente, se comía los billetes de la nube).
+const CLAVE_BASE = 'alienz-cuenta-base-v1'
+const GASTABLES = [['billetes'], ['monedas'], ['cajas', 'militar'], ['cajas', 'alien']]
+const coge = (c, ruta) => entero(ruta.reduce((o, k) => o?.[k], c))
+const pon = (c, ruta, v) => { if (ruta.length === 1) c[ruta[0]] = v; else c[ruta[0]] = { ...(c[ruta[0]] ?? {}), [ruta[1]]: v } }
+const baseDe = (uid, c) => Object.fromEntries([['uid', uid], ...GASTABLES.map(r => [r.join('.'), coge(c, r)])])
 
 let fb = null
 // La usa también el multijugador (marcadores y retos): una sola carga de
@@ -95,14 +105,23 @@ export async function recogerCorreo (usuario) {
     }
   } catch (e) { console.warn('Sin avisos:', e) }
   try {
-    const regalo = (await rtdb.get(rtdb.ref(db, `regalos/${usuario.uid}`))).val()
-    const billetes = Math.max(0, Math.min(5000, Math.round(Number(regalo?.billetes) || 0)))
+    // Se recoge con una transacción que lo BORRA a la vez: leer y luego borrar
+    // dejaba que dos móviles abiertos con la misma cuenta cobraran los dos el
+    // mismo regalo (auditoría 17/12). Solo quien lo borra se lo queda.
+    let regalo = null
+    const hecho = await rtdb.runTransaction(rtdb.ref(db, `regalos/${usuario.uid}`), actual => {
+      // Siempre se devuelve «borrado»: si la caché local aún no lo tiene, el
+      // servidor lo rechaza y la función vuelve a correr con el regalo de verdad
+      // (abortar con un vacío local lo dejaría sin recoger).
+      regalo = actual
+      return null
+    })
+    const billetes = hecho.committed ? Math.max(0, Math.min(5000, Math.round(Number(regalo?.billetes) || 0))) : 0
     if (billetes) {
       const { sumarBilletes } = await import('./cartera.js')
       sumarBilletes(billetes)
       regalados = billetes
       trozos.push(`El Líder Supremo te ha enviado ${billetes} billetes.`)
-      await rtdb.remove(rtdb.ref(db, `regalos/${usuario.uid}`))
     }
   } catch (e) { console.warn('Sin regalos:', e) }
   return trozos.length ? { texto: trozos.join(' '), billetes: regalados } : null
@@ -169,7 +188,10 @@ export function crearCuenta ({ alCambiar }) {
   async function subir () {
     if (!usuario) return
     const { fs, db } = await cargarFirebase()
-    await fs.setDoc(fs.doc(db, 'jugadores', usuario.uid), { ...paraSubir(fichaLocal()), guardado: fs.serverTimestamp() }, { merge: true })
+    const ficha = fichaLocal()
+    await fs.setDoc(fs.doc(db, 'jugadores', usuario.uid), { ...paraSubir(ficha), guardado: fs.serverTimestamp() }, { merge: true })
+    // Subido: la nube y el móvil vuelven a estar de acuerdo.
+    escribir(CLAVE_BASE, baseDe(usuario.uid, ficha.cartera))
     apuntarEnLista().catch(e => console.warn('Sin lista:', e))
   }
 
@@ -196,19 +218,42 @@ export function crearCuenta ({ alCambiar }) {
     })
   }
 
-  async function sincronizar () {
+  async function sincronizar (yaHabiaSesion) {
     const { fs, db } = await cargarFirebase()
     const ref = fs.doc(db, 'jugadores', usuario.uid)
     const nube = (await fs.getDoc(ref)).data() ?? null
     const local = fichaLocal()
     const junta = fusionar(local, nube && { cartera: nube.cartera, progreso: progresoDeLaNube(nube) })
+    // Lo que se gasta, por diferencias: base + lo ganado aquí + lo ganado allí.
+    //  · con base de esta cuenta en este móvil: local + nube − base;
+    //  · sin base y sin sesión anterior en este móvil (móvil nuevo, primera vez):
+    //    se suma lo de los dos lados, que no tienen nada en común;
+    //  · con base de OTRA cuenta: lo de este móvil era de esa otra; vale la nube;
+    //  · sin base pero con sesión de antes (móviles de antes de este arreglo): lo
+    //    de siempre, el guardado más reciente, para no doblar nada.
+    if (nube?.cartera) {
+      const base = leer(CLAVE_BASE)
+      const modo = base?.uid === usuario.uid ? 'tres' : base ? 'nube' : yaHabiaSesion ? null : 'suma'
+      if (modo) {
+        for (const r of GASTABLES) {
+          const l = coge(local.cartera, r)
+          const n = coge(nube.cartera, r)
+          pon(junta.cartera, r, modo === 'tres' ? Math.max(0, l + n - entero(base[r.join('.')])) : modo === 'suma' ? l + n : n)
+        }
+      }
+    }
     const cambia = JSON.stringify(junta) !== JSON.stringify(fusionar(local, null))
     escribir(CLAVE_CARTERA, junta.cartera)
     escribir(CLAVE_PROGRESO, junta.progreso)
     await fs.setDoc(ref, { ...paraSubir(junta), guardado: fs.serverTimestamp() }, { merge: true })
+    escribir(CLAVE_BASE, baseDe(usuario.uid, junta.cartera))
     apuntarEnLista().catch(e => console.warn('Sin lista:', e))
-    // Si la nube traía algo nuevo, los menús ya pintados están desfasados.
-    if (cambia) location.reload()
+    // Si la nube traía algo nuevo, los menús ya pintados están desfasados. En
+    // plena partida no: se recargaba y se perdía; se deja para el menú.
+    if (cambia) {
+      if (globalThis.alienzEnPartida?.()) sessionStorage.setItem('alienz-recargar', '1')
+      else location.reload()
+    }
   }
 
   async function arrancar () {
@@ -223,8 +268,9 @@ export function crearCuenta ({ alCambiar }) {
       const u = bruto && !bruto.isAnonymous ? bruto : null
       usuario = u
       if (u) {
+        const yaHabia = !!leer(CLAVE_SESION)
         escribir(CLAVE_SESION, true)
-        try { await sincronizar() } catch (e) { console.warn('Sin sincronizar:', e) }
+        try { await sincronizar(yaHabia) } catch (e) { console.warn('Sin sincronizar:', e) }
       }
       alCambiar(u)
     })

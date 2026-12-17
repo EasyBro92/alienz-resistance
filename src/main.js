@@ -380,7 +380,9 @@ async function place (item, lane, row) {
   occupied.set(key, { coste: item.cost })
 
   const spec = item.type === 'defense' ? DEFENSES[item.key] : SOLDIERS[item.key]
+  const deEsta = partidaId
   const s = await createSoldier(item.key, spec, lane, row)
+  if (deEsta !== partidaId) return            // se salió mientras se hacía la figura
   s.mesh.userData.soldierId = s.id
   marcarBrillo(s.mesh)
   sombraSoloDeLoGrande(s.mesh)
@@ -1532,6 +1534,9 @@ function separarHuespedes () {
 }
 
 function damageBase (amount) {
+  // Con la partida ya perdida no se pierde dos veces: dos alienz cruzando en el
+  // mismo fotograma daban dos derrotas y dos cofres de consolación.
+  if (!running) return
   baseHp = Math.max(0, baseHp - amount)
   ui.setBase(baseHp / BASE.hp)
   vibrar(40)
@@ -1569,6 +1574,9 @@ function simulate (dt) {
   // colgado, no como una pausa.
   if (pausado) return
   if (vuelo) { actualizarVuelo(dt); return }
+  // Con la cortina de «Cargando…» puesta la partida espera: corría a oscuras
+  // detrás y la base recibía daño sin verse nada (auditoría 17/12).
+  if (running && !world.escenarioListo()) return
   // De invitado no se simula: se pinta lo que manda el anfitrión.
   if (running && modoInvitado()) { pintarPartidaRemota(dt); return }
   // La arena se carga sola y tarda un momento; en cuanto está, se sabe dónde
@@ -2762,12 +2770,32 @@ function terminarVuelo () {
 
 // Un toque durante el vuelo lo salta, y no llega a nada más: no debe colocar un
 // soldado ni abrir la pausa sin querer.
+let vueloSaltadoEn = -1e9
 window.addEventListener('pointerdown', e => {
   if (!vuelo) return
+  e.stopPropagation()
+  e.preventDefault()
+  // Con el sitio aún llegando el toque no hace nada: la llegada ya espera sola.
+  if (!world.escenarioListo()) return
   terminarVuelo()
+  vueloSaltadoEn = performance.now()
+}, true)
+// `preventDefault` en el pointerdown no quita el click que llega detrás: tocar
+// la pausa para saltar el vuelo abría además la pausa. Ese click se traga aquí.
+window.addEventListener('click', e => {
+  if (performance.now() - vueloSaltadoEn > 450) return
+  vueloSaltadoEn = -1e9
   e.stopPropagation()
   e.preventDefault()
 }, true)
+
+// Si se bloquea el móvil o se cambia de aplicación, la partida se pausa (no en
+// el duelo, donde el rival sigue, ni en el cooperativo).
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && running && !pausado && !dueloEnCurso && !coop) pausar(true)
+})
+// La cuenta pregunta esto antes de recargar con lo que traiga la nube.
+globalThis.alienzEnPartida = () => running
 
 // La cortina de los lugares hechos en Blender: la primera vez que se abre uno
 // tarda medio segundo en llegar (modelos, mapas de luz, texturas a la tarjeta) y
@@ -2792,14 +2820,30 @@ function frame (now) {
   const real = now - last
   const dt = Math.min(0.05, real / 1000)
   last = now
-  calidad.medir(real)
+  // Sin partida y con una pantalla opaca encima (portada, mapa, tienda…) no se
+  // dibuja la escena, que no se ve: era casi la mitad de la tarjeta gráfica en
+  // los menús, y esos fotogramas además movían la calidad (auditoría 17/12).
+  const tapada = !running && !vuelo && pantallaOpaca(now)
+  if (!tapada) calidad.medir(real)
   // ×2: dos pasos de simulación por fotograma (ver `velocidad`). Nunca en el
   // vuelo de llegada ni en pausa.
   const pasos = running && !vuelo && !pausado ? velocidad : 1
   for (let k = 0; k < pasos; k++) simulate(dt)
   guia.mirar()
   actualizarFlecha(now / 1000)
-  conTemblor(dt, () => resplandor.render())
+  if (!tapada) conTemblor(dt, () => resplandor.render())
+}
+// Las capas de fondo opaco (`--fondo-capa`) y el escenario de la portada. Se
+// mira cuatro veces por segundo, no en cada fotograma.
+const OPACAS = '.portada-escena:not(.hidden), .mapa-capa:not(.hidden), .pais-capa:not(.hidden), .tienda-capa:not(.hidden), .enemigos-capa:not(.hidden), .ajustes-capa:not(.hidden), .retos-capa:not(.hidden), .coop-capa:not(.hidden), .parte-capa:not(.hidden)'
+let opacaMirada = -1e9
+let opacaVista = false
+function pantallaOpaca (now) {
+  if (now - opacaMirada > 250) {
+    opacaMirada = now
+    opacaVista = !!document.querySelector(OPACAS)
+  }
+  return opacaVista
 }
 
 // ---------------------------------------------------------------------------
@@ -2981,6 +3025,9 @@ function premioDeTramo (i, primeraVez, primeraTercera) {
 }
 
 function win () {
+  if (partidaAcabada) return
+  partidaAcabada = true
+  if (coop?.esAnfitrion) coop.transporte.mandar('fin', { gano: true, t: Date.now() })
   running = false
   audio.stopMusic()
   voces.mando('victoria')
@@ -3058,7 +3105,7 @@ function win () {
     <p class="tagline">«${nivel.name}» bajo control.</p>
     ${sello}
     ${nivel.cierre ? `<p class="cierre">${nivel.cierre}</p>` : ''}
-    ${cierraPais ? `<div class="pais-desenlace"><span>${pais.nombre} limpio</span><p>${pais.cierre}</p></div>` : ''}
+    ${cierraPais ? `<div class="pais-desenlace"><span>Limpio · ${pais.nombre}</span><p>${pais.cierre}</p></div>` : ''}
     ${cierraPais ? htmlHallazgo(paisIdx) : ''}
     ${premioTramo}
     ${htmlBotin()}
@@ -3087,6 +3134,9 @@ function consejoDerrota (i) {
 }
 
 function lose () {
+  if (partidaAcabada) return
+  partidaAcabada = true
+  if (coop?.esAnfitrion) coop.transporte.mandar('fin', { gano: false, t: Date.now() })
   running = false
   audio.stopMusic()
   voces.mando('derrota')
@@ -3114,7 +3164,13 @@ function lose () {
 // segunda partida heredaba los defensores y la vida de base de la anterior. Hoy
 // lo usan dos sitios —arrancar un nivel y abandonar desde la pausa— y el segundo
 // SÍ vuelve al menú sin recargar, así que ya no es una trampa teórica.
+// Cada partida tiene su número: lo que se estaba creando (un soldado, un alien)
+// cuando se salió o se empezó otra no entra en la nueva (auditoría 17/12).
+let partidaId = 0
+let partidaAcabada = false
 function limpiarPartida () {
+  partidaId++
+  partidaAcabada = false
   for (const s of soldiers) scene.remove(s.mesh)
   for (const z of zombies) scene.remove(z.mesh)
   for (const c of corpses) scene.remove(c.mesh)
@@ -3175,6 +3231,7 @@ function alAparecer (z) {
 
 function start (indice = nivelActual) {
   nivelActual = Math.max(0, Math.min(NIVELES.length - 1, indice))
+  document.getElementById('parte-capa')?.classList.add('hidden')
   limpiarPartida()
   // El paisaje de la región, antes de enseñar nada: si se vistiera después, el
   // primer fotograma del nivel saldría con la tierra del destino anterior.
@@ -3239,9 +3296,10 @@ function start (indice = nivelActual) {
   // El invitado tiene que vestir SU escenario igual que el del anfitrión, o
   // estaría defendiendo una playa mientras el otro defiende una avenida.
   if (coop?.esAnfitrion) coop.transporte.mandar('partida', { nivel: nivelActual })
+  const deEsta = partidaId
   director = createWaveDirector(
     nivelDeHoy,
-    alAparecer,
+    z => { if (deEsta === partidaId) alAparecer(z); else scene.remove(z.mesh) },
     (n, total, boss) => {
       ui.setWave(`Oleada ${n} / ${total}`)
       ui.banner(boss ? 'LA MADRE' : `OLEADA ${n}`)
@@ -3378,8 +3436,20 @@ document.getElementById('pausa-salir').addEventListener('click', () => {
 // y volver a enseñarlo. Recargar costaría los doscientos milisegundos de generar
 // otra vez las texturas y los retratos, para acabar en el mismo sitio.
 function volverAlInforme () {
+  // Auditoría 17/12: salir SIN recargar dejaba en memoria el sitio entero de la
+  // partida (unos 100 MB de texturas y mapas de luz por tramo abandonado: a los
+  // tres o cuatro, un móvil justo perdía la pantalla del juego). Se recarga, como
+  // al ganar o al perder; lo que viene debajo queda por si un día se vuelve atrás.
+  sessionStorage.removeItem('alienz-recargar')
+  if (!dueloEnCurso) return window.volverA('mapa')
   running = false
   audio.stopMusic()
+  // Lo que la partida dejó puesto (auditoría 17/12): saliendo de un reto por la
+  // pausa, el reto seguía «en curso» y la campaña siguiente jugaba sus oleadas,
+  // no guardaba la victoria y (si era sin mejoras) iba sin las de la tienda.
+  if (retoEnCurso) { retoEnCurso = null; ponerSinMejoras(false) }
+  if (vuelo) terminarVuelo()
+  if (coop) { coop.cerrar(); coop = null; limpiarEspejo() }
   limpiarPartida()
   // Se sale al mapa, no a la portada: quien abandona una misión quiere elegir
   // otra, no volver a leer la historia desde el principio.
@@ -3671,6 +3741,7 @@ function pintarAmenazas (caras = null) {
     const vistas = formasVistas()
     // Cuántas hay se dice siempre; cuáles son, solo de las que ya se han visto.
     elAmenazasN.textContent = `${claves.filter(k => vistas.has(k)).length} de ${claves.length}`
+    barajaAmenazas?.destruir()
     barajaAmenazas = crearBaraja({
       contenedor: elAmenazas,
       pie: elAmenazasPie,
@@ -4114,7 +4185,7 @@ function abrirPais (ip) {
   const faltan = estrellasQueFaltan(pais.primera, pr)
   let aviso = ''
   if (estado === 'hecho') {
-    aviso = `<div class="pais-desenlace"><span>${pais.nombre} limpio</span><p>${pais.cierre}</p></div>`
+    aviso = `<div class="pais-desenlace"><span>Limpio · ${pais.nombre}</span><p>${pais.cierre}</p></div>`
   } else if (estado === 'cerrado') {
     const texto = faltan
       ? `Faltan <b>${faltan} ★</b> para entrar. Vuelve a un país ya limpiado y mejora la nota de alguna misión.`
@@ -4159,10 +4230,12 @@ function abrirPais (ip) {
 document.getElementById('pais-misiones').addEventListener('click', e => {
   const b = e.target.closest('.mision')
   if (!b || b.disabled) return
+  clearTimeout(esperaSiguiente)
   nivelActual = Number(b.dataset.i)
   abrirParte(nivelActual)
 })
 document.getElementById('pais-volver').addEventListener('click', () => {
+  clearTimeout(esperaSiguiente)
   elPaisCapa.classList.add('hidden')
 })
 document.getElementById('mapa-volver').addEventListener('click', () => {
@@ -4331,6 +4404,9 @@ try {
   // El duelo se monta más abajo: se abre en cuanto termina de cargar el módulo.
   else if (destino === 'duelo') { abrirMapa(); elMapaCapa.classList.add('hidden'); setTimeout(() => duelo.abrir()) }
   else if (destino?.startsWith('pais:')) { abrirMapa(); abrirPais(Number(destino.slice(5)) || 0) }
+  // Los «Volver» de la Guerra civil vuelven al menú Multijugador, que es de donde
+  // se fue (antes caían en la portada). En diferido: la capa se declara abajo.
+  else if (destino === 'multi') { abrirMapa(); setTimeout(() => abrirMulti()) }
   // Reintentar y Reiniciar: el mismo tramo otra vez, sin pasar por país ni parte
   // (antes «REINTENTAR» llevaba al país y eran cuatro toques hasta volver a jugar).
   else if (destino?.startsWith('jugar:')) {
@@ -4705,13 +4781,6 @@ async function finReto (ganado) {
   } catch (err) {
     console.warn('Sin tabla del reto:', err)
   }
-  // Lo cobrado, a lo grande (Isidro: «que se vea más claramente la cantidad
-  // ganada… billetes dando vueltas como en GTA»); la pantalla de siempre, después.
-  if (cobrado) {
-    await new Promise(r => setTimeout(r, 700))
-    const { celebrarBilletes } = await import('./lluviaBilletes.js')
-    await celebrarBilletes({ cantidad: cobrado, titulo: 'RETO SUPERADO', subtitulo: 'billetes del Líder Supremo', audio })
-  }
   setTimeout(() => {
     ui.showOverlay(`
       <h1 class="${ganado ? 'won' : 'lost'}">${ganado ? 'AGUANTASTE' : 'PERÍMETRO ROTO'}</h1>
@@ -4964,6 +5033,15 @@ async function finRetoMando (reto, ganado) {
   } catch (e) {
     console.warn('Sin cobrar el reto del Mando:', e)
     premio ||= '<p class="tagline">No se ha podido conectar para cobrar. Vuelve a jugarlo con conexión.</p>'
+  }
+  // Lo cobrado, a lo grande (Isidro: «que se vea más claramente la cantidad
+  // ganada… billetes dando vueltas como en GTA»); la pantalla de siempre, después.
+  // (Estaba en `finReto`, donde `cobrado` no existe: el reto entre jugadores se
+  // quedaba sin pantalla final y este nunca enseñaba la lluvia. Auditoría 17/12.)
+  if (cobrado) {
+    await new Promise(r => setTimeout(r, 700))
+    const { celebrarBilletes } = await import('./lluviaBilletes.js')
+    await celebrarBilletes({ cantidad: cobrado, titulo: 'RETO SUPERADO', subtitulo: 'billetes del Líder Supremo', audio })
   }
   setTimeout(() => {
     ui.showOverlay(`
@@ -5248,8 +5326,13 @@ async function montarSala (codigo, papel) {
     // así que se atienden con el mismo camino que un toque propio.
     coop.alOrden(orden => {
       if (orden?.tipo !== 'colocar') return
-      const spec = orden.clase === 'defense' ? DEFENSES[orden.clave] : SOLDIERS[orden.clave]
-      if (!spec) return
+      // Lo que llega por la red se comprueba: una clave como «toString» daba una
+      // pieza sin precio y las monedas pasaban a NaN.
+      const tabla = orden.clase === 'defense' ? DEFENSES : SOLDIERS
+      if (typeof orden.clave !== 'string' || !Object.hasOwn(tabla, orden.clave)) return
+      if (!Number.isInteger(orden.lane) || orden.lane < 0 || orden.lane >= FIELD.lanes) return
+      if (!Number.isInteger(orden.row) || orden.row < 0 || orden.row >= FIELD.rows) return
+      const spec = tabla[orden.clave]
       place({ key: orden.clave, type: orden.clase, cost: spec.cost }, orden.lane, orden.row)
     })
     coop.alJugadores(lista => {
@@ -5263,6 +5346,17 @@ async function montarSala (codigo, papel) {
     // El invitado empieza cuando el anfitrión arranca: la primera instantánea
     // que llega es la señal de que la partida está en marcha.
     coop.transporte.escuchar('partida', p => { tramoDelAnfitrion = p?.nivel ?? 0 })
+    // El final lo dice el anfitrión: sin esto el invitado se quedaba mirando la
+    // última imagen congelada.
+    coop.transporte.escuchar('fin', f => {
+      if (!running || !f) return
+      running = false
+      audio.stopMusic()
+      ui.showOverlay(`
+        <h1 class="${f.gano ? 'won' : 'lost'}">${f.gano ? 'AGUANTAMOS' : 'PERÍMETRO ROTO'}</h1>
+        <p class="tagline">${f.gano ? 'La defensa compartida ha aguantado.' : 'Han roto la línea compartida.'}</p>
+        <button class="big-btn" onclick="volverA('mapa')">VOLVER AL MAPA</button>`)
+    })
     coop.alEstado(() => {
       if (running) return
       elCoopCapa.classList.add('hidden')
@@ -5280,6 +5374,7 @@ function empezarComoInvitado () {
   world.vestir(suyo.bioma, suyo.hitos, suyo.suelo, suyo.tonoSuelo, suyo.escenario)
   ambient.vestir(suyo, world.alturaEn, world.alturasDelCielo)
   baseHp = BASE.hp
+  partidaAcabada = false
   running = true
   ui.hideOverlay()
   document.getElementById('mapa-capa')?.classList.add('hidden')
@@ -5297,6 +5392,8 @@ document.getElementById('multi-coop')?.addEventListener('click', async () => {
 })
 
 document.getElementById('coop-crear')?.addEventListener('click', async () => {
+  coop?.cerrar()                         // dos toques no dejan una sala abierta de más
+  coop = null
   elCoopAviso.textContent = 'Abriendo la sala…'
   try {
     const { codigoDeSala } = await import('./systems/cooperativo.js')
@@ -5317,6 +5414,8 @@ document.getElementById('coop-unirse')?.addEventListener('click', async () => {
   const codigo = document.getElementById('coop-codigo-campo').value.trim().toUpperCase()
   if (!/^[A-Z2-9]{4}$/.test(codigo)) { elCoopAviso.textContent = 'El código son cuatro letras o números.'; return }
   elCoopAviso.textContent = 'Entrando…'
+  coop?.cerrar()
+  coop = null
   try {
     await montarSala(codigo, 'invitado')
     coop.yo = cuenta.usuario?.uid ?? 'invitado-' + Math.random().toString(36).slice(2, 7)
