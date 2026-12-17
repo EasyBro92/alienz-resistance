@@ -58,11 +58,80 @@ KX, KZ = PW / (PX1 - PX0), PH_ / (PZ1 - PZ0)
 def a_px (x, z):
     return int(round((x - PX0) * KX)), int(round((z - PZ0) * KZ))
 
+GRIS_ASFALTO = 0x8e8b86
+
+def sin_azar (f):
+    """Lo nuevo del 17/12 no gasta el azar del guion: todo lo que se sortea después
+    sale igual y vale con `--reusar`."""
+    def envuelta (*args):
+        azar, azar_np = random.getstate(), H.E.rng.bit_generator.state
+        random.seed(1712)
+        H.E.rng = np.random.default_rng(1712)
+        try:
+            return f(*args)
+        finally:
+            random.setstate(azar)
+            H.E.rng = np.random.default_rng()
+            H.E.rng.bit_generator.state = azar_np
+    return envuelta
+
+@sin_azar
+def asfalto_base ():
+    import pista
+    VI = pista.V
+    a1 = VI.tejar(foto('asphalt_02', 256, GRIS_ASFALTO, 0.8), PH_, PW)
+    a2 = VI.tejar(foto('concrete_floor_worn_001', 256, 0x9a9690, 0.6), PH_, PW)
+    a = VI.a_manchas(a1, a2, 18, 8, corte=0.6, dura=5.0)       # parches de asfalto nuevo y viejo
+    VI.desgaste(a, 0.16)
+    return a
+
+@sin_azar
+def asfalto_vivo (a):
+    """El detalle del asfalto, de la pista al garaje."""
+    import pista
+    VI = pista.V
+    c0, _ = a_px(PISTA_I, 0)
+    q = VI.Huellas(a[:, c0:], PISTA_I, PX1, PZ0, PZ1)
+    X, Z = q.malla()
+    # Grietas selladas con alquitrán: rayas negras finas que serpentean, como en
+    # cualquier circuito viejo; es lo que dice «asfalto» desde lejos.
+    for _ in range(18):
+        x, z, ang, largo = random.uniform(PISTA_I + 0.3, BOX_X - 0.5), random.uniform(PZ0, PZ1), random.uniform(0, 6.28), random.uniform(1.5, 6.0)
+        q.grieta(x, z, ang, largo, 0.55, 0.028)
+    for _ in range(40):
+        q.grieta(random.uniform(PISTA_I + 0.3, BOX_X - 0.5), random.uniform(PZ0, PZ1), random.uniform(0, 6.28), random.uniform(0.4, 1.6), 0.6, 0.02)
+    # Aceite y gasolina: manchas de borde roto, más en la parrilla y en los boxes.
+    for _ in range(34):
+        x = random.choice((random.uniform(PISTA_I + 0.5, PISTA_D - 0.5), random.uniform(MURO_X1 + 1.0, BOX_X - 0.6)))
+        q.mancha(x, random.uniform(PZ0, PZ1), random.uniform(0.25, 0.8), random.uniform(0.6, 0.82), random.uniform(0.7, 1.8))
+    # Frenazos: dos rayas de goma que se tuercen al bloquear, de la salida a la frenada.
+    for _ in range(9):
+        x, z = random.uniform(PISTA_I + 1.0, PISTA_D - 2.6), random.uniform(PZ0 + 6, PZ1 - 4)
+        largo, tuerce = random.uniform(4.0, 12.0), random.uniform(-0.5, 0.5)
+        d0 = np.abs(X - (x + tuerce * np.clip((z - Z) / largo, 0, 1) ** 2 * 2.0))
+        tramo = ((Z < z) & (Z > z - largo))
+        for dx in (0.0, 1.6):
+            d = np.abs(X - dx - (x + tuerce * np.clip((z - Z) / largo, 0, 1) ** 2 * 2.0))
+            k = np.clip((0.12 - d) / 0.04, 0, 1) * tramo * (0.4 + 0.6 * np.clip((z - Z) / 1.5, 0, 1))
+            q.a *= (1 - 0.32 * k)[..., None]
+    # El grano: piedrecillas claras y oscuras del árido, y alguna colilla.
+    q.motas(9000, [(0.72, 0.7, 0.67), (0.3, 0.29, 0.28), (0.62, 0.6, 0.58)])
+    # Polvo y arena que trae el viento de la grava contra el muro y el piano.
+    borde = np.clip(1 - (X - PISTA_I) / 1.4, 0, 1) * (0.6 + 0.4 * VI.vn_np(X * 2, Z / 3))
+    q.a[:] = q.a + (borde * 0.35)[..., None] * (np.array((0.66, 0.6, 0.5), np.float32) - q.a)
+    q.rastro(12, -5.5, 3.6, (6.0, 20.0))
+
 def tex_pista ():
     """De la grava a los garajes, de una pieza: grava, hierba, piano, el asfalto de
     la pista con las gomas y la parrilla, el carril de boxes con su raya."""
     tejar = lambda t: np.tile(t, (PH_ // t.shape[0] + 1, PW // t.shape[1] + 1, 1))[:PH_, :PW].copy()
-    asfalto = tejar(foto('asphalt_02', 256, 0x3c3c3e, 0.7))
+    # 17/12 (Isidro: «en algunos mapas el suelo es negro, una carretera con asfalto,
+    # y los personajes no quedan bien resaltados»). Medido con la cámara de juego,
+    # el suelo de Interlagos daba 17 de 255: el más oscuro de los 38. El asfalto era
+    # casi negro (0x3c) y las gomas lo apagaban aún más; ahora es el gris claro de
+    # una pista al sol, con parches de otro asfalto, y lo oscuro se queda en el
+    # detalle (grietas selladas, aceite, frenazos: ver `asfalto_vivo`).
+    asfalto = asfalto_base()
     grava = tejar(foto('gravel_stones', 256, 0xa89c88, 0.7))
     hierba = tejar(foto('sparse_grass', 256, 0x4f6a2e, 0.7))
     xs = np.linspace(PX0, PX1, PW, dtype=np.float32)[None, :].repeat(PH_, 0)
@@ -77,7 +146,7 @@ def tex_pista ():
     # Las gomas: las rodadas oscuras de las salidas, en las trazadas.
     for x in (-3.6, -1.2, 1.4):
         c, _ = a_px(x, 0)
-        a[:, c - 9:c + 9] *= (0.55 + 0.3 * nube(PH_, 18, 40, 2))[..., None]
+        a[:, c - 9:c + 9] *= (0.8 + 0.14 * nube(PH_, 18, 40, 2))[..., None]
     # La parrilla: los huecos pintados, de dos en dos, al tresbolillo.
     for k in range(10):
         x = -4.0 if k % 2 else 1.6
@@ -115,7 +184,14 @@ def tex_pista ():
         x, z = random.uniform(-6.5, 4.0), random.uniform(PZ0 + 2, PZ1 - 2)
         c, f_ = a_px(x, z)
         r = int(random.uniform(0.2, 0.5) * KX)
-        a[max(0, f_ - r):f_ + r, max(0, c - r):c + r] = a[max(0, f_ - r):f_ + r, max(0, c - r):c + r] * 0.4 + np.array((0.08, 0.3, 0.1), np.float32) * 0.6
+        # 17/12: redondas y de borde roto (eran cuadrados verdes).
+        y0, y1, x0, x1 = max(0, f_ - r), min(PH_, f_ + r), max(0, c - r), min(PW, c + r)
+        my, mx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+        an = np.arctan2(my - f_, mx - c)
+        d = np.hypot(mx - c, (my - f_) * KX / KZ) / max(r, 1) * (1 + 0.18 * np.sin(an * 5 + x) + 0.1 * np.sin(an * 11 + z))
+        k = (np.clip((1 - d) * 3, 0, 1) * 0.6)[..., None]
+        a[y0:y1, x0:x1] = a[y0:y1, x0:x1] * (1 - k) + np.array((0.08, 0.3, 0.1), np.float32) * k
+    asfalto_vivo(a)
     return guardar('pista', np.clip(a, 0, 1), 88)
 
 def tex_cartel (i):
@@ -129,7 +205,7 @@ def tex_cartel (i):
     return guardar(f'cartel-{i}', np.clip(a, 0, 1), 86)
 
 PISTA = material('pista', tex_pista(), rug=0.8)
-ASFALTO = material('asfalto-pista', de_polyhaven('asphalt_02', 512, 0x3c3c3e, 0.7), rug=0.8)
+ASFALTO = material('asfalto-pista', de_polyhaven('asphalt_02', 512, GRIS_ASFALTO, 0.8), rug=0.8)
 HIERBA = material('hierba', de_polyhaven('sparse_grass', 512, 0x4f6a2e, 0.7), rug=1.0)
 GRAVA = material('grava', de_polyhaven('gravel_stones', 512, 0xa89c88, 0.7), rug=1.0)
 HORMIGON = material('hormigon', de_polyhaven('concrete_floor_worn_001', 512, 0xc8c4bc, 0.5), rug=0.9)
