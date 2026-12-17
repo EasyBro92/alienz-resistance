@@ -84,7 +84,11 @@ def tex_pista ():
     tonos = np.array([(0.55, 0.22, 0.15), (0.6, 0.28, 0.18), (0.48, 0.2, 0.15), (0.63, 0.33, 0.21), (0.42, 0.18, 0.14), (0.52, 0.25, 0.19), (0.58, 0.24, 0.14)], np.float32)
     rng = np.random.default_rng(3726)
     tono_de = tonos[rng.integers(0, len(tonos), 4096)] * rng.uniform(0.85, 1.12, (4096, 1)).astype(np.float32)
-    a = tono_de[ladrillo] * grano * 1.25
+    # 17/12 (Isidro: «en algunos mapas el suelo es negro… los personajes no quedan
+    # bien resaltados»): medido con la cámara de juego, la calle daba 46 de 255. El
+    # ladrillo sube de 1,25 a 1,85 y el agua deja de oscurecer: una calle mojada
+    # bajo cielo gris se ve clara, porque devuelve el cielo.
+    a = tono_de[ladrillo] * grano * 1.85
     j = 0.18
     junta = np.where(dp == 0, (fx < j) | (fy < j) | (fy > 1 - j),
             np.where(dp == 1, (fx > 1 - j) | (fy < j) | (fy > 1 - j),
@@ -120,13 +124,13 @@ def tex_pista ():
     # El agua: lo mojado es más oscuro y brilla con el cielo; los charcos, de borde blando.
     ch = nube(PH_, PW, 26, 7)
     mojado = np.clip((ch - 0.35) / 0.25, 0, 1)[..., None]
-    a = a * (1 - 0.3 * mojado) + mojado * np.array((0.06, 0.065, 0.07), np.float32)
+    a = a * (1 - 0.12 * mojado) + mojado * np.array((0.08, 0.085, 0.09), np.float32)
     # (Charcos pequeños y oscuros, que dejan ver el ladrillo: grandes y del gris del
     # cielo parecían manchas de pintura.)
     charco = np.clip((nube(PH_, PW, 70, 18) * (0.7 + 0.3 * ch) - 0.62) / 0.05, 0, 1)
     charco = (charco * charco * (3 - 2 * charco))[..., None]
-    cielo = np.array((0.2, 0.22, 0.25), np.float32) * (0.9 + 0.16 * nube(PH_, PW, 70, 12))[..., None]
-    a = a * (1 - 0.62 * charco) + cielo * 0.62 * charco
+    cielo = np.array((0.42, 0.45, 0.5), np.float32) * (0.9 + 0.16 * nube(PH_, PW, 70, 12))[..., None]
+    a = a * (1 - 0.38 * charco) + cielo * 0.38 * charco
     zs = Z
     xs = X
     # Las farolas de globos, reflejadas en lo mojado: una raya cálida hacia nosotros.
