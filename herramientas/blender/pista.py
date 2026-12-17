@@ -88,7 +88,8 @@ def pista_viva (nombre, x0, x1, z0, z1, kpx=24.0, losa=(1.2, 0.6), trabada=True,
             a = np.where(m, (base * ton) * j + np.asarray(junta_color, np.float32) * (1 - j), a)
 
         a = base.copy()
-        enlosar(np.ones(X.shape, bool), losa[0], losa[1], trabada, tonos)
+        if losa:                                  # sin losa: gravilla o tierra, la foto tal cual
+            enlosar(np.ones(X.shape, bool), losa[0], losa[1], trabada, tonos)
         for xa, xb, color, (an, la) in cenefas:
             enlosar((X >= min(xa, xb)) & (X < max(xa, xb)), an, la, False, ((1, 1, 1),), color)
         for zc, medio, color, (an, la) in bandas:

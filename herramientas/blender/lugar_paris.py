@@ -116,7 +116,39 @@ suelo('GN', ACERA, -220, -HX, HZ_FONDO, HZ_BORDE, -0.06, 6.0)
 suelo('GN', ACERA, HX, 220, HZ_FONDO, HZ_BORDE, -0.06, 6.0)
 
 # --- el paseo de gravilla, cortado por el túnel ------------------------------------------
-rect('S', GRAVA, -PASEO, PASEO, HZ_BORDE, Z_CERCA, 0.0, baldosa=5.0)
+# 17/12: la pista, pintada de una pieza (pista.py). Era la foto de la gravilla repetida
+# cada 5 m y de lejos se veía como una franja lisa, la peor de todos los mapas (Isidro:
+# «trozos sin detalle, como plano»). Ahora: dos gravillas mezcladas a manchas, el
+# bordillo de piedra contra el césped, las dos bandas pisadas por donde anda la gente,
+# el rastrillado, las piedrecillas y hojas de los castaños, charcos, quemaduras de la
+# guerra y el rastro de los alienz desde el túnel.
+from pista import pista_viva
+import vida as VI
+def gravilla_viva (a, X, Z):
+    # Las bandas pisadas: más oscuras y lisas, serpenteando un poco.
+    for c in (-2.6, 2.4):
+        eje = c + 0.7 * (VI.vn_np(Z / 9.0, np.full_like(Z, c)) - 0.5)
+        ancho = 1.1 + 0.5 * VI.vn_np(Z / 5.0, np.full_like(Z, c + 3))
+        m = np.clip(1.4 - np.abs(X - eje) / ancho, 0, 1) ** 1.5
+        a = a * (1 - 0.18 * m)[..., None] + np.array((0.05, 0.045, 0.04), np.float32) * (0.18 * m)[..., None]
+    # El rastrillado a lo largo, que se pierde donde se pisa.
+    raya = np.sin((X + 0.06 * np.sin(Z * 0.7)) * (2 * np.pi / 0.11))
+    a *= (1 + 0.04 * raya * VI.vn_np(X * 0.8, Z / 6.0))[..., None]
+    # La gravilla suelta se acumula contra el bordillo: más clara.
+    borde = np.clip(1 - (PASEO - np.abs(X)) / 0.9, 0, 1)
+    a *= (1 + 0.08 * borde)[..., None]
+    return a
+PISTA, uv_p = pista_viva(
+    'pista', -PASEO, PASEO, HZ_BORDE, Z_CERCA, kpx=26.0, losa=None,
+    foto=('sandy_gravel_02', 0xcdbf9f), foto2=('gravel_stones', 0xbfb193),
+    cenefas=[(-PASEO, -PASEO + 0.22, (0.62, 0.6, 0.57), (0.22, 1.0)), (PASEO - 0.22, PASEO, (0.62, 0.6, 0.57), (0.22, 1.0))],
+    extra=gravilla_viva,
+    hojas=([(0.55, 0.42, 0.2), (0.48, 0.33, 0.16), (0.5, 0.49, 0.46), (0.36, 0.35, 0.33), (0.62, 0.6, 0.55)], [(-PASEO + 0.2, PASEO - 0.2)]),
+    charcos=[(-4.6, -18.0, 1.3, 0.8), (3.8, -47.0, 0.9, 1.4), (-1.2, -79.0, 1.5, 0.9), (5.4, 8.0, 0.8, 0.6)],
+    quemados=[(1.8, -33.0, 1.0), (-5.0, -64.0, 1.2), (4.2, -92.0, 0.9)],
+    manchas=35, grietas=0, rastro=14, pisadas=40, semilla=7)
+rect('S', PISTA, -PASEO, PASEO, HZ_BORDE, Z_CERCA, 0.0,
+     uvs=[uv_p(-PASEO, Z_CERCA), uv_p(PASEO, Z_CERCA), uv_p(PASEO, HZ_BORDE), uv_p(-PASEO, HZ_BORDE)])
 rect('S', LOSA, -PASEO, PASEO, -150, HZ_FONDO, 0.0, baldosa=4.0)                 # pasado el túnel, la explanada de la torre
 suelo('GN', GRAVA, -PASEO, PASEO, Z_CERCA, 160, 0.0, 5.0)                        # a la espalda, hasta la École Militaire
 
