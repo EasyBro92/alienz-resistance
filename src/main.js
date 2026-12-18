@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import './style.css'
 import { FIELD, BASE, NIVELES, SOLDIERS, DEFENSES, STRIKES, ZOMBIES, ECONOMY, CORAZA, carrilAbierto, carrilesAbiertos, estrecharCampo, entrarPorElFondo } from './config.js'
 import { createWorld, rowZ, laneX } from './world.js'
-import { createSoldier, upgradeCost, NIVEL_MAXIMO, muzzleWorld, ejectorWorld, ponerVecinos, ponerEnemigos } from './entities/soldier.js'
+import { createSoldier, upgradeCost, NIVEL_MAXIMO, muzzleWorld, ejectorWorld, ponerVecinos, ponerEnemigos, ponerSuelo } from './entities/soldier.js'
 // El invitado del cooperativo crea copias de los huéspedes que le manda el
 // anfitrión; la campaña los crea dentro del director de oleadas.
 import { createZombie } from './entities/zombie.js'
@@ -14,6 +14,7 @@ import { createGrietas } from './systems/grietas.js'
 import { crearMarcas } from './systems/marcas.js'
 import { crearCuenta, haySesionGuardada } from './systems/cuenta.js'
 import { createAmbient } from './systems/ambient.js'
+import { repartirAlrededor } from './systems/navegacion.js'
 import { createAudio } from './audio.js'
 import { crearVoces } from './systems/voces.js'
 import { sexoDe, precargarSoldados, vestirCoraza } from './assets.js'
@@ -110,8 +111,11 @@ const calidad = crearCalidad({
 const soldiers = []
 // Los que andan miran a los demás para no atravesarlos (soldier.js).
 ponerVecinos(() => soldiers)
+ponerSuelo(() => world.pisable())
 ponerEnemigos(() => zombies)
 const zombies = []
+// Lo que rueda por el sitio y los bichos reaccionan a quien pasa cerca (18/12).
+ambient.cuerpos(() => [soldiers, zombies])
 const occupied = new Map()            // "carril-fila" -> soldado
 const slotKey = (lane, row) => `${lane}-${row}`
 
@@ -1567,7 +1571,7 @@ let ambientePendiente = false
 function simulate (dt) {
   if (ambientePendiente && world.escenarioListo()) {
     ambientePendiente = false
-    ambient.vestir(nivelActivo(), world.alturaEn, world.alturasDelCielo)
+    ambient.vestir(nivelActivo(), world.alturaEn, world.alturasDelCielo, world.pisable)
   }
   // En pausa no avanza NADA: ni la horda, ni los efectos, ni la nave. Congelar
   // solo la partida y dejar el humo subiendo se lee como que el juego se ha
@@ -2878,7 +2882,39 @@ function empezarAsalto () {
   voces.mando('asalto')
   const base = world.baseActual()
   const tiradores = soldiers.filter(s => !s.dead && !s.spec.fija)
-  asalto = { t: 0, fase: 'andar', base, tiradores, sitio: base ? base.position.clone() : null }
+  asalto = { t: 0, fase: 'andar', base, tiradores, sitio: base ? base.position.clone() : null, andar: ASALTO.andar }
+  // 18/12: con la base y el suelo del sitio medidos, cada uno busca su sitio
+  // para tirar y el camino hasta él (`repartirAlrededor` en navegacion.js).
+  const G = base ? world.pisable() : null
+  if (G?.base) {
+    const plan = repartirAlrededor(G, tiradores.map(s => ({ px: s.px, pz: s.pz, alcance: s.spec.range ?? 15 })), G.base)
+    if (plan.some(Boolean)) {
+      let largo = 0
+      tiradores.forEach((s, i) => {
+        const p = plan[i]
+        s.enAsalto = true
+        s.gesture = null
+        s.hasTarget = false
+        s.targetPos = null
+        s.bar.group.visible = false
+        // Quien no tiene sitio ni camino tira desde donde está.
+        if (!p) { s.andando = false; s.ruta = null; return }
+        s.ruta = p.ruta.slice()
+        const primero = s.ruta.shift()
+        s.destX = primero.x
+        s.destZ = primero.z
+        s.andando = true
+        s.entrando = true
+        // Los que van lejos, al trote largo; los que se arriman poco, andando.
+        s.modoPaso = p.largo > 7 ? 'trote' : 'andar'
+        s.espera = 0.15 + Math.random() * 0.7
+        largo = Math.max(largo, p.largo / (p.largo > 7 ? 3 : 1.9) + s.espera)
+      })
+      // Se espera a que llegue el que más anda, con un tope: el final no se alarga.
+      asalto.andar = Math.min(16, Math.max(ASALTO.andar, largo + 1.2))
+      return
+    }
+  }
   // Cada uno sale por su carril y se para en la franja donde se posaban las
   // naves, a tres profundidades distintas para que no parezca un desfile.
   //
@@ -2956,8 +2992,8 @@ function actualizarAsalto (dt) {
   if (a.fase === 'andar') {
     // Sin esperar a los rezagados más de la cuenta: el que no llegó dispara
     // desde donde esté.
-    if (a.tiradores.every(s => !s.andando) || a.t > ASALTO.andar) {
-      for (const s of a.tiradores) s.andando = false
+    if (a.tiradores.every(s => !s.andando) || a.t > a.andar) {
+      for (const s of a.tiradores) { s.andando = false; s.ruta = null }
       a.fase = 'fuego'
       a.t = 0
     }
@@ -3267,7 +3303,7 @@ function start (indice = nivelActual) {
   world.vestir(nivelDeHoy.bioma, nivelDeHoy.hitos, nivelDeHoy.suelo, nivelDeHoy.tonoSuelo, nivelDeHoy.escenario, nivelDeHoy.fondo)
   world.reiniciarAscensor()
   // Lo que arrastra el viento en este sitio, y por dónde vuelan las naves de paso.
-  ambient.vestir(nivelDeHoy, world.alturaEn, world.alturasDelCielo)
+  ambient.vestir(nivelDeHoy, world.alturaEn, world.alturasDelCielo, world.pisable)
   // Y otra vez cuando llegue el modelo del sitio, que es cuando se sabe lo que mide.
   ambientePendiente = true
   billetesPartida = 0
@@ -4445,6 +4481,7 @@ if (import.meta.env.DEV) {
     avesDePrueba: ambient.aves,
     navesDePrueba: () => ambient.naves,
     ambientePaso: dt => ambient.update(dt),
+    ambienteDePrueba: ambient,
     estiloDeAves: i => ambient.estiloDeAves(NIVELES[i]),
     // Para medir llamadas de dibujo y triángulos (renderer.info).
     renderer,
@@ -5372,7 +5409,7 @@ function empezarComoInvitado () {
   nivelActual = Math.max(0, Math.min(NIVELES.length - 1, tramoDelAnfitrion))
   const suyo = NIVELES[nivelActual]
   world.vestir(suyo.bioma, suyo.hitos, suyo.suelo, suyo.tonoSuelo, suyo.escenario)
-  ambient.vestir(suyo, world.alturaEn, world.alturasDelCielo)
+  ambient.vestir(suyo, world.alturaEn, world.alturasDelCielo, world.pisable)
   baseHp = BASE.hp
   partidaAcabada = false
   running = true

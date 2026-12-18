@@ -3,6 +3,7 @@ import { buildSoldierMesh, buildDefensaMesh, vestirMejoras } from '../assets.js'
 import { laneX, rowZ } from '../world.js'
 import { createHealthBar } from './healthbar.js'
 import { factorMejora, nivelMejora } from '../systems/cartera.js'
+import { sePisa } from '../systems/navegacion.js'
 
 // Uno solo para todos los soldados: esto se usa seis veces por figura y por
 // fotograma, y crear un cuaternión cada vez es basura que recoger cuarenta
@@ -226,6 +227,9 @@ function alienEncima (yo) {
   return false
 }
 const RADIO_CUERPO = 0.95                // de centro a centro, lo mínimo entre dos
+// La rejilla de por dónde se anda en el sitio (`world.pisable`), para el asalto.
+let sueloDe = () => null
+export function ponerSuelo (fn) { sueloDe = fn }
 const MIRA_DELANTE = 2.2                 // hasta dónde mira si hay alguien en el camino
 const _rumboEsquiva = { x: 0, z: 0 }
 function rumboConEsquiva (yo, dx, dz, falta) {
@@ -407,6 +411,7 @@ export async function createSoldier (key, spec, lane, row) {
       this.row = newRow
       this.destX = laneX(newLane)
       this.destZ = rowZ(newRow)
+      this.ruta = null
       this.andando = true
       this.entrando = entrando
       this.gesture = null
@@ -470,14 +475,35 @@ export async function createSoldier (key, spec, lane, row) {
         const falta = Math.hypot(dx, dz)
         const vel = PASO * (VELOCIDAD_PASO[this.modoPaso] ?? (this.entrando ? 2 : 1)) * this.ritmo
         const avance = vel * dt
-        if (falta <= avance || falta < 1e-4) {
+        if ((falta <= avance || falta < 1e-4) && this.ruta?.length) {
+          // Un punto de paso del camino (el asalto los da para rodear lo que
+          // estorba): se sigue hacia el siguiente sin pararse.
+          this.px = this.destX
+          this.pz = this.destZ
+          const sig = this.ruta.shift()
+          this.destX = sig.x
+          this.destZ = sig.z
+        } else if (falta <= avance || falta < 1e-4) {
           this.px = this.destX
           this.pz = this.destZ
           this.andando = false
           this.entrando = false
         } else {
           // Cerca del final ya no se esquiva: es su casilla y nadie la ocupa.
-          const r = falta > 0.6 ? rumboConEsquiva(this, dx, dz, falta) : { x: dx / falta, z: dz / falta }
+          let r = falta > 0.6 || this.ruta?.length ? rumboConEsquiva(this, dx, dz, falta) : { x: dx / falta, z: dz / falta }
+          // Siguiendo un camino (el asalto), esquivar a un compañero no puede
+          // meterle en el agua ni contra un banco: si el paso de lado cae en lo
+          // que no se pisa, sigue recto por su camino, que sí se pisa.
+          // Y si ni así (el empujón ya le apartó de la línea), se desliza por el
+          // borde: solo el avance a lo ancho o solo a lo largo, el que se pise.
+          const G = this.ruta ? sueloDe() : null
+          if (G && !sePisa(G, this.px + r.x * avance, this.pz + r.z * avance, 1)) {
+            r = { x: dx / falta, z: dz / falta }
+            if (!sePisa(G, this.px + r.x * avance, this.pz + r.z * avance, 1)) {
+              if (sePisa(G, this.px, this.pz + r.z * avance, 1)) r = { x: 0, z: Math.sign(r.z) }
+              else if (sePisa(G, this.px + r.x * avance, this.pz, 1)) r = { x: Math.sign(r.x), z: 0 }
+            }
+          }
           this.px += r.x * avance
           this.pz += r.z * avance
           // El ciclo sale de la zancada, no al revés. Un ciclo entero avanza

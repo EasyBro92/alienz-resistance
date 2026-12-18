@@ -10,6 +10,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { apagarEmision, brilla } from './systems/resplandor.js'
 import { crearRelieve } from './relieve.js'
 import { ESCENARIOS } from './escenarios.js'
+import { medirSitio, sitioSinModelo, componer } from './systems/navegacion.js'
 
 export const laneX = i => (i - (FIELD.lanes - 1) / 2) * FIELD.laneWidth
 export const rowZ = r => FIELD.frontRowZ - r * FIELD.rowDepth
@@ -1380,6 +1381,8 @@ export function createWorld (canvas) {
   // Las bases alienígenas del fondo: tres modelos, uno visible cada vez.
   const bases = new Map()
   let baseVisible = null
+  let sinModelo = null
+  let pisableHecho = null
   let bosqueVisible = null
   let bioma = null
 
@@ -2235,6 +2238,9 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
           .then(async () => {
             for (const p of piezas) g.add(p)
             g.userData.alturas = rejillaDeAlturas(piezas)
+            // Por dónde se anda (suelo, agua y estorbos), para el asalto final
+            // y para lo que rueda por el sitio: ver `navegacion.js`.
+            g.userData.medidaPisable = medirSitio(piezas, n => ES_AGUA.test(n))
             // Antes de enseñarlo, las texturas subidas a la tarjeta y los
             // sombreadores compilados: si no, el primer fotograma que los dibuja
             // se atasca y aún se ve cómo entran. La ciudad también, encendida
@@ -2994,6 +3000,34 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
     vitorear: (fuerza = 1) => { vitoreo = Math.min(1, vitoreo + fuerza) },
     // La base del fondo de esta misión: el asalto final la hace reventar.
     baseActual: () => baseVisible,
+    // La rejilla de por dónde se anda en esta misión (ver `navegacion.js`), con
+    // la base alien marcada como estorbo. Nula mientras el sitio no ha llegado.
+    // Se compone una vez por sitio y base; medir el modelo se hizo al cargarlo.
+    pisable () {
+      const de = escenarioVisto?.userData
+      if (de && de.listo === false) return null
+      const M = de?.medidaPisable ?? (sinModelo ??= sitioSinModelo())
+      // Lo pregunta cada soldado en cada paso: si ni el sitio ni la base han
+      // cambiado, la de antes (la base tiembla en el asalto: su sitio no cuenta).
+      const conBase = !!baseVisible?.visible
+      if (pisableHecho?.M === M && pisableHecho.base === baseVisible && pisableHecho.conBase === conBase) return pisableHecho.G
+      const discos = []
+      if (baseVisible?.visible) {
+        const c = new THREE.Box3()
+        baseVisible.updateMatrixWorld(true)
+        baseVisible.traverse(o => { if (o.isMesh && !o.material.transparent) c.expandByObject(o) })
+        if (!c.isEmpty()) {
+          const r = Math.min(6, Math.max(1.5, Math.max(c.max.x - c.min.x, c.max.z - c.min.z) / 2))
+          discos.push({ x: (c.min.x + c.max.x) / 2, z: (c.min.z + c.max.z) / 2, r })
+        }
+      }
+      // Sin modelo, lo que el mundo sabe en cajas (vallas, árboles, monumentos).
+      const cajas = M.conModelo ? [] : [...obstaculosFijos, ...(bosqueVisible?.userData.obstaculos ?? [])]
+      const G = componer(M, { cajas, discos, pasillo: fieldWidth / 2 })
+      G.base = discos[0] ?? null
+      pisableHecho = { M, base: baseVisible, conBase, G }
+      return G
+    },
     // La caja del monumento de esta misión, para el vuelo de presentación.
     // Lo más alto del decorado entre dos profundidades (colinas, edificios,
     // monumentos y la base del fondo), para que lo que vuela pase por encima.

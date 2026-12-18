@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FIELD } from '../config.js'
 import { fieldWidth } from '../world.js'
 import { crearAves } from './aves.js'
+import { tramoLibre, sePisa, alturaSuelo } from './navegacion.js'
 
 // Vida del escenario. Nada de esto toca la partida: son cosas que pasan por su
 // cuenta para que el sitio no parezca una maqueta parada. Todo va por encima o
@@ -167,24 +168,71 @@ export function createAmbient (scene) {
     return cacheViento.get(clave)
   }
 
+  // --- por dónde ruedan y corren (18/12) ---------------------------------------
+  // Isidro: «la pelota y los objetos que se mueven por el mapa traspasan otros
+  // objetos; los personajes no interactúan con ellos, ni siquiera chocan». Iban
+  // por una franja fija del costado, hubiera lo que hubiera. Ahora se mira en la
+  // rejilla del sitio (`world.pisable`, ver navegacion.js) un tramo recto y libre
+  // de al menos `minimo` metros, y solo ahí se sueltan; si los empujan, rebotan
+  // contra lo que no se pisa; y entran y salen creciendo y menguando, que donde
+  // acaba su tramo hay algo y desaparecer de golpe se notaba.
+  let pisableDe = null
+  let cuerposDe = null
+  function elegirTramo (desde, hasta, hol, minimo) {
+    if (!pisableDe) return { G: null, x: (Math.random() < 0.5 ? -1 : 1) * rand(desde, hasta), z0: FIELD.spawnZ - 14, z1: FIELD.baseZ + 10 }
+    const G = pisableDe()
+    if (!G) return null                       // el sitio aún no ha llegado
+    let mejor = null
+    for (let k = 0; k < 18; k++) {
+      const x = (Math.random() < 0.5 ? -1 : 1) * rand(desde, hasta)
+      const t = tramoLibre(G, x, FIELD.spawnZ - 14, FIELD.baseZ + 10, hol)
+      if (t && t[1] - t[0] >= minimo && (!mejor || t[1] - t[0] > mejor.z1 - mejor.z0)) mejor = { G, x, z0: t[0], z1: t[1] }
+    }
+    return mejor
+  }
+  // Lo que se mueve por el campo (soldados, defensas y alienz) empuja lo que
+  // rueda y asusta a los bichos. Llama a `fn(x, z)` con cada uno hasta que diga que sí.
+  function algunCuerpo (fn) {
+    if (!cuerposDe) return false
+    for (const lista of cuerposDe()) {
+      for (const o of lista) {
+        if (o.dead || !o.mesh) continue
+        if (fn(o.mesh.position.x, o.mesh.position.z)) return true
+      }
+    }
+    return false
+  }
+  // Cuánto sale despedido cada cosa de una patada.
+  const PATADA = { rodadora: 4.5, pelota: 6, hojas: 3, periodico: 3.5, bolaNieve: 3 }
+
   function launchWeed (w, i) {
     if (!VIENTO[tipoViento]) return
+    // Ya no cruza los carriles. Isidro: «la bola de nieve rueda de un lado para
+    // otro y a veces se hace repetitivo» — y encima cruzando el campo se
+    // confunde con algo del juego. Va POR EL COSTADO, a lo largo de la calle y
+    // siempre fuera del pasillo donde se juega, y solo por un tramo libre.
+    const tramo = elegirTramo(half + 1.6, half + 10, 2, 10)
+    if (!tramo) { w.timer = rand(8, 16); return }
     const v = VUELO[tipoViento]
     w.mesh = mallaViento(tipoViento, i)
     const dir = Math.random() < 0.5 ? 1 : -1
-    // Ya no cruza los carriles. Isidro: «la bola de nieve rueda de un lado para
-    // otro y a veces se hace repetitivo» — y encima cruzando el campo se
-    // confunde con algo del juego. Ahora baja POR LA CUNETA, a lo largo de la
-    // carretera y siempre fuera del pasillo donde se juega.
-    const lado = Math.random() < 0.5 ? -1 : 1
-    w.carril = lado * rand(half + 2.4, half + 9)
-    w.mesh.position.set(w.carril, v.suelo + 0.05, dir > 0 ? FIELD.spawnZ - 14 : FIELD.baseZ + 10)
+    w.G = tramo.G
+    w.z0 = tramo.z0
+    w.z1 = tramo.z1
+    w.mesh.position.set(tramo.x, v.suelo + 0.05, dir > 0 ? tramo.z0 + 0.3 : tramo.z1 - 0.3)
     w.mesh.visible = true
     w.active = true
-    w.vz = dir * rand(...v.velocidad)
+    w.viento = dir * rand(...v.velocidad)
+    w.vz = w.viento
+    w.vx = 0
     w.vy = 0
     w.spin = rand(...v.giro)
-    w.mesh.scale.setScalar(rand(0.7, 1.3))
+    w.talla = rand(0.7, 1.3)
+    w.entra = 0
+    w.sale = -1
+    w.vida = 0
+    w.golpe = 0
+    w.mesh.scale.setScalar(0.01)
   }
 
   // --- polvo en el viento -----------------------------------------------------
@@ -507,12 +555,21 @@ export function createAmbient (scene) {
       scene.add(m)
       cacheBichos.set(tipoBicho, m)
     }
+    // Por un tramo libre del costado (ver `elegirTramo`): un bicho que corre
+    // atravesando un banco o por encima de un estanque deja de ser un bicho.
+    const tramo = elegirTramo(half + 1.2, half + 9, 1, 8)
+    if (!tramo) { bicho.timer = rand(10, 20); return }
     bicho.mesh = cacheBichos.get(tipoBicho)
     const dir = Math.random() < 0.5 ? 1 : -1
-    const lado = Math.random() < 0.5 ? -1 : 1
+    bicho.G = tramo.G
+    bicho.z0 = tramo.z0
+    bicho.z1 = tramo.z1
     bicho.base = 0.1
-    bicho.mesh.position.set(lado * rand(half + 2, half + 8), bicho.base, dir > 0 ? FIELD.spawnZ - 12 : FIELD.baseZ + 8)
+    bicho.mesh.position.set(tramo.x, bicho.base, dir > 0 ? tramo.z0 + 0.2 : tramo.z1 - 0.2)
     bicho.mesh.rotation.y = dir > 0 ? 0 : Math.PI
+    bicho.mesh.scale.setScalar(1)
+    bicho.vida = 0
+    bicho.susto = 0
     bicho.mesh.visible = true
     bicho.active = true
     bicho.dir = dir
@@ -528,6 +585,21 @@ export function createAmbient (scene) {
       return
     }
     const t = TROTE[tipoBicho] ?? TROTE.lagartija
+    const p = bicho.mesh.position
+    bicho.vida += dt
+    bicho.susto -= dt
+    // Si alguien se le acerca, sale corriendo hacia el otro lado, más deprisa.
+    if (bicho.susto <= 0) {
+      algunCuerpo((x, z) => {
+        if (Math.hypot(p.x - x, p.z - z) > 2.6) return false
+        bicho.dir = p.z >= z ? 1 : -1
+        bicho.fase = 'corre'
+        bicho.t = rand(0.7, 1.1)
+        bicho.vz = bicho.dir * t.veloz[1] * 1.3
+        bicho.susto = 1.2
+        return true
+      })
+    }
     bicho.t -= dt
     if (bicho.t <= 0) {
       if (bicho.fase === 'corre') { bicho.fase = 'para'; bicho.t = rand(...t.parada) } else {
@@ -536,14 +608,21 @@ export function createAmbient (scene) {
         bicho.vz = bicho.dir * rand(...t.veloz)
       }
     }
+    const piso = bicho.G ? alturaSuelo(bicho.G, p.x, p.z) : 0
     if (bicho.fase === 'corre') {
-      bicho.mesh.position.z += bicho.vz * dt
+      const nz = p.z + bicho.vz * dt
+      // Lo que no se pisa le corta el paso: da media vuelta.
+      if (bicho.G && !sePisa(bicho.G, p.x, nz, 1)) { bicho.dir = -bicho.dir; bicho.vz = -bicho.vz } else p.z = nz
       // Brinquito al correr, para los que botan.
-      bicho.mesh.position.y = bicho.base + Math.abs(Math.sin(performance.now() * 0.02)) * t.bote
+      p.y = bicho.base + piso + Math.abs(Math.sin(performance.now() * 0.02)) * t.bote
     } else {
-      bicho.mesh.position.y = bicho.base
+      p.y = bicho.base + piso
     }
-    if (bicho.mesh.position.z < FIELD.spawnZ - 16 || bicho.mesh.position.z > FIELD.baseZ + 12) {
+    bicho.mesh.rotation.y = bicho.vz >= 0 ? 0 : Math.PI
+    // Al final de su tramo se escabulle (se encoge, como metiéndose en un hueco).
+    const alFinal = bicho.vz > 0 ? p.z > bicho.z1 - 0.4 : p.z < bicho.z0 + 0.4
+    if (alFinal || bicho.vida > 40) bicho.mesh.scale.multiplyScalar(Math.max(0, 1 - dt * 5))
+    if (bicho.mesh.scale.x < 0.08 || p.z < FIELD.spawnZ - 16 || p.z > FIELD.baseZ + 12) {
       bicho.active = false
       bicho.mesh.visible = false
       bicho.timer = rand(38, 95)
@@ -553,7 +632,8 @@ export function createAmbient (scene) {
   return {
     // Al empezar cada misión: qué arrastra el viento y por dónde vuelan las naves
     // de paso. `alturaEn(zMin, zMax)` la da el mundo.
-    vestir (destino = {}, alturaEn = null, alturas = null) {
+    vestir (destino = {}, alturaEn = null, alturas = null, pisable = null) {
+      pisableDe = pisable
       const { bioma, suelo, hitos = [] } = destino
       // Los trapos van atados a los postes de la valla, y la valla solo existe en
       // los tramos de carretera. Isidro (02/10) preguntó qué eran esos cuadraditos
@@ -596,7 +676,10 @@ export function createAmbient (scene) {
       else if (bioma === 'desierto' || bioma === 'altiplano' || suelo === 'arena') tipo = 'rodadora'
       else if (bioma === 'taiga' || bioma === 'artico' || suelo === 'nieve') tipo = 'bolaNieve'
       else if (bioma === 'volcanico') tipo = null
-      if (tipo !== tipoViento) {
+      // Al entrar en un mapa se recoge lo que iba rodando, aunque sea lo mismo:
+      // seguía en el mapa nuevo con el suelo del anterior y atravesaba lo que
+      // hubiera (18/12).
+      {
         tipoViento = tipo
         for (const w of weeds) {
           if (w.mesh) w.mesh.visible = false
@@ -612,7 +695,7 @@ export function createAmbient (scene) {
       else if (conAvenida || bioma === 'ciudad' || suelo === 'losas' || suelo === 'adoquin') animal = 'rata'
       else if (bioma === 'desierto' || bioma === 'altiplano' || suelo === 'arena') animal = 'lagartija'
       else if (bioma === 'volcanico' || bioma === 'artico') animal = null
-      if (animal !== tipoBicho) {
+      {
         tipoBicho = animal
         if (bicho.mesh) bicho.mesh.visible = false
         bicho.mesh = null
@@ -676,6 +759,13 @@ export function createAmbient (scene) {
     aves,
     estiloDeAves,
     estado: () => ({ estilo: estiloNaves, carril, lados: ladosLibres, y: +vueloExplorador.y.toFixed(1), nodriza: mother.visible, sinNaves, aves: aves.estado() }),
+    // Quién hay en el campo, para que lo que rueda y los bichos reaccionen: una
+    // función que da las listas (soldados y defensas, alienz).
+    cuerpos (fn) { cuerposDe = fn },
+    // Para las comprobaciones: soltar ya lo que rueda y el bicho, y dónde van.
+    soltarYa () { weeds.forEach(w => { if (!w.active) w.timer = 0 }); if (!bicho.active) bicho.timer = 0 },
+    rodando: () => [...weeds.filter(w => w.active).map(w => ({ que: tipoViento, x: w.mesh.position.x, y: w.mesh.position.y, z: w.mesh.position.z })),
+      ...(bicho.active ? [{ que: tipoBicho, x: bicho.mesh.position.x, y: bicho.mesh.position.y, z: bicho.mesh.position.z }] : [])],
     update (dt) {
       clock += dt
 
@@ -772,15 +862,50 @@ export function createAmbient (scene) {
           return
         }
         const v = VUELO[tipoViento] ?? VUELO.rodadora
+        const p = w.mesh.position
+        w.vida += dt
+        w.golpe -= dt
+        // Si alguien pasa por encima, sale despedido hacia el otro lado y bota.
+        if (w.golpe <= 0) {
+          algunCuerpo((x, z) => {
+            const dx = p.x - x; const dz = p.z - z
+            const d = Math.hypot(dx, dz)
+            if (d > 0.9 || d < 1e-3) return false
+            const f = PATADA[tipoViento] ?? 4
+            w.vx = dx / d * f
+            w.vz = dz / d * f
+            w.vy = Math.max(w.vy, f * 0.55)
+            w.golpe = 0.5
+            return true
+          })
+        }
+        // El viento lo vuelve a llevar poco a poco a su rumbo.
+        w.vz += (w.viento - w.vz) * Math.min(1, dt * 0.7)
+        w.vx -= w.vx * Math.min(1, dt * 1.1)
         w.vy -= v.gravedad * dt
-        w.mesh.position.z += w.vz * dt
-        w.mesh.position.y += w.vy * dt
-        if (w.mesh.position.y < v.suelo) { w.mesh.position.y = v.suelo; w.vy = rand(...v.bote) }
-        // Rueda sobre su avance, que ahora va por Z: girando sobre Z parecía que
-        // patinaba de lado.
-        w.mesh.rotation.x -= Math.sign(w.vz) * w.spin * dt
+        // Avanza rebotando en lo que no se pisa (un banco, una farola, el agua).
+        // Por el aire, a más de metro y medio, pasa por encima.
+        const nx = p.x + w.vx * dt
+        const nz = p.z + w.vz * dt
+        if (w.G && p.y < 1.5) {
+          if (sePisa(w.G, nx, p.z, 1)) p.x = nx; else w.vx = -w.vx * 0.5
+          if (sePisa(w.G, p.x, nz, 1)) p.z = nz; else { w.vz = -w.vz * 0.5; w.viento = -w.viento }
+        } else { p.x = nx; p.z = nz }
+        const piso = w.G ? alturaSuelo(w.G, p.x, p.z) : 0
+        p.y += w.vy * dt
+        if (p.y < v.suelo + piso) { p.y = v.suelo + piso; w.vy = rand(...v.bote) * (w.golpe > 0 ? 1.4 : 1) }
+        // Rueda sobre su avance (girando sobre Z parecía que patinaba de lado), y
+        // tanto más cuanto más corre.
+        const corre = Math.hypot(w.vx, w.vz) / Math.max(1, Math.abs(w.viento))
+        w.mesh.rotation.x -= Math.sign(w.vz || 1) * w.spin * corre * dt
         w.mesh.rotation.y += w.spin * 0.25 * dt
-        if (w.mesh.position.z < FIELD.spawnZ - 18 || w.mesh.position.z > FIELD.baseZ + 14) {
+        // Crece al salir y mengua al llegar al final de su tramo libre.
+        w.entra = Math.min(1, w.entra + dt / 0.35)
+        const alFinal = w.viento > 0 ? p.z > w.z1 - 0.8 : p.z < w.z0 + 0.8
+        if (w.sale < 0 && (alFinal || w.vida > 30)) w.sale = 0
+        if (w.sale >= 0) w.sale += dt
+        w.mesh.scale.setScalar(Math.max(0.01, w.talla * w.entra * (w.sale >= 0 ? 1 - w.sale / 0.5 : 1)))
+        if (w.sale >= 0.5 || p.z < FIELD.spawnZ - 18 || p.z > FIELD.baseZ + 14) {
           w.active = false
           w.mesh.visible = false
           w.timer = rand(ESPERA_VIENTO[0], ESPERA_VIENTO[1])
