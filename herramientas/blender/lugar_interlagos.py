@@ -52,8 +52,12 @@ def rotulo (a, texto, y0, px, color):
 # ==================================================================================
 # 1. TEXTURAS Y MATERIALES
 # ==================================================================================
-PX0, PX1, PZ0, PZ1 = -28.0, BOX_X, -64.0, 12.0
-PW, PH_ = 1024, 2048
+# 18/12 (Isidro: «corrige el fondo de la pista, deja de verse bien metros más
+# allá»): la pista pintada acababa en z = -64 y de ahí en adelante era la foto
+# del asfalto repetida cada 8 m, sin gomas, sin piano y sin nada. Ahora llega a
+# -150, pasado donde nacen los alienz, con el mismo detalle por metro (25 px).
+PX0, PX1, PZ0, PZ1 = -28.0, BOX_X, -150.0, 12.0
+PW, PH_ = 1024, 4096
 KX, KZ = PW / (PX1 - PX0), PH_ / (PZ1 - PZ0)
 def a_px (x, z):
     return int(round((x - PX0) * KX)), int(round((z - PZ0) * KZ))
@@ -81,7 +85,7 @@ def asfalto_base ():
     VI = pista.V
     a1 = VI.tejar(foto('asphalt_02', 256, GRIS_ASFALTO, 0.8), PH_, PW)
     a2 = VI.tejar(foto('concrete_floor_worn_001', 256, 0x9a9690, 0.6), PH_, PW)
-    a = VI.a_manchas(a1, a2, 18, 8, corte=0.6, dura=5.0)       # parches de asfalto nuevo y viejo
+    a = VI.a_manchas(a1, a2, 38, 8, corte=0.6, dura=5.0)       # parches de asfalto nuevo y viejo
     VI.desgaste(a, 0.16)
     return a
 
@@ -95,17 +99,17 @@ def asfalto_vivo (a):
     X, Z = q.malla()
     # Grietas selladas con alquitrán: rayas negras finas que serpentean, como en
     # cualquier circuito viejo; es lo que dice «asfalto» desde lejos.
-    for _ in range(18):
+    for _ in range(38):
         x, z, ang, largo = random.uniform(PISTA_I + 0.3, BOX_X - 0.5), random.uniform(PZ0, PZ1), random.uniform(0, 6.28), random.uniform(1.5, 6.0)
         q.grieta(x, z, ang, largo, 0.55, 0.028)
-    for _ in range(40):
+    for _ in range(85):
         q.grieta(random.uniform(PISTA_I + 0.3, BOX_X - 0.5), random.uniform(PZ0, PZ1), random.uniform(0, 6.28), random.uniform(0.4, 1.6), 0.6, 0.02)
     # Aceite y gasolina: manchas de borde roto, más en la parrilla y en los boxes.
-    for _ in range(34):
+    for _ in range(72):
         x = random.choice((random.uniform(PISTA_I + 0.5, PISTA_D - 0.5), random.uniform(MURO_X1 + 1.0, BOX_X - 0.6)))
         q.mancha(x, random.uniform(PZ0, PZ1), random.uniform(0.25, 0.8), random.uniform(0.6, 0.82), random.uniform(0.7, 1.8))
     # Frenazos: dos rayas de goma que se tuercen al bloquear, de la salida a la frenada.
-    for _ in range(9):
+    for _ in range(19):
         x, z = random.uniform(PISTA_I + 1.0, PISTA_D - 2.6), random.uniform(PZ0 + 6, PZ1 - 4)
         largo, tuerce = random.uniform(4.0, 12.0), random.uniform(-0.5, 0.5)
         d0 = np.abs(X - (x + tuerce * np.clip((z - Z) / largo, 0, 1) ** 2 * 2.0))
@@ -115,11 +119,13 @@ def asfalto_vivo (a):
             k = np.clip((0.12 - d) / 0.04, 0, 1) * tramo * (0.4 + 0.6 * np.clip((z - Z) / 1.5, 0, 1))
             q.a *= (1 - 0.32 * k)[..., None]
     # El grano: piedrecillas claras y oscuras del árido, y alguna colilla.
-    q.motas(9000, [(0.72, 0.7, 0.67), (0.3, 0.29, 0.28), (0.62, 0.6, 0.58)])
+    q.motas(19000, [(0.72, 0.7, 0.67), (0.3, 0.29, 0.28), (0.62, 0.6, 0.58)])
     # Polvo y arena que trae el viento de la grava contra el muro y el piano.
     borde = np.clip(1 - (X - PISTA_I) / 1.4, 0, 1) * (0.6 + 0.4 * VI.vn_np(X * 2, Z / 3))
     q.a[:] = q.a + (borde * 0.35)[..., None] * (np.array((0.66, 0.6, 0.5), np.float32) - q.a)
-    q.rastro(12, -5.5, 3.6, (6.0, 20.0))
+    # El rastro verde, desde donde salen de la calima (no desde el final de la textura).
+    f0 = int((-128.0 - PZ0) * KZ)
+    VI.Huellas(a[f0:, c0:], PISTA_I, PX1, -128.0, PZ1).rastro(12, -5.5, 3.6, (12.0, 40.0))
 
 def tex_pista ():
     """De la grava a los garajes, de una pieza: grava, hierba, piano, el asfalto de
@@ -157,13 +163,12 @@ def tex_pista ():
         a[f0 - 3:f0 + 3, c0:c1] = (0.85, 0.85, 0.82)
         a[f0:min(PH_, f0 + int(1.6 * KZ)), c0:c0 + 5] = (0.85, 0.85, 0.82)
         a[f0:min(PH_, f0 + int(1.6 * KZ)), c1 - 5:c1] = (0.85, 0.85, 0.82)
-    # La línea de meta a cuadros.
-    _, f0 = a_px(0, Z_META - 0.6); _, f1 = a_px(0, Z_META + 0.6)
+    # La línea de SALIDA, blanca, bajo el semáforo. La meta a cuadros la pone el
+    # juego en la línea de la base (`lineaMeta`, 18/12): dos metas en la misma
+    # recta no tenían sentido (en Interlagos, además, salida y meta van separadas).
+    _, f0 = a_px(0, Z_META - 0.3); _, f1 = a_px(0, Z_META + 0.3)
     c0, _ = a_px(PISTA_I, 0); c1, _ = a_px(PISTA_D, 0)
-    cuad = max(4, (f1 - f0) // 2)
-    for f in range(f0, f1):
-        for c in range(c0, c1):
-            a[f, c] = (0.9, 0.9, 0.88) if ((f - f0) // cuad + (c - c0) // cuad) % 2 == 0 else (0.03, 0.03, 0.03)
+    a[f0:f1, c0:c1] = (0.86, 0.86, 0.83)
     # El carril de boxes: su raya blanca y el límite de velocidad.
     c, _ = a_px(MURO_X1 + 0.6, 0)
     a[:, c - 3:c + 3] = (0.82, 0.82, 0.8)

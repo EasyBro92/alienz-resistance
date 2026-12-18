@@ -1195,15 +1195,41 @@ export function createWorld (canvas) {
     g.translate(-W / 2 + (i + 0.5) * W / N, 0.03, FIELD.baseZ)
     chevrones[i % 2].push(g)
   }
-  scene.add(new THREE.Mesh(mergeGeometries(chevrones[0], false), hazardB))
-  scene.add(new THREE.Mesh(mergeGeometries(chevrones[1], false), hazardA))
+  const lineaBase = [
+    new THREE.Mesh(mergeGeometries(chevrones[0], false), hazardB),
+    new THREE.Mesh(mergeGeometries(chevrones[1], false), hazardA)
+  ]
   const railMat = new THREE.MeshStandardMaterial({ color: 0x8d8f92, roughness: 0.5, metalness: 0.4 })
   const railes = [-0.3, 0.3].map(dz => {
     const g = new THREE.BoxGeometry(W, 0.06, 0.08)
     g.translate(0, 0.03, FIELD.baseZ + dz)
     return g
   })
-  scene.add(new THREE.Mesh(mergeGeometries(railes, false), railMat))
+  lineaBase.push(new THREE.Mesh(mergeGeometries(railes, false), railMat))
+  for (const m of lineaBase) scene.add(m)
+  // En un circuito la línea de la base es la META (Isidro, 18/12: «en los mapas
+  // que son circuitos, en vez de la línea que siempre pones, usa la línea de
+  // meta»): dos filas de cuadros de medio metro, blanco y casi negro (el negro
+  // puro vibra en el móvil, como la franja de los chevrones). Dos mallas, una por
+  // color; la enseña el escenario que trae `lineaMeta`.
+  const blancoMeta = new THREE.MeshBasicMaterial({ color: 0xeeeeea })
+  const negroMeta = new THREE.MeshBasicMaterial({ color: 0x1c1c1e })
+  const cuadros = [[], []]
+  const lado = 0.5
+  const columnas = Math.ceil(W / lado)
+  for (let f = 0; f < 2; f++) {
+    for (let c = 0; c < columnas; c++) {
+      const g = new THREE.PlaneGeometry(lado, lado)
+      g.rotateX(-Math.PI / 2)
+      g.translate(-columnas * lado / 2 + (c + 0.5) * lado, 0.03, FIELD.baseZ + (f - 0.5) * lado)
+      cuadros[(c + f) % 2].push(g)
+    }
+  }
+  const lineaMeta = [
+    new THREE.Mesh(mergeGeometries(cuadros[0], false), blancoMeta),
+    new THREE.Mesh(mergeGeometries(cuadros[1], false), negroMeta)
+  ]
+  for (const m of lineaMeta) { m.visible = false; scene.add(m) }
 
   // Vallas laterales.
   const postGeo = new THREE.BoxGeometry(0.16, 0.9, 0.16)
@@ -2750,6 +2776,9 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
     // lastra y sus líneas blancas) no quiere la calzada del juego por encima.
     const sinCalzada = !!escenarioVisto?.userData.sinCalzada
     road.visible = !sinCalzada
+    const meta = !!escenarioVisto?.userData.lineaMeta
+    for (const m of lineaBase) m.visible = !meta
+    for (const m of lineaMeta) m.visible = meta
     if (sinCalzada) detalleSuelo.visible = false
     road.material.map = campo ?? pielCarretera.map
     road.material.normalMap = campo ? null : pielCarretera.normalMap

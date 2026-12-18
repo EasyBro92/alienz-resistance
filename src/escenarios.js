@@ -101,12 +101,13 @@ function saoPauloInterlagos () {
     modeloCiudad: 'lugar-interlagos-ciudad',
     luz: 'lugar-interlagos',
     carriles: 4,
+    lineaMeta: true,
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
     lejos: 470,
     // La calima de donde salen: un banco sobre la pista, al fondo.
-    banco: { z: [-74, -130], ancho: 10, alto: 7, capas: 8, alfa: 0.3 },
+    banco: { z: [-84, -135], ancho: 10, alto: 7, capas: 8, alfa: 0.22 },
     baseX: -14,
     baseZ: -44
   })
