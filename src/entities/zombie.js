@@ -231,7 +231,11 @@ export async function createZombie (key, spec, lane, waveScale = 1) {
       // Con esqueleto, los grandes dan pasos más largos y lentos: al mismo ritmo
       // que un huésped pequeño, el Coloso trotaba como un juguete de cuerda.
       const rig = this.mesh.userData.esqueleto
-      if (walking) this.walkPhase += dt * this.velocidad * (rig ? 2.6 / (this.spec.scale ?? 1) : 3.4)
+      // El paso va con lo que de verdad anda (también lo que se abre de lado al
+      // bajar de la nave o lo que le empujan), no solo con su avance: si no, al
+      // repartirse a su carril los pies iban más despacio que el cuerpo y patinaba.
+      const marcha = Math.max(this.velocidad, Math.min(this.vReal ?? 0, this.velocidad * 2))
+      if (walking) this.walkPhase += dt * marcha * (rig ? 2.6 / (this.spec.scale ?? 1) : 3.4)
       else this.walkPhase += dt * 5   // al atacar, zarpazos rápidos
 
       const swing = Math.sin(this.walkPhase)
@@ -317,20 +321,44 @@ export async function createZombie (key, spec, lane, waveScale = 1) {
         const lado = desvio - (this.desvioRuina ?? 0)
         this.mesh.position.x += lado
         this.desvioRuina = desvio
-        // Y GIRA el cuerpo hacia donde va. Sin esto se abrían de lado mirando
-        // al frente, como si la ruina los empujara (Isidro: «lo hacen como si
-        // solo chocaran, quiero que se giren para esquivarlo de forma natural»).
-        // El rumbo sale de lo que avanza y lo que se abre en este fotograma, y
-        // se alcanza poco a poco; al enderezar se inclina un punto, como quien
-        // toma una curva andando.
-        const rumbo = dt > 0 && walking ? Math.atan2(lado / dt, Math.max(0.5, this.velocidad)) : 0
-        this.giroRuina = (this.giroRuina ?? 0) + (rumbo - (this.giroRuina ?? 0)) * Math.min(1, dt * 7)
+      }
+
+      // --- mirar hacia donde va ----------------------------------------------
+      // Primero fue solo al rodear la ruina de Roma (Isidro: «lo hacen como si
+      // solo chocaran, quiero que se giren»). 20/12, otra vez: «justo al salir de
+      // las naves se desplazan lateralmente sin mover bien los pies». Al bajar de
+      // la rampa se abren a su carril de lado y seguían mirando al frente. Ahora
+      // vale para todo lo que los mueve (el reparto, la ruina, las columnas, los
+      // empujones entre ellos): el rumbo sale de cuánto se movió de verdad desde
+      // el fotograma anterior, se alcanza poco a poco y al girar se inclina un
+      // punto, como quien toma una curva andando. Un salto de sitio (el Saltador,
+      // el túnel del Escarbador) no cuenta.
+      const pos = this.mesh.position
+      if (this.xAntes !== undefined && dt > 0) {
+        const vx = (pos.x - this.xAntes) / dt
+        const vz = (pos.z - this.zAntes) / dt
+        const salto = Math.hypot(vx, vz) > this.velocidad * 6 + 4
+        // Suavizada (un cuarto de segundo): los empujones entre ellos mueven unos
+        // centímetros de un fotograma a otro y, sin esto, en plena horda cada uno
+        // cabeceaba a izquierda y derecha.
+        if (!salto) {
+          const k = Math.min(1, dt * 4)
+          this.vxS = (this.vxS ?? 0) + (vx - (this.vxS ?? 0)) * k
+          this.vzS = (this.vzS ?? vz) + (vz - (this.vzS ?? vz)) * k
+        }
+        const v = Math.hypot(this.vxS ?? 0, this.vzS ?? 0)
+        this.vReal = v
+        let rumbo = 0
+        if (walking && !salto && !this.bajoTierra && v > 0.15) rumbo = Math.max(-0.75, Math.min(0.75, Math.atan2(this.vxS, Math.max(0.35, this.vzS))))
+        this.giroRuina = (this.giroRuina ?? 0) + (rumbo - (this.giroRuina ?? 0)) * Math.min(1, dt * 6)
         if (Math.abs(this.giroRuina) > 0.002 || this.girado) {
           this.girado = Math.abs(this.giroRuina) > 0.002
           this.mesh.rotation.y = Math.PI + this.giroRuina
           this.ladeo = -this.giroRuina * 0.22
         }
       }
+      this.xAntes = pos.x
+      this.zAntes = pos.z
 
       // Con esqueleto, el balanceo y el bote los pone la cadera (ver `alienDeMeshy`).
       this.mesh.rotation.z = (rig ? 0 : swing * 0.05) + (this.ladeo ?? 0)
