@@ -303,26 +303,112 @@ cara('E', SILLAR_OSCURO, [P(-175, 75, AGUA_Y), P(9.0, 75, AGUA_Y), P(9.0, 75, 0)
 rect('EP', AGUA, -175, ORILLA, -470, 75, AGUA_Y, baldosa=18.0)
 rect('EP', AGUA, ORILLA, 9.0, Z_FONDO, 75, AGUA_Y, baldosa=18.0)
 
-# --- las barcazas alienígenas, varadas en la dársena con la rampa echada ------------
-# La proa en z0, sobre el canto del muelle; el casco hacia el fondo (+z).
-def barcaza (cx, z0, largo=17.0, ancho=8.6):
-    z1 = z0 + largo
-    x0, x1 = cx - ancho / 2, cx + ancho / 2
-    # el casco: fondo, costados altos con la borda y la popa con su torre
-    caja('E', CHAPA_ALIEN, x0, x0 + 0.6, z0, z1, AGUA_Y - 0.3, 3.6, baldosa=4)
-    caja('E', CHAPA_ALIEN, x1 - 0.6, x1, z0, z1, AGUA_Y - 0.3, 3.6, baldosa=4)
-    caja('E', CHAPA_ALIEN, x0, x1, z1 - 0.6, z1, AGUA_Y - 0.3, 3.6, baldosa=4)
-    caja('E', CHAPA_ALIEN_2, x0 + 0.6, x1 - 0.6, z0, z1 - 0.6, -0.2, 0.0, baldosa=4)            # la cubierta
-    caja('E', CHAPA_ALIEN_2, x0 + 1.4, x1 - 1.4, z1 - 4.6, z1 - 0.6, 0.0, 6.4, baldosa=4)        # la torre de popa
-    for lado in (x0, x1):                                                                        # el reborde que brilla
-        caja('EP', LUZ_ALIEN, lado - 0.05, lado + 0.05, z0, z1, 3.3, 3.5)
-    caja('EP', LUZ_ALIEN, x0 + 1.3, x1 - 1.3, z1 - 4.7, z1 - 4.55, 4.6, 5.2)
-    # la rampa de proa, echada sobre el canto del muelle
-    cara('E', CHAPA_ALIEN_2, [P(x0 + 0.7, z0, 0.0), P(x1 - 0.7, z0, 0.0), P(x1 - 0.7, z0 - 4.2, 0.06), P(x0 + 0.7, z0 - 4.2, 0.06)], hacia=ARRIBA, baldosa=3)
-    cara('E', CHAPA_ALIEN, [P(x0 + 0.7, z0 - 4.2, 0.06), P(x1 - 0.7, z0 - 4.2, 0.06), P(x1 - 0.7, z0 - 4.2, -0.3), P(x0 + 0.7, z0 - 4.2, -0.3)], hacia=V((0, 1, 0)), baldosa=3)
-for cx in (-3.9, 4.4):
-    barcaza(cx, Z_FONDO + 1.6)
-barcaza(-17.0, Z_FONDO + 6.0, 15.0, 7.8)                                         # otra llegando, en el agua
+# --- la nave alienígena, varada en la dársena con la boca abierta -------------------
+# 20/12 (Isidro: «sigo sin ver de dónde salen los alienz, hay como tres estructuras
+# extrañas»). Eran tres barcazas de cajas grises (costados de 3,6 m y una torre a
+# popa) que desde la cámara parecían búnkeres; y las dos del muelle se tocaban
+# justo en el eje, que es por donde nacen los alienz (a ±1,5 m del centro): salían
+# de la junta entre las dos. Ahora es UNA nave en el centro de la dársena, de
+# casco orgánico (un caparazón de quitina con su cresta, costillas que brillan y
+# la popa en punta) y la BOCA abierta hacia los soldados: dientes en el borde, el
+# interior verde y el suelo encendido, y la rampa echada sobre el muelle. Los
+# alienz nacen dentro y se les ve salir por la boca. La otra, más pequeña, llega
+# por el agua a la derecha. Sin azar: no mueve nada de lo que se sortea después.
+# La quitina, con la roca de Poly Haven teñida de violeta casi negro: lisa salía
+# azul marino, de dibujo animado. Dentro, oscuro y con anillos de luz que dan
+# fondo: con el suelo verde claro de la primera prueba la boca era una mancha
+# verde lisa y los alienz, verdes también, no se distinguían contra ella.
+QUITINA = material('quitina', de_polyhaven('rock_face_03', 512, 0x2b2430, contraste=1.0), rug=0.35)
+BOCA_DENTRO = material('boca-dentro', color=(0.008, 0.045, 0.018))
+BOCA_SUELO = material('brillo-boca', color=(0.04, 0.2, 0.07), emite=1.2)
+DIENTE = material('diente', color=(0.55, 0.5, 0.38), rug=0.6)
+
+def nave_boca (cx, z0, largo, ancho, alto, n_t=16, n_a=18, rampa=True):
+    """La boca en z0 (sobre el canto del muelle), el casco hacia el fondo (+z)."""
+    yb = AGUA_Y - 0.5
+    def seccion (t, k=1.0):
+        w = ancho / 2 * max(0.0, math.sin(math.pi * (0.25 + 0.75 * t))) ** 0.6
+        ht = alto * (0.95 + 0.3 * math.sin(math.pi * t)) * (1 - t ** 4)
+        pts = []
+        for j in range(n_a + 1):
+            a = math.pi * j / n_a
+            c, s_ = math.cos(a), math.sin(a)
+            x = w * math.copysign(abs(c) ** 0.7, c)
+            y = ht * s_ ** 0.8 + 0.55 * ht / alto * math.exp(-(c / 0.16) ** 2)   # la cresta
+            pts.append((cx + x * k, yb + y * k))
+        return pts, w, ht
+    secs = [(z0 + largo * i / n_t,) + seccion(i / n_t) for i in range(n_t + 1)]
+    dentro = [(z0 + largo * i / n_t,) + seccion(i / n_t, 0.97) for i in range(n_t + 1)]
+    ay, zc = yb + 0.3 * alto, z0 + largo * 0.45
+    def lado (grupo, mat, tabla, signo):
+        for i in range(n_t):
+            za, pa, _, _ = tabla[i]
+            zb, pb, _, _ = tabla[i + 1]
+            for j in range(n_a):
+                q = [(pa[j], za), (pa[j + 1], za), (pb[j + 1], zb), (pb[j], zb)]
+                gx = sum(x for (x, _), _ in q) / 4; gy = sum(y for (_, y), _ in q) / 4; gz = sum(z for _, z in q) / 4
+                d = (gx - cx, gy - ay, (gz - zc) * 0.6)
+                pts = [P(x, z, y) for (x, y), z in q]
+                if (pts[0] - pts[1]).length < 1e-4 and (pts[2] - pts[3]).length < 1e-4:
+                    continue
+                cara(grupo, mat, pts, hacia=V((signo * d[0], -signo * d[2], signo * d[1])), baldosa=3)
+    lado('EV', QUITINA, secs, 1)
+    lado('EP', BOCA_DENTRO, dentro, -1)
+    # el frente por debajo de la cubierta, cerrado (la boca empieza en el suelo)
+    w0 = secs[0][2]
+    cara('EV', QUITINA, [P(cx - w0, z0, yb), P(cx + w0, z0, yb), P(cx + w0, z0, 0.0), P(cx - w0, z0, 0.0)], hacia=V((0, 1, 0)), baldosa=3)
+    # el suelo de dentro, encendido, hasta donde el caparazón aún es alto
+    def ancho_suelo (w, ht):
+        s_ = min(1.0, (-yb / ht) ** (1 / 0.8))
+        return w * math.sqrt(max(0.0, 1 - s_ * s_)) ** 0.7 * 0.94
+    for i in range(int(n_t * 0.85)):
+        za, _, wa, ha = secs[i]
+        zb, _, wb, hb = secs[i + 1]
+        a, b = ancho_suelo(wa, ha), ancho_suelo(wb, hb)
+        cara('EP', BOCA_SUELO, [P(cx - a, za, 0.02), P(cx + a, za, 0.02), P(cx + b, zb, 0.02), P(cx - b, zb, 0.02)], hacia=ARRIBA)
+    # el borde de la boca, que brilla, y sus dientes apuntando hacia dentro
+    borde = [(x, y) for x, y in secs[0][1] if y > 0.1]
+    for (xa, ya), (xb, yb_) in zip(borde, borde[1:]):
+        barra('EP', LUZ_ALIEN, P(xa, z0 - 0.05, ya), P(xb, z0 - 0.05, yb_), 0.14)
+    my = sum(y for _, y in borde) / len(borde) * 0.6
+    for k in range(1, len(borde) - 1, 1):
+        x, y = borde[k]
+        dx, dy = cx - x, my - y
+        dl = math.hypot(dx, dy) or 1
+        punta = P(x + dx / dl * 0.75, z0 - 0.45, y + dy / dl * 0.75)
+        tx, ty = -dy / dl * 0.22, dx / dl * 0.22
+        b1, b2, b3 = P(x + tx, z0 - 0.1, y + ty), P(x - tx, z0 - 0.1, y - ty), P(x, z0 + 0.35, y)
+        for tri in ((b1, b2, punta), (b2, b3, punta), (b3, b1, punta)):
+            cara('EV', DIENTE, list(tri))
+    # las costillas que brillan por fuera
+    for i in range(2, n_t - 2, 3):
+        z, pts, w, ht = secs[i]
+        sube = [(x + (x - cx) / max(w, 0.1) * 0.06, y + 0.06) for x, y in pts if y > AGUA_Y + 0.1]
+        for (xa, ya), (xb, yb_) in zip(sube, sube[1:]):
+            barra('EP', LUZ_ALIEN, P(xa, z, ya), P(xb, z, yb_), 0.07)
+    # y los anillos de dentro, cada vez más hondos: es lo que hace que la boca
+    # parezca un túnel y no una pared verde
+    for i in range(2, int(n_t * 0.85), 2):
+        z, pts, w, ht = dentro[i]
+        anillo = [(x - (x - cx) / max(w, 0.1) * 0.06, y - 0.04) for x, y in pts if y > 0.05]
+        for (xa, ya), (xb, yb_) in zip(anillo, anillo[1:]):
+            barra('EP', LUZ_ALIEN, P(xa, z, ya), P(xb, z, yb_), 0.06)
+    # tres bultos encendidos en la cresta
+    for t in (0.3, 0.5, 0.7):
+        z, pts, w, ht = secs[round(t * n_t)]
+        top = max(y for _, y in pts)
+        elipsoide('EP', LUZ_ALIEN, M.Translation(P(cx, z, top + 0.1)), (0.45, 0.45, 0.3))
+    # la rampa, echada sobre el canto del muelle, con sus dos líneas de luz
+    if not rampa:
+        return
+    rx = w0 - 0.8
+    cara('EV', CHAPA_ALIEN_2, [P(cx - rx, z0, 0.0), P(cx + rx, z0, 0.0), P(cx + rx, z0 - 4.2, 0.06), P(cx - rx, z0 - 4.2, 0.06)], hacia=ARRIBA, baldosa=3)
+    cara('EV', CHAPA_ALIEN, [P(cx - rx, z0 - 4.2, 0.06), P(cx + rx, z0 - 4.2, 0.06), P(cx + rx, z0 - 4.2, -0.3), P(cx - rx, z0 - 4.2, -0.3)], hacia=V((0, 1, 0)), baldosa=3)
+    for lx in (cx - rx + 0.25, cx + rx - 0.25):
+        caja('EP', LUZ_ALIEN, lx - 0.07, lx + 0.07, z0 - 4.1, z0, 0.04, 0.12)
+
+nave_boca(0.3, Z_FONDO + 1.6, 21.0, 13.0, 6.8)
+nave_boca(-17.0, Z_FONDO + 6.0, 15.0, 8.0, 4.6, rampa=False)                                # otra llegando, en el agua
 
 # --- la barcaza de la antena, amarrada de popa al muelle entre los barcos ----------------
 # La base alien se planta encima (baseX/baseZ de `marsellaPuerto`, ya girados).
