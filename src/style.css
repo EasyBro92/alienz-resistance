@@ -592,6 +592,14 @@ html, body {
 .chip-up { background: rgba(95, 217, 122, 0.2); border-color: rgba(95,217,122,0.5); }
 .chip-up:disabled { opacity: 0.4; }
 .chip-ghost { background: transparent; opacity: 0.7; }
+/* Acceso rápido a la tienda al acabar una partida (20/12): verde de comprar,
+   con el billete delante, debajo de los botones de seguir. */
+.chip-tienda {
+  display: inline-flex; align-items: center; gap: 7px;
+  margin-top: 10px; padding: 9px 16px; font-size: 13px;
+  background: rgba(95, 217, 122, 0.18); border-color: rgba(95, 217, 122, 0.55);
+}
+.chip-tienda svg { width: 18px; height: 18px; color: var(--verde-texto); --u-tint: #6fe39a; }
 
 /* ---------- pantallas ---------- */
 .overlay {

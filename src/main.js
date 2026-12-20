@@ -3154,8 +3154,18 @@ function win () {
       : !nivelJugable(nivelActual + 1)
         ? `<button class="big-btn" onclick="volverA('pais:${paisIdx}')">AL PAÍS</button>`
         : `<button class="big-btn" onclick="volverA('jugar:${nivelActual + 1}')">SIGUIENTE MISIÓN</button>
-         <button class="chip chip-ghost" onclick="volverA('pais:${paisIdx}')">Volver al país</button>`}`)
+         <button class="chip chip-ghost" onclick="volverA('pais:${paisIdx}')">Volver al país</button>`}
+    ${botonTiendaFin(cierraPais ? 'mapa' : !nivelJugable(nivelActual + 1) ? 'pais:' + paisIdx : 'jugar:' + (nivelActual + 1))}`)
   abrirCofre(true, estrellas)
+}
+
+// Acceso rápido a la tienda al acabar (20/12, Isidro: «añade un acceso a la
+// tienda cada vez que acababa una partida, para poder comprar personajes o
+// mejoras»). Recarga, como los demás botones del final (deja la escena limpia),
+// abre la tienda y, al cerrarla, sigue a donde iba el botón grande: reintentar
+// el tramo si se perdió, la misión siguiente si se ganó.
+function botonTiendaFin (luego) {
+  return `<button class="chip chip-tienda" onclick="volverA('tienda:${luego}')"><svg aria-hidden="true"><use href="#i-billete"></use></svg>Tienda: soldados y mejoras</button>`
 }
 
 // El consejo de la derrota (04/12). La campaña está medida para que cada tramo se
@@ -3189,7 +3199,8 @@ function lose () {
     <p class="consejo-derrota">${consejoDerrota(nivelActual)}</p>
     ${htmlBotin()}
     <button class="big-btn" onclick="volverA('jugar:${nivelActual}')">REINTENTAR</button>
-    <button class="chip chip-ghost" onclick="volverA('pais:${PAISES.indexOf(paisDe(nivelActual))}')">Volver al país</button>`)
+    <button class="chip chip-ghost" onclick="volverA('pais:${PAISES.indexOf(paisDe(nivelActual))}')">Volver al país</button>
+    ${botonTiendaFin('jugar:' + nivelActual)}`)
     // También al perder: la partida jugada cuenta, y lo que empuja a volver a
     // intentarlo es salir con algo en la mano.
     abrirCofre(false, 0)
@@ -4386,7 +4397,9 @@ const tienda = crearTienda({
   audio,
   voces,
   retratos: () => retratosGuardados,
-  alCerrar: (origen, cambio) => { if (cambio) window.volverA(origen) }
+  // Si se vino del final de una partida (`jugar:…`, `pais:…`), al cerrar se sigue
+  // hacia allí haya comprado o no; desde la portada o el mapa, solo si compró.
+  alCerrar: (origen, cambio) => { if (cambio || origen.includes(':')) window.volverA(origen) }
 })
 document.getElementById('ir-tienda').addEventListener('click', () => { audio.unlock(); tienda.abrir('portada') })
 document.getElementById('mapa-tienda').addEventListener('click', () => { audio.unlock(); tienda.abrir('mapa') })
@@ -4440,6 +4453,8 @@ try {
   // El duelo se monta más abajo: se abre en cuanto termina de cargar el módulo.
   else if (destino === 'duelo') { abrirMapa(); elMapaCapa.classList.add('hidden'); setTimeout(() => duelo.abrir()) }
   else if (destino?.startsWith('pais:')) { abrirMapa(); abrirPais(Number(destino.slice(5)) || 0) }
+  // La tienda desde el final de una partida: al cerrarla se va a lo que sigue.
+  else if (destino?.startsWith('tienda:')) { abrirMapa(); tienda.abrir(destino.slice(7)) }
   // Los «Volver» de la Guerra civil vuelven al menú Multijugador, que es de donde
   // se fue (antes caían en la portada). En diferido: la capa se declara abajo.
   else if (destino === 'multi') { abrirMapa(); setTimeout(() => abrirMulti()) }

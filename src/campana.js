@@ -238,7 +238,9 @@ export const PAISES = [
       {
         // Isidro, 14/10: «reduce la cantidad de alienz en los tres primeros niveles:
         // un 40 % en Tarragona y un 15 % en Madrid; Valencia déjalo así».
-        menos: 0.6,
+        // 20/12, otra vez: «en Tarragona llegan demasiados alienz para ser el
+        // inicio del juego, redúcelos un 25 %»: 0,6 × 0,75.
+        menos: 0.45,
         name: 'Tarragona', llegada: 'tarragona', lugar: 'Playa del Miracle · bajo el anfiteatro', mapa: sitio(41.12, 1.25),
         // La playa al pie del anfiteatro romano, hecha en Blender
         // (herramientas/blender/lugar_tarragona.py): una mañana clara sobre el mar.
@@ -252,6 +254,8 @@ export const PAISES = [
         waves: OLEADAS.avanzadilla
       },
       {
+        // 20/12, Isidro: «en Valencia redúcelos un 10 %».
+        menos: 0.9,
         name: 'Valencia', llegada: 'valencia', lugar: 'Ciudad de las Artes · entre las láminas de agua', mapa: sitio(39.47, -0.38), bioma: 'costa',
         // La Ciudad de las Artes y las Ciencias hecha en Blender
         // (herramientas/blender/lugar_valencia.py): hormigón blanco y agua turquesa.
