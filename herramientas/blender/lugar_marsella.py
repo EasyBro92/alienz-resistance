@@ -209,6 +209,11 @@ VERDUGO = material('verduguillo', color=(0.22, 0.2, 0.19), rug=0.5)
 TECA_OSCURA = material('teca-oscura', color=(0.42, 0.33, 0.24), rug=0.8)
 DEFENSA = material('defensa', color=(0.14, 0.24, 0.52), rug=0.5)
 CABO = material('cabo', color=(0.78, 0.72, 0.6), rug=0.9)
+# 20/12 (Isidro: «de fondo hay como cascadas extrañas»): la jarcia de los
+# veleros era blanca como el mástil, y jugando, con la punta del mástil fuera del
+# cuadro, eran rayas blancas bajando en diagonal sobre el agua. El cable de verdad
+# es de acero oscuro y casi no se ve.
+JARCIA = material('jarcia', color=(0.045, 0.045, 0.05), rug=0.5)
 NEGRO_BARCO = material('negro-barco', color=(0.08, 0.08, 0.09), rug=0.4)
 LONA = [material(f'lona-{i}', color=c, rug=0.9) for i, c in enumerate([(0.9, 0.9, 0.86), (0.75, 0.2, 0.15), (0.2, 0.4, 0.55), (0.9, 0.8, 0.3)])]
 CHAPA_ALIEN = material('chapa-alien', color=(0.13, 0.15, 0.14), rug=0.5)
@@ -267,7 +272,12 @@ rect('S', GRANITO, 9.0, CALLE0, Z_ATRAS, Z_FONDO, 0.0, baldosa=3.0)            #
 uv_calle = lambda x0, x1, z0, z1: [((x - CALLE0) / 3.5, zz / 12) for x, zz in ((x0, z1), (x1, z1), (x1, z0), (x0, z0))]
 rect('S', CALZADA, CALLE0, CALLE1, Z_ATRAS, Z_FONDO, 0.0, uvs=uv_calle(CALLE0, CALLE1, Z_ATRAS, Z_FONDO))
 rect('S', LOSA_GRIS, CALLE1, FX + HONDO, Z_ATRAS, Z_FONDO, 0.0, baldosa=4.0)    # la acera y el suelo del soportal
-suelo('GN', LOSA, ORILLA + 1.0, 9.0, Z_BOCANA, Z_ATRAS, 0.0, 4.0)
+# 20/12 (Isidro: «la zona donde empieza la partida se ve claramente delimitada»):
+# el muelle seguía hacia la bocana con otra losa, gris y en baldosas de 4 m, y
+# desde la llegada se veía la raya donde empezaba lo pintado. Sigue con la misma
+# piedra (la textura del muelle, repetida a lo largo).
+rect('S', PISTA, ORILLA + 1.0, 9.0, Z_BOCANA, Z_ATRAS, 0.0,
+     uvs=[uv_p(ORILLA + 1.0, Z_ATRAS), uv_p(9.0, Z_ATRAS), uv_p(9.0, Z_BOCANA), uv_p(ORILLA + 1.0, Z_BOCANA)])
 suelo('GN', GRANITO, ORILLA, ORILLA + 1.0, Z_BOCANA, Z_ATRAS, 0.0, 3.0)
 suelo('GN', LOSA_GRIS, 9.0, 60, Z_BOCANA, Z_ATRAS, 0.0, 4.0)
 suelo('GN', LOSA_GRIS, 9.0, 60, Z_FONDO, 75, 0.0, 4.0)                          # junto a la dársena
@@ -542,13 +552,13 @@ def barco_fino (grupo, xp, z, largo, rumbo=-1, quemado=False):
         barra(grupo, CARBON if quemado else random.choice(LONA[:3]), P(mx, z, h0 + 0.72), P(X(0.1), z, h0 + 0.55), 0.3)   # la vela en su funda
         if quemado:
             cubo('EP', BRASA, P(X(0.18), z, y0 + 0.08), (largo * 0.2, semi(0.18) * 1.2, 0.06))   # las brasas de la bañera
-        barra(grupo, MASTIL, P(mx, z, top), pt(1.0, 0, 0, borda(1.0)), 0.03)              # el estay
-        barra(grupo, MASTIL, P(mx, z, top), pt(0.0, 0, 0, borda(0.0)), 0.03)              # el backstay
+        barra(grupo, JARCIA, P(mx, z, top), pt(1.0, 0, 0, borda(1.0)), 0.016)             # el estay
+        barra(grupo, JARCIA, P(mx, z, top), pt(0.0, 0, 0, borda(0.0)), 0.016)             # el backstay
         hc = h0 + largo * 0.65
         barra(grupo, MASTIL, P(mx, z - semi(0.55) * 0.9, hc), P(mx, z + semi(0.55) * 0.9, hc), 0.05)   # la cruceta
         for s in (-1, 1):                                                                 # los obenques
-            barra(grupo, MASTIL, P(mx, z, top - 0.6), P(mx, z + s * semi(0.55) * 0.9, hc), 0.025)
-            barra(grupo, MASTIL, P(mx, z + s * semi(0.55) * 0.9, hc), pt(0.55, s, 1.0, borda(0.55)), 0.025)
+            barra(grupo, JARCIA, P(mx, z, top - 0.6), P(mx, z + s * semi(0.55) * 0.9, hc), 0.014)
+            barra(grupo, JARCIA, P(mx, z + s * semi(0.55) * 0.9, hc), pt(0.55, s, 1.0, borda(0.55)), 0.014)
     else:
         # el parabrisas inclinado, el toldo sobre la bañera y el fueraborda
         cara(grupo, VIDRIO, [pt(fb, -1, 0.55, yt_), pt(fb, 1, 0.55, yt_), pt(fb - 0.08, 1, 0.5, yt_ + 0.45), pt(fb - 0.08, -1, 0.5, yt_ + 0.45)], hacia=V((rumbo, 0, 0.5)))
@@ -855,6 +865,19 @@ for (cx, cz, r, h) in ((-1250, -200, 520, 95), (-950, 950, 480, 80), (1250, 200,
         filas.append(fila)
     malla('T', MONTE, filas[:4], ARRIBA, u_rep=20, v_rep=4)
     malla('T', ROCA, filas[3:], ARRIBA, u_rep=16, v_rep=3)
+
+# --- lo alto de la Canebière: la iglesia de los Reformados ----------------------------
+# 20/12 (Isidro: «la ciudad no se ve totalmente reconstruida»): la Canebière, que
+# arranca en el Quai des Belges, se perdía en un llano gris hasta la niebla. Arriba
+# del todo, a un kilómetro del puerto, la cierra Saint-Vincent-de-Paul, «les
+# Réformés»: neogótica, de piedra clara, con dos agujas. Sin azar (no mueve nada).
+RX, RZ = -31.0, 1150.0
+caja('C', SILLAR, RX - 13, RX + 13, RZ + 6, RZ + 62, 0.0, 22.0, techo=TEJA, baldosa=6)        # la nave
+caja('C', SILLAR, RX - 9, RX + 9, RZ - 2, RZ + 6, 0.0, 26.0, techo=SILLAR, baldosa=6)          # la fachada
+for dx in (-9.5, 9.5):
+    caja('C', SILLAR, RX + dx - 4, RX + dx + 4, RZ - 4, RZ + 4, 0.0, 44.0, techo=SILLAR, baldosa=6)   # las torres
+    for k, (r, y0, y1) in enumerate(((3.6, 44, 52), (2.6, 52, 60), (1.6, 60, 68), (0.6, 68, 74))):   # la aguja, a tramos
+        prisma('C', SILLAR, [(RX + dx + r * math.cos(2 * math.pi * i / 8 + math.pi / 8), RZ + r * math.sin(2 * math.pi * i / 8 + math.pi / 8)) for i in range(8)], y0, y1, techo=SILLAR)
 
 cupula('CP', CIELO, 3200.0, -60.0, -150.0)
 

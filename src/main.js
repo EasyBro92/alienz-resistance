@@ -2162,11 +2162,13 @@ const VALENCIA_PLANOS = [
 // fuerte Saint-Jean y el MuCEM a la izquierda, Notre-Dame en su colina a la
 // derecha— y siguiendo el agua del puerto hasta bajar al muelle, mirando al
 // fondo, donde han varado las barcazas.
+// 20/12 (Isidro: «la cámara viene de muy lejos»): arrancaba a 900 m, en alta mar,
+// y se veía el borde de la ciudad. Ahora empieza sobre la bocana, ya con el puerto
+// entero delante, y baja por encima de los barcos.
 const MARSELLA_PLANOS = [
-  { k: 0, pos: [40, 190, 900], mira: [170, 40, 220] },
-  { k: 0.3, pos: [60, 120, 520], mira: [50, 10, 60] },
-  { k: 0.56, pos: [28, 80, 260], mira: [0, 8, -60] },
-  { k: 0.76, pos: [6, 45, 120], mira: [0, 5, -60] },
+  { k: 0, pos: [34, 105, 300], mira: [20, 6, -40] },
+  { k: 0.4, pos: [26, 72, 190], mira: [6, 6, -60] },
+  { k: 0.72, pos: [6, 45, 120], mira: [0, 5, -60] },
   { k: 0.9, pos: [2, 24, 50], mira: [0, 3, -40] }
 ]
 // París (04/10): la postal desde el Trocadero, por encima del Sena; luego rodea
@@ -2542,7 +2544,7 @@ const LLEGADAS = {
   rio: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-rio-v2', niebla: { cerca: 1500, lejos: 13000 }, lejos: 7600, planos: RIO_PLANOS },
   manaos: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-manaos-v1', niebla: { cerca: 700, lejos: 3000 }, lejos: 4400, planos: MANAOS_PLANOS },
   gizeh: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-gizeh-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: GIZEH_PLANOS },
-  marsella: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-marsella-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: MARSELLA_PLANOS }
+  marsella: { dura: 7, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-marsella-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: MARSELLA_PLANOS }
 }
 // El recorrido es una curva que pasa por los planos, no tramos sueltos: con un
 // arranque y un frenazo en cada plano, en nueve segundos la cámara iba a tirones.
