@@ -1,12 +1,13 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { cargadorGLTF } from '../gltf.js'
 import { FIELD } from '../config.js'
 import { brilla, apagarEmision } from '../systems/resplandor.js'
 
 // Nave de desembarco. Antes cada oleada aparecía de la nada al fondo de la
 // carretera: los huéspedes se materializaban en el asfalto y no había ninguna
-// razón visible para que llegaran justo ahí. Ahora baja una nave, apoya las
-// patas, abre la compuerta y salen de dentro.
+// razón visible para que llegaran justo ahí. Ahora llega una nave volando desde
+// el fondo, frena, se posa, abre la proa, baja la rampa y salen de dentro.
 //
 // La nave es ANCHA a propósito, tanto como la carretera. Con una nave estrecha
 // habría que sacar a los huéspedes por el centro y luego repartirlos a sus
@@ -27,7 +28,14 @@ const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
 export const LLEGADA = 3.4
 const T_BAJADA = 2.4
 const T_RAMPA = 1.0
-const T_SUBIDA = 2.8
+const T_SUBIDA = 3.4
+// Cuántos metros por detrás de su sitio empieza a llegar, y cuánto se aleja al
+// irse. Desde la cámara de juego solo se ven unos trece metros de aire a
+// CUALQUIER distancia (medido: el borde de arriba cae a 12-13 m de alto de la
+// base hasta noventa metros más allá), así que entrando por arriba y desde atrás
+// asoma por el borde ya en movimiento, y al irse sale por arriba sin esfumarse.
+const ACERCA = 26
+const ALEJA = 70
 // Lo mínimo que la compuerta se queda abierta desde que termina de abrirse.
 const ESPERA = 3
 // Desde dónde baja. Parece poco, y lo es a propósito: la cámara va inclinada
@@ -317,6 +325,247 @@ function baliza (padre, lista, M, x, y, z, fase) {
   lista.push(b)
 }
 
+// Un punto de la proa: media superelipsoide (la parte de delante, z >= 0) con
+// los exponentes por debajo de uno, que la hacen más «caja redondeada» que
+// huevo: así tapa las esquinas del marco sin dejar de ser un morro. `phi` va de
+// abajo (-pi/2) a arriba y `th` del centro (0) al costado (±pi/2).
+function puntoProa (a, b, c, phi, th) {
+  const sp = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e)
+  const cp = Math.max(0, Math.cos(phi))
+  const y = b * sp(Math.sin(phi), 0.4)
+  return [
+    anchoProa(a, y / b) * sp(cp, 0.5) * sp(Math.sin(th), 0.55),
+    y,
+    c * sp(cp, 0.5) * sp(Math.cos(th), 0.55)
+  ]
+}
+
+// El ancho de la góndola según la altura (h de -1 abajo a 1 arriba): estrecha
+// en la quilla y abierta arriba, donde se junta con el casco. Igual de ancha
+// arriba que abajo era una caja (o un bidón) colgada del platillo; así parece
+// que la panza de la nave baja hasta formarla. `a` es el ancho a media altura.
+function anchoProa (a, h) {
+  const k = Math.pow(Math.min(1, Math.max(0, (h + 1) / 2)), 1.4)
+  return a * (0.86 + 0.36 * k)
+}
+
+// La sección de la góndola (la misma curva que el canto de la proa): `u` da la
+// vuelta entera, de la derecha (0) hacia arriba.
+function seccionProa (a, b, u) {
+  const sp = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e)
+  const h = sp(Math.sin(u), 0.4)
+  return [anchoProa(a, h) * sp(Math.cos(u), 0.5), b * h]
+}
+
+// El tubo de la góndola, de z0 a z1, abierto por las dos puntas.
+function tuboProa (a, b, z0, z1, nu = 40) {
+  const pos = []
+  const idx = []
+  const uv = []
+  for (let i = 0; i <= nu; i++) {
+    const [x, y] = seccionProa(a, b, (i / nu) * Math.PI * 2)
+    pos.push(x, y, z0, x, y, z1)
+    uv.push((i / nu) * 6, z0 / 2.4, (i / nu) * 6, z1 / 2.4)
+  }
+  for (let i = 0; i < nu; i++) {
+    const p = i * 2
+    idx.push(p, p + 2, p + 1, p + 1, p + 2, p + 3)
+  }
+  return acabar(pos, idx, uv, b)
+}
+
+// Cierra una pieza de la góndola: normales, UV y la sombra de abajo en el color
+// de cada vértice (de 0,5 en la quilla a 1 arriba, por la altura `y` sobre el
+// centro de la sección, que va de -b a b).
+function acabar (pos, idx, uv, b) {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  const col = []
+  for (let i = 1; i < pos.length; i += 3) {
+    const k = Math.min(1, Math.max(0, (pos[i] / b + 1) / 2))
+    const s = 0.5 + 0.5 * k * k * (3 - 2 * k)
+    col.push(s, s, s)
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
+
+// Un cordón que rodea la sección: las juntas de la góndola.
+function aroProa (a, b, r) {
+  const puntos = []
+  for (let i = 0; i < 40; i++) {
+    const [x, y] = seccionProa(a, b, (i / 40) * Math.PI * 2)
+    puntos.push(new THREE.Vector3(x, y, 0))
+  }
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(puntos, true), 60, r, 5, true)
+}
+
+// Un trozo de la superelipsoide entre dos ángulos `th` (0 = delante, pi =
+// detrás): la cola de la góndola es la mitad de atrás.
+function cascaProa (a, b, c, th0, th1, nu = 16, nv = 18) {
+  const pos = []
+  const idx = []
+  const uv = []
+  for (let j = 0; j <= nv; j++) {
+    const phi = -Math.PI / 2 + Math.PI * j / nv
+    for (let i = 0; i <= nu; i++) {
+      pos.push(...puntoProa(a, b, c, phi, th0 + (th1 - th0) * (i / nu)))
+      uv.push((i / nu) * 3, (j / nv) * 1.5)
+    }
+  }
+  for (let j = 0; j < nv; j++) {
+    for (let i = 0; i < nu; i++) {
+      const p = j * (nu + 1) + i
+      const q = p + nu + 1
+      idx.push(p, p + 1, q, p + 1, q + 1, q)
+    }
+  }
+  return acabar(pos, idx, uv, b)
+}
+
+// Una de las dos mitades de la proa, con el canto de fuera sobre el eje de su
+// bisagra (x = 0 de la pieza): así basta girarla en y para abrirla.
+function petalo (a, b, c, lado, nu = 10, nv = 18) {
+  const pos = []
+  const idx = []
+  const uv = []
+  for (let j = 0; j <= nv; j++) {
+    const phi = -Math.PI / 2 + Math.PI * j / nv
+    for (let i = 0; i <= nu; i++) {
+      const [x, y, z] = puntoProa(a, b, c, phi, lado * (Math.PI / 2) * (i / nu))
+      pos.push(x - lado * a, y, z)
+      uv.push((i / nu) * 1.5, (j / nv) * 1.5)
+    }
+  }
+  for (let j = 0; j < nv; j++) {
+    for (let i = 0; i < nu; i++) {
+      const p = j * (nu + 1) + i
+      const q = p + nu + 1
+      if (lado > 0) idx.push(p, p + 1, q, p + 1, q + 1, q)
+      else idx.push(p, q, p + 1, p + 1, q, q + 1)
+    }
+  }
+  return acabar(pos, idx, uv, b)
+}
+
+// Chapas de casco, en gris claro (el tono lo pone el color del material, el de
+// cada nave): placas a matajunta de tonos algo distintos, juntas oscuras,
+// remaches y alguna rejilla. Sin azar: sale igual cada vez.
+function texturaChapas () {
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const x = c.getContext('2d')
+  x.fillStyle = '#c9cdd2'
+  x.fillRect(0, 0, 256, 256)
+  const ruido = (i, j) => { const s = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return s - Math.floor(s) }
+  for (let j = 0; j < 4; j++) {
+    const desfase = (j % 2) * 48
+    for (let i = -1; i < 3; i++) {
+      const tono = 188 + Math.round((ruido(i, j) - 0.5) * 34)
+      x.fillStyle = `rgb(${tono},${tono + 3},${tono + 7})`
+      x.fillRect(i * 96 + desfase + 2, j * 64 + 2, 92, 60)
+    }
+  }
+  x.fillStyle = '#4a4f56'
+  for (let j = 0; j <= 4; j++) x.fillRect(0, j * 64 - 1, 256, 3)
+  for (let j = 0; j < 4; j++) {
+    const desfase = (j % 2) * 48
+    for (let i = -1; i < 4; i++) x.fillRect(i * 96 + desfase - 1, j * 64, 3, 64)
+  }
+  x.fillStyle = 'rgba(60,64,70,0.8)'
+  for (let j = 0; j < 4; j++) {
+    for (let k = 0; k < 16; k++) {
+      x.beginPath(); x.arc(k * 16 + 8, j * 64 + 7, 1.6, 0, Math.PI * 2); x.fill()
+    }
+  }
+  // Dos rejillas: lo que hace que se lea como máquina y no como cerámica.
+  for (const [gx, gy] of [[30, 150], [170, 30]]) {
+    x.fillStyle = '#5d636b'
+    x.fillRect(gx, gy, 44, 22)
+    x.fillStyle = '#2c3036'
+    for (let k = 0; k < 6; k++) x.fillRect(gx + 4 + k * 7, gy + 4, 3, 14)
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+}
+
+// El chorro de una tobera: un cono abierto con la punta arriba (en la boca) y
+// la base un metro más abajo, que se apaga hacia abajo con el alfa de cada
+// vértice. Con un cono de un solo color se veía un embudo de cristal macizo.
+function conoDegradado () {
+  const g = new THREE.CylinderGeometry(0.5, 1.3, 1, 16, 4, true)
+  g.translate(0, -0.5, 0)
+  const n = g.attributes.position.count
+  const col = new Float32Array(n * 4)
+  for (let i = 0; i < n; i++) {
+    const y = g.attributes.position.getY(i)    // 0 en la boca, -1 abajo
+    col.set([1, 1, 1, Math.pow(1 + y, 1.6)], i * 4)
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 4))
+  return g
+}
+
+// El tono medio de un casco de Meshy, sacado de su textura: así la góndola es
+// de la misma «chapa» que la nave que la lleva y no una pieza de otro color. Se
+// mide una vez por casco (se guarda en el propio casco); `null` si no trae
+// textura o aún no está lista, y entonces vale el color de la flota.
+const lienzoTono = typeof document !== 'undefined' ? document.createElement('canvas') : null
+function tonoDe (casco) {
+  if (casco.userData.tono !== undefined) return casco.userData.tono
+  let img = null
+  casco.traverse(o => { if (!img && o.isMesh && o.material?.map?.image) img = o.material.map.image })
+  if (!img || !lienzoTono || !(img.width > 0)) return null
+  lienzoTono.width = lienzoTono.height = 16
+  const x = lienzoTono.getContext('2d', { willReadFrequently: true })
+  try {
+    x.drawImage(img, 0, 0, 16, 16)
+    const d = x.getImageData(0, 0, 16, 16).data
+    let r = 0, g = 0, b = 0, n = 0
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) continue
+      r += d[i]; g += d[i + 1]; b += d[i + 2]; n++
+    }
+    if (!n) return (casco.userData.tono = null)
+    // Un poco más claro que la media: la textura ya trae sus sombras pintadas y
+    // la góndola las pone por su cuenta.
+    const c = new THREE.Color().setRGB(r / n / 255 * 1.15, g / n / 255 * 1.15, b / n / 255 * 1.15, THREE.SRGBColorSpace)
+    return (casco.userData.tono = c)
+  } catch (e) {
+    return (casco.userData.tono = null)
+  }
+}
+
+// Un aro difuminado en un lienzo: el polvo que levanta el chorro (de `dentro` a
+// `fuera` del radio es lo opaco) o, con los dos a cero, una mancha de luz.
+function texturaAro ([r, g, b], dentro, fuera) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const x = c.getContext('2d')
+  const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64)
+  const col = a => `rgba(${r},${g},${b},${a})`
+  if (fuera > 0) {
+    gr.addColorStop(0, col(0))
+    gr.addColorStop(dentro, col(0.05))
+    gr.addColorStop(fuera, col(0.85))
+    gr.addColorStop(1, col(0))
+  } else {
+    gr.addColorStop(0, col(1))
+    gr.addColorStop(0.5, col(0.45))
+    gr.addColorStop(1, col(0))
+  }
+  x.fillStyle = gr
+  x.fillRect(0, 0, 128, 128)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
 // `alFase` avisa de cada tramo de la secuencia: bajando, posada, rampa,
 // subiendo. Se pasa desde fuera en vez de que la nave llame al sonido ella
 // misma, porque una entidad que solo sabe de geometría y de tiempos es la que se
@@ -412,6 +661,9 @@ export function createDropship (alFase) {
     group.add(pie)
     patas.push({ pata, pie, x: 0, z: 0, techo: SUELO })
   }
+  // Dos toberas en la panza, a los lados (por fuera de la góndola, que desde la
+  // cámara las tapaba); su altura se mide igual que la de las patas.
+  const toberasEn = [{ x: -2.5, y: SUELO, z: 0 }, { x: 2.5, y: SUELO, z: 0 }]
   const rayoPata = new THREE.Raycaster()
   const _origenPata = new THREE.Vector3()
   const _arriba = new THREE.Vector3(0, 1, 0)
@@ -450,12 +702,31 @@ export function createDropship (alFase) {
         p.techo = SUELO
       }
     })
+    toberasEn.forEach((tb, i) => {
+      const sx = i ? 1 : -1
+      tb.y = SUELO
+      for (const k of [0.84, 0.74, 0.62, 0.5]) {
+        const x = cx + sx * rx * k
+        const z = cz - rz * 0.1
+        rayoPata.set(group.localToWorld(_origenPata.set(x, -5, z)), _arriba)
+        const golpe = rayoPata.intersectObject(casco, true).find(h => h.object.isMesh)
+        if (!golpe) continue
+        const y = group.worldToLocal(golpe.point.clone()).y
+        if (y < 0.8 || y > 6) continue
+        tb.x = x; tb.z = z; tb.y = y - 0.12
+        return
+      }
+      tb.x = cx + sx * 2.5; tb.z = cz - 0.5
+    })
   }
 
-  // k = 0 recogidas contra la panza, k = 1 apoyadas en el suelo.
+  // k = 0 recogidas contra la panza, k = 1 apoyadas en el suelo. Si la nave se
+  // hunde sobre ellas al posarse (y < 0), se acortan lo mismo: el pie no se
+  // mete en el asfalto, es el cuerpo el que baja.
   function desplegarPatas (k) {
+    const hundida = Math.max(0, -group.position.y)
     for (const p of patas) {
-      const largo = Math.max(0.05, p.techo * k)
+      const largo = Math.max(0.05, (p.techo - hundida) * k)
       p.pata.scale.y = largo
       p.pata.position.set(p.x, p.techo - largo / 2, p.z)
       p.pie.position.set(p.x, p.techo - largo + 0.13, p.z)
@@ -463,105 +734,235 @@ export function createDropship (alFase) {
     }
   }
 
-  // --- compuerta -----------------------------------------------------------
-  // La bodega sobresale del casco. Metida dentro, la puerta quedaba por detrás
-  // de la propia panza y no se veía nada: hace falta una cara plana por delante
-  // donde montar el hueco y la bisagra.
+  // --- bodega: una góndola bajo el morro --------------------------------------
+  // La bodega sobresale del casco: metida dentro, la puerta quedaba por detrás
+  // de la propia panza y no se veía nada. Antes era una caja de cuatro piezas
+  // atornillada delante; desde el 21/12 es una GÓNDOLA, un tubo de sección
+  // redondeada con la cola afinada que se mete bajo el casco, del color de la
+  // nave: la misma bodega, pero con forma de algo que vuela. Por delante la
+  // cierra un mamparo con el hueco justo para un huésped de 1,8, y delante del
+  // mamparo, la rampa recogida y la proa (más abajo).
   //
-  // El marco va en cuatro piezas, no en una caja maciza: con la caja entera el
-  // frente tapaba la bodega y la compuerta abierta daba a una pared lisa.
-  // El hueco mide 2,15 de alto: lo justo para un huésped de 1,8 y ni un palmo
-  // más. Con el dintel a 4,5 la bahía asomaba por encima de los cascos planos y
-  // parecía un contenedor atornillado delante de la nave.
-  // La bodega vuelve a su ancho de siempre.
-  //
-  // Estirarla a lo ancho de la carretera arreglaba el problema de verdad —los
-  // carriles de los extremos caían fuera de la plancha— pero a costa de una nave
-  // que parecía un hangar. La nave se queda estrecha y son los huéspedes los que
-  // se adaptan: salen por el CENTRO de la rampa, como se sale de una nave, y se
-  // reparten a sus carriles al pisar el asfalto.
-  const MARCO = [
-    [-3.85, 2.4, 0.7, 3.3],   // jamba izquierda
-    [3.85, 2.4, 0.7, 3.3],    // jamba derecha
-    [0, 3.85, 8.4, 0.7],      // dintel
-    [0, 1.05, 8.4, 0.6]       // umbral, justo por debajo de la bisagra
-  ]
-  for (const [mx, my, mw, mh] of MARCO) {
-    const pieza = new THREE.Mesh(new THREE.BoxGeometry(mw, mh, 1.9), GRIS)
-    pieza.position.set(mx, my, 4.8)
-    pieza.castShadow = true
-    group.add(pieza)
+  // La nave es estrecha y son los huéspedes los que se adaptan: salen por el
+  // CENTRO de la rampa, como se sale de una nave, y se reparten a sus carriles al
+  // pisar el asfalto.
+  const A_PROA = 4.4
+  const B_PROA = 1.75
+  const C_PROA = 1.35
+  const Y_PROA = 2.45
+  const Z_PROA = 5.88
+  const Z_COLA = 3.1
+  // Casi sin metal: sin reflejos alrededor, el metal sale negro (la primera
+  // góndola, con 0,35, era un bulto oscuro más llamativo que la nave entera).
+  // Lisa y de un solo tono parecía una bañera colgada del platillo: lleva
+  // chapas (`texturaChapas`) y se oscurece hacia abajo con el color de cada
+  // vértice, como si la panza de la nave le diera sombra.
+  const PIEL = new THREE.MeshStandardMaterial({
+    color: 0x5a6572, map: texturaChapas(), vertexColors: true,
+    roughness: 0.55, metalness: 0.08, side: THREE.DoubleSide
+  })
+  const gondola = new THREE.Mesh(tuboProa(A_PROA, B_PROA, Z_COLA, Z_PROA), PIEL)
+  gondola.position.y = Y_PROA
+  gondola.castShadow = true
+  group.add(gondola)
+  const cola = new THREE.Mesh(cascaProa(A_PROA, B_PROA, 1.2, Math.PI / 2, Math.PI * 1.5), PIEL)
+  cola.position.set(0, Y_PROA, Z_COLA)
+  cola.castShadow = true
+  group.add(cola)
+  // Dos juntas oscuras alrededor: sin ellas el tubo era una pastilla de jabón.
+  // Fundidas en una malla, como el resto de piezas sueltas de un mismo material
+  // (luces, listones): cada malla es una llamada de dibujado más por nave.
+  const juntas = new THREE.Mesh(mergeGeometries([3.9, 5.0].map(zj =>
+    aroProa(A_PROA + 0.02, B_PROA + 0.02, 0.06).translate(0, 0, zj))), GRIS_OSCURO)
+  juntas.position.y = Y_PROA
+  group.add(juntas)
+  // Una franja de luz por cada costado, del color de la nave, como las balizas
+  // del casco: ata la góndola a la nave en vez de parecer una pieza aparte.
+  const franjas = new THREE.Mesh(mergeGeometries([-1, 1].map(sx =>
+    new THREE.BoxGeometry(0.12, 0.16, 2.3)
+      .translate(sx * (anchoProa(A_PROA, 0.25 / B_PROA) - 0.02), Y_PROA + 0.25, 4.45))), LUZ_RAMPA)
+  group.add(franjas)
+  // El mamparo de delante, con el hueco de la puerta (7 × 2,15, del piso al
+  // techo de la bodega).
+  const silueta = new THREE.Shape()
+  for (let i = 0; i <= 48; i++) {
+    const [x, y] = seccionProa(A_PROA - 0.05, B_PROA - 0.05, (i / 48) * Math.PI * 2)
+    i ? silueta.lineTo(x, y) : silueta.moveTo(x, y)
   }
+  const hueco = new THREE.Path()
+  hueco.moveTo(-3.5, 1.35 - Y_PROA); hueco.lineTo(-3.5, 3.5 - Y_PROA)
+  hueco.lineTo(3.5, 3.5 - Y_PROA); hueco.lineTo(3.5, 1.35 - Y_PROA); hueco.lineTo(-3.5, 1.35 - Y_PROA)
+  silueta.holes.push(hueco)
+  const mamparo = new THREE.Mesh(new THREE.ShapeGeometry(silueta, 6), GRIS)
+  mamparo.position.set(0, Y_PROA, 5.6)
+  group.add(mamparo)
 
   for (const wx of [-3.5, 3.5]) {
-    const pared = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.15), GRIS_OSCURO)
-    pared.position.set(wx, 2.42, 4.75)
+    const pared = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.15), GRIS_OSCURO)
+    pared.position.set(wx, 2.42, 4.65)
     pared.rotation.y = wx < 0 ? Math.PI / 2 : -Math.PI / 2
     group.add(pared)
   }
-  const techo = new THREE.Mesh(new THREE.PlaneGeometry(7, 2.1), GRIS_OSCURO)
-  techo.position.set(0, 3.5, 4.75)
+  const techo = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.9), GRIS_OSCURO)
+  techo.position.set(0, 3.5, 4.65)
   techo.rotation.x = Math.PI / 2
   group.add(techo)
-  // El SUELO de la bodega es lo que brilla, no el fondo. La cámara mira desde
-  // arriba: por un hueco de dos metros de fondo lo que se ve es el piso, y una
-  // pared del fondo iluminada no llegaba a asomar por el hueco.
-  const piso = new THREE.Mesh(new THREE.PlaneGeometry(7, 2.1), INTERIOR)
-  piso.position.set(0, 1.38, 4.75)
+  // El SUELO de la bodega es lo que brilla, no el fondo: la cámara mira desde
+  // arriba y por un hueco de dos metros de fondo lo que se ve es el piso.
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.9), INTERIOR)
+  piso.position.set(0, 1.38, 4.65)
   piso.rotation.x = -Math.PI / 2
   group.add(piso)
   const fondo = new THREE.Mesh(new THREE.PlaneGeometry(7, 2.15), INTERIOR)
   fondo.position.set(0, 2.42, 3.7)
   group.add(fondo)
 
-  // La rampa gira sobre su bisagra, no sobre su centro: por eso cuelga de un
-  // grupo colocado en el borde de la bodega y la plancha va desplazada dentro.
+  // --- rampa en dos tramos -------------------------------------------------
+  // Antes era una plancha de cinco metros que, cerrada, se quedaba DE PIE
+  // delante de la nave: subía hasta 6,5 m, más alta que el hueco, y era la
+  // «puerta pegada» que se veía siempre. Ahora es como la de un avión de carga:
+  // un tramo de 2,7 que cerrado cabe en el marco y una UÑA de 2,2 doblada
+  // encima, que al bajar se despliega por encima del canto como la hoja de un
+  // libro y acaba en línea con el tramo. Juntos miden lo mismo que antes.
+  const HB = 1.35               // la bisagra, a la altura del piso de la bodega
+  const L1 = 2.7
+  const L2 = 2.2
+  const LARGO = L1 + L2
   const bisagra = new THREE.Group()
-  bisagra.position.set(0, 1.5, 5.75)
+  bisagra.position.set(0, HB, 5.75)
   group.add(bisagra)
 
-  const LARGO = 5
-  const plancha = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.22, LARGO), GRIS)
-  plancha.position.z = LARGO / 2
+  const plancha = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.22, L1), GRIS)
+  plancha.position.z = L1 / 2
   plancha.castShadow = true
   plancha.receiveShadow = true
   bisagra.add(plancha)
-  for (const rx of [-3.3, 3.3]) {
-    const listón = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.28, LARGO), LUZ_RAMPA)
-    listón.position.set(rx, 0.16, LARGO / 2)
-    bisagra.add(listón)
-  }
+  // El codo va a ras de la cara de arriba: estirada, la uña queda enrasada con
+  // el tramo, y doblada descansa encima de él.
+  const codo = new THREE.Group()
+  codo.position.set(0, 0.11, L1)
+  bisagra.add(codo)
+  const una = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.18, L2), GRIS)
+  una.position.set(0, -0.09, L2 / 2)
+  una.castShadow = true
+  una.receiveShadow = true
+  codo.add(una)
+  bisagra.add(new THREE.Mesh(mergeGeometries([-3.3, 3.3].map(rx =>
+    new THREE.BoxGeometry(0.3, 0.28, L1).translate(rx, 0.16, L1 / 2))), LUZ_RAMPA))
+  codo.add(new THREE.Mesh(mergeGeometries([-3.3, 3.3].map(rx =>
+    new THREE.BoxGeometry(0.3, 0.24, L2).translate(rx, 0.03, L2 / 2))), LUZ_RAMPA))
 
   // Cerrada: de pie, tapando el hueco. Abierta: inclinada justo lo necesario
   // para que la punta toque el asfalto desde la altura de la bisagra.
   const CERRADA = -Math.PI / 2
-  const ABIERTA = Math.asin(bisagra.position.y / LARGO)
-  bisagra.rotation.x = CERRADA
+  const ABIERTA = Math.asin(HB / LARGO)
+
+  // k = 0 recogida, k = 1 apoyada. El tramo baja de una vez; la uña empieza a
+  // desdoblarse cuando el tramo ya ha salido del marco y acaba un poco antes de
+  // que toque el suelo, así entra estirada y en línea. Medido: en ningún momento
+  // la punta de la uña pasa por debajo del asfalto.
+  function ponerRampa (k) {
+    bisagra.rotation.x = CERRADA + (ABIERTA - CERRADA) * easeInOut(k)
+    const ku = Math.min(1, Math.max(0, (k - 0.3) / 0.55))
+    codo.rotation.x = -Math.PI * (1 - easeInOut(ku))
+  }
+  ponerRampa(0)
 
   // Punta de la rampa medida en el mundo: ahí es donde tienen que aparecer los
   // huéspedes, así que la nave se coloca a partir de ese número y no al revés.
   const alcance = bisagra.position.z + Math.cos(ABIERTA) * LARGO
+  // La nave llega de lejos y se va lejos, pero siempre alrededor de este sitio.
+  let zBase = FIELD.entradaZ - alcance
   // A partir de la punta de la rampa, y recolocable: en duelo y arena la nave
   // se posa en el horizonte y hay que moverla sin reconstruirla.
-  const recolocar = () => group.position.setZ(FIELD.entradaZ - alcance)
+  const recolocar = () => { zBase = FIELD.entradaZ - alcance; group.position.setZ(zBase) }
   recolocar()
 
   // La anchura útil de la plancha, para que el huésped sepa por dónde puede
-  // bajar sin salirse. Se mide de la propia pieza en vez de repetir el número.
+  // bajar sin salirse.
   const ANCHO_RAMPA = 7.2
 
   // Cuánto sube la plancha por cada metro que se retrocede desde su punta, y
-  // hasta dónde llega. Los huéspedes aparecen unos metros por detrás de la punta
-  // —dentro de la nave— y salían a ras de suelo, o sea ATRAVESANDO la plancha
-  // desde abajo. Con esto la pisan y bajan por ella, que es lo que tiene que
-  // hacer una rampa.
+  // hasta dónde llega: los huéspedes aparecen unos metros por detrás de la punta
+  // —dentro de la nave— y así la pisan y bajan por ella.
   const RAMPA = {
-    // Desde la punta hacia dentro de la nave, en z de mundo.
     desde: FIELD.spawnZ,
     largo: Math.cos(ABIERTA) * LARGO,
-    alto: bisagra.position.y
+    alto: HB
   }
 
+  // --- proa: dos compuertas de concha ---------------------------------------
+  // Isidro, 21/12: «tienen una puerta grande que no tiene sentido aerodinámico,
+  // me gusta, pero no que siempre vengan con la puerta pegada». En vuelo la
+  // bodega va TAPADA por un morro redondeado partido en dos por el medio, como
+  // las compuertas traseras de un avión de carga (C-17, Il-76): cerrado es una
+  // pieza lisa, con una costura de luz en medio. Al posarse, cada mitad gira
+  // hacia fuera sobre su canto y deja ver la bodega encendida; solo entonces
+  // baja la rampa. Abiertas quedan a los lados del hueco, más allá de x = 4,5,
+  // por fuera de donde bajan los huéspedes (±1,5). Son de la misma piel que la
+  // góndola: la primera prueba, en metal oscuro y más abombada, era un bulto
+  // negro más grande que la bodega.
+  const ABRE_PROA = 1.75
+  const petalos = [1, -1].map(lado => {
+    const eje = new THREE.Group()
+    eje.position.set(lado * A_PROA, Y_PROA, Z_PROA)
+    group.add(eje)
+    const concha = new THREE.Mesh(petalo(A_PROA, B_PROA, C_PROA, lado), PIEL)
+    concha.castShadow = true
+    eje.add(concha)
+    // La costura: un cordón de luz por el canto de dentro. Cerrada la proa, los
+    // dos cordones van juntos y dibujan una raya en medio del morro.
+    const puntos = []
+    for (let j = 0; j <= 16; j++) {
+      const phi = -Math.PI / 2 + Math.PI * j / 16
+      const [x, y, z] = puntoProa(A_PROA, B_PROA, C_PROA, phi, 0)
+      puntos.push(new THREE.Vector3(x - lado * A_PROA - lado * 0.05, y, z + 0.02))
+    }
+    const piezas = [new THREE.TubeGeometry(new THREE.CatmullRomCurve3(puntos), 24, 0.07, 5)]
+    // Una fila de luces arriba, como las del borde del platillo.
+    for (let k = 0; k < 3; k++) {
+      const th = lado * (0.22 + k * 0.42)
+      const [x, y, z] = puntoProa(A_PROA, B_PROA, C_PROA, 0.62, th)
+      piezas.push(new THREE.BoxGeometry(0.62, 0.2, 0.12)
+        .rotateY(Math.atan2(x, z) * 0.9)
+        .translate(x - lado * A_PROA, y, z + 0.02))
+    }
+    // El tubo trae UV y normales como las cajas, pero no índices iguales: se
+    // pasan todas a sin índice para poder fundirlas.
+    eje.add(new THREE.Mesh(mergeGeometries(piezas.map(g => g.toNonIndexed())), LUZ_RAMPA))
+    return { eje, lado }
+  })
+  function ponerProa (k) {
+    for (const p of petalos) p.eje.rotation.y = p.lado * ABRE_PROA * easeInOut(k)
+  }
+
+  // --- toberas ---------------------------------------------------------------
+  // Lo que sostiene a la nave en el aire. Sin ellas bajaba como colgada de un
+  // hilo; con ellas se ve que FRENA: el chorro se alarga al echar el morro
+  // arriba para parar y al posarse se queda en un rescoldo.
+  const PENACHO = new THREE.MeshBasicMaterial({
+    color: 0x6fe39a, vertexColors: true, transparent: true, opacity: 0.5,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  })
+  const penachoGeo = conoDegradado()
+  const BOQUILLA = brillo(0x6fe39a)
+  const toberas = [0, 1].map(() => {
+    const g = new THREE.Group()
+    const chorro = new THREE.Mesh(penachoGeo, PENACHO)
+    chorro.renderOrder = 3
+    g.add(chorro)
+    const boca = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.3, 14), GRIS_OSCURO)
+    g.add(boca)
+    const fuego = new THREE.Mesh(new THREE.CircleGeometry(0.5, 14), BOQUILLA)
+    fuego.rotation.x = Math.PI / 2
+    fuego.position.y = -0.16
+    g.add(fuego)
+    group.add(g)
+    return { g, chorro }
+  })
+  let empuje = 0
+
+  // --- polvo y luz en el suelo -----------------------------------------------
   // Polvo del aterrizaje: un anillo que se abre y se apaga.
   const polvo = new THREE.Mesh(
     new THREE.RingGeometry(1, 1.35, 24),
@@ -571,22 +972,50 @@ export function createDropship (alFase) {
   polvo.position.y = 0.05
   group.add(polvo)
   let tPolvo = -1
+  // El soplo de las toberas contra el suelo, que crece según baja. Va FUERA de
+  // la nave (se cuelga de su mismo padre al primer fotograma): la nave cabecea,
+  // y colgado de ella el polvo se inclinaba con el morro.
+  const soplo = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.MeshBasicMaterial({
+      map: texturaAro([232, 211, 166], 0.42, 0.72), transparent: true, opacity: 0, depthWrite: false
+    })
+  )
+  soplo.rotation.x = -Math.PI / 2
+  soplo.visible = false
+  // La bodega alumbra el asfalto de delante al abrirse.
+  const charco = new THREE.Mesh(
+    new THREE.PlaneGeometry(9, 7),
+    new THREE.MeshBasicMaterial({
+      map: texturaAro([255, 255, 255], 0, 0), color: 0x6fe39a, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    })
+  )
+  charco.rotation.x = -Math.PI / 2
+  charco.position.set(0, 0.04, 9.6)
+  group.add(charco)
+
+  // El cabeceo se lleva sobre el propio eje de la nave (guiñada, luego cabeceo):
+  // al irse, ya girada hacia el fondo, «morro abajo» tiene que seguir siendo su
+  // morro.
+  group.rotation.order = 'YXZ'
 
   let estado = 'oculta'
-  // De qué altura y con qué giro empieza la bajada. Normalmente 13 y 0, pero si
-  // la anterior sigue en pantalla se sigue desde donde esté (ver `llegar`).
   // Desde dónde entra en ESTA misión: trece, salvo donde la cámara va más baja y se
   // ve más cielo (Río), que desde trece aparecería de golpe en mitad de la pantalla.
   let altura = ALTURA
+  // De dónde y con qué giro empieza la bajada. Normalmente desde atrás y arriba,
+  // pero si la anterior sigue en pantalla se sigue desde donde esté (ver `llegar`).
   let alturaDesde = ALTURA
+  let zDesde = -ACERCA
   let giroDesde = 0
+  let ladoSalida = 1
   let t = 0
   let despedida = false      // ya han salido todos: se irá en cuanto pueda
 
   function vestir (i) {
     casco.visible = false
-    // Los cascos que llegaron con la nave en el aire se ponen ahora, que está
-    // escondida.
+    // Los cascos que llegaron con la nave en el aire se ponen ahora.
     if (pendientes[i]) {
       cascos[i].visible = false
       cascos[i] = pendientes[i]
@@ -595,25 +1024,43 @@ export function createDropship (alFase) {
     casco = cascos[i]
     casco.visible = true
     const luz = FLOTA[i].luz
-    LUZ_RAMPA.color.setHex(luz)
-    LUZ_RAMPA.emissive.setHex(luz)
-    INTERIOR.color.setHex(luz)
-    INTERIOR.emissive.setHex(luz)
+    for (const m of [LUZ_RAMPA, INTERIOR, BOQUILLA]) { m.color.setHex(luz); m.emissive.setHex(luz) }
+    PENACHO.color.setHex(luz)
+    PIEL.color.setHex(FLOTA[i].casco)
+    const medio = tonoDe(casco)
+    if (medio) PIEL.color.lerp(medio, 0.5)
+    charco.material.color.setHex(luz)
     ajustarPatas()
     desplegarPatas(1)
   }
   vestir(0)
 
+  // Las toberas, colgadas de la panza del casco que toque (la miden las patas).
+  function ponerToberas () {
+    toberas.forEach((tb, i) => {
+      const p = toberasEn[i]
+      tb.g.position.set(p.x, p.y, p.z)
+      tb.g.visible = empuje > 0.01
+    })
+  }
+
+  function luces (kProa) {
+    // Las luces de la bodega se encienden al abrir, con un parpadeo de tubo
+    // que arranca: cerrada no se ve, y encendida en vuelo sería luz por nada.
+    const parpadeo = kProa < 0.55 ? (Math.sin(t * 61) > -0.2 ? 1 : 0.25) : 1
+    INTERIOR.emissiveIntensity = 0.45 * Math.min(1, kProa * 1.4) * parpadeo
+  }
+
   return {
     group,
     recolocar,
     ponerAltura (n) { altura = n ?? ALTURA },
-    // A qué altura está la plancha en un punto de la carretera. Cero fuera de
-    // ella, así que se puede llamar siempre sin preguntar nada.
     // Media anchura por la que se puede bajar, con un margen para no pisar el
     // borde. La usan los huéspedes para saber cuánto pueden abrirse al salir.
     get medioAnchoRampa () { return ANCHO_RAMPA / 2 - 0.9 },
 
+    // A qué altura está la plancha en un punto de la carretera. Cero fuera de
+    // ella, así que se puede llamar siempre sin preguntar nada.
     alturaRampa (z) {
       if (estado !== 'rampa' && estado !== 'abierta') return 0
       const dentro = RAMPA.desde - z
@@ -629,28 +1076,26 @@ export function createDropship (alFase) {
     llegar (n = 1, jefe = false) {
       if (estado === 'bajando' || estado === 'rampa' || estado === 'abierta') return
       vestir(jefe ? FLOTA.length - 1 : (n - 1) % (FLOTA.length - 1))
+      // Si la nave anterior todavía está en pantalla —cerrando o yéndose,
+      // porque el director pisa una oleada con la siguiente— NO se la coloca de
+      // golpe en el punto de partida: eso era el tirón que veía Isidro («las
+      // naves a veces cuando bajan se colocan de frente de golpe»). Se sigue
+      // desde donde esté, y el giro y la distancia se deshacen durante la bajada.
+      const enPantalla = group.visible && estado !== 'oculta'
+      alturaDesde = enPantalla ? Math.max(2, group.position.y) : altura
+      zDesde = enPantalla ? group.position.z - zBase : -ACERCA
+      // Por el camino corto: un giro de 4 radianes es -2,28, no 4.
+      giroDesde = enPantalla ? Math.atan2(Math.sin(group.rotation.y), Math.cos(group.rotation.y)) : 0
       estado = 'bajando'
       alFase?.('bajando')
       t = 0
       despedida = false
-      // Si la nave anterior todavía está en pantalla —subiendo o cerrando,
-      // porque el director pisa una oleada con la siguiente— NO se la endereza ni
-      // se la teletransporta arriba. Eso era el tirón que veía Isidro: «las naves
-      // a veces cuando bajan se colocan de frente de golpe», «dan el tirón
-      // algunas, no todas». Al despegar la nave se va girando
-      // (`rotation.y += dt * 0.35`) y subiendo hasta 13; poniendo de golpe el giro
-      // a cero y la altura a 13 se veían las dos cosas saltar en un fotograma.
-      //
-      // Ahora se sigue desde donde esté: baja desde su altura y el giro se
-      // deshace poco a poco durante la bajada.
-      const enPantalla = group.visible && estado !== 'oculta'
-      alturaDesde = enPantalla ? Math.max(2, group.position.y) : altura
-      // Por el camino corto: un giro de 4 radianes es -2,28, no 4.
-      giroDesde = enPantalla ? Math.atan2(Math.sin(group.rotation.y), Math.cos(group.rotation.y)) : 0
       group.visible = true
-      group.position.y = alturaDesde
+      group.position.set(group.position.x, alturaDesde, zBase + zDesde)
       group.rotation.set(0, giroDesde, 0)
-      bisagra.rotation.x = CERRADA
+      ponerRampa(0)
+      ponerProa(0)
+      luces(0)
       desplegarPatas(0)
     },
 
@@ -669,75 +1114,152 @@ export function createDropship (alFase) {
       t = 0
       despedida = false
       group.visible = false
-      bisagra.rotation.x = CERRADA
+      group.position.setZ(zBase)
+      group.rotation.set(0, 0, 0)
+      ponerRampa(0)
+      ponerProa(0)
+      luces(0)
+      empuje = 0
       polvo.material.opacity = 0
       tPolvo = -1
+      soplo.visible = false
+      charco.material.opacity = 0
     },
 
     update (dt) {
       if (estado === 'oculta') return
       t += dt
+      // El polvo del soplo cuelga del mismo padre que la nave, no de ella.
+      if (soplo.parent !== group.parent && group.parent) group.parent.add(soplo)
 
       switch (estado) {
         case 'bajando': {
-          group.position.y = alturaDesde * (1 - easeOut(Math.min(1, t / T_BAJADA)))
-          // La compuerta se abre DURANTE la bajada, no después de posarse.
-          // Esperar a tocar suelo para empezar a abrir dejaba a la nave un
-          // segundo largo ahí plantada y cerrada, sin que pasara nada; y una
-          // nave de desembarco de verdad llega con la panza ya abierta.
-          // Arranca a la mitad del descenso y termina justo al posarse.
-          const abre = Math.max(0, (t / T_BAJADA - 0.45) / 0.55)
-          bisagra.rotation.x = CERRADA + (ABIERTA - CERRADA) * easeInOut(Math.min(1, abre))
-          // Las patas salen en la segunda mitad de la bajada y tocan el suelo al posarse.
-          desplegarPatas(easeInOut(Math.min(1, Math.max(0, (t / T_BAJADA - 0.4) / 0.55))))
-          // Un balanceo que se va calmando: una nave que baja recta como un
-          // ascensor parece un decorado bajando por un raíl.
-          const resto = Math.max(0, 1 - t / T_BAJADA)
-          group.rotation.z = Math.sin(t * 3.1) * 0.05 * resto
-          group.rotation.x = Math.sin(t * 2.3 + 1) * 0.035 * resto
-          // Y el giro que traía de la oleada anterior se va soltando, en vez de
-          // desaparecer de un fotograma a otro al tocar suelo.
-          if (giroDesde) group.rotation.y = giroDesde * (1 - easeInOut(Math.min(1, t / T_BAJADA)))
+          // Tres tiempos, como baja de verdad algo que vuela:
+          // 1) llega desde el fondo y desde arriba en diagonal, frenando, con el
+          //    morro levantado para parar (el «flare» de un helicóptero);
+          // 2) se queda un instante quieta a dos metros, nivelada;
+          // 3) se posa despacio con las patas ya fuera.
+          // Antes bajaba en vertical como un ascensor, ya con la puerta abierta.
+          const s = Math.min(1, t / T_BAJADA)
+          const llega = Math.min(1, s / 0.72)
+          const HOVER = 2.2
+          if (s < 0.72) group.position.y = HOVER + (alturaDesde - HOVER) * (1 - easeOut(llega))
+          else group.position.y = HOVER * (1 - easeInOut((s - 0.72) / 0.28))
+          group.position.z = zBase + zDesde * (1 - easeOut(Math.min(1, s / 0.75)))
+          // Cabeceo: morro un poco abajo mientras avanza, arriba al frenar y
+          // nivelada antes de tocar el suelo.
+          const frena = Math.sin(Math.PI * Math.min(1, s / 0.78))
+          group.rotation.x = 0.05 * Math.max(0, 1 - s / 0.15) - 0.16 * frena * (zDesde <= 0 ? 1 : -1)
+          // Un balanceo que se va calmando.
+          const resto = Math.max(0, 1 - s)
+          group.rotation.z = Math.sin(t * 3.1) * 0.045 * resto
+          // Y el giro que traía de la oleada anterior se va soltando.
+          group.rotation.y = giroDesde * (1 - easeInOut(Math.min(1, s / 0.8)))
+          desplegarPatas(easeInOut(Math.min(1, Math.max(0, (s - 0.5) / 0.38))))
+          // El chorro manda más al frenar y al sostenerse cerca del suelo.
+          empuje = 0.55 + 0.45 * frena + (s > 0.72 ? 0.25 : 0)
           if (t >= T_BAJADA) {
             estado = 'rampa'
             // Dos avisos en el mismo instante: el golpe de las patas y el
             // servo de la compuerta, que empieza a abrir acto seguido.
             alFase?.('posada')
             alFase?.('rampa')
-            t = 0; group.rotation.set(0, 0, 0); tPolvo = 0
+            t = 0
+            group.rotation.set(0, 0, 0)
+            group.position.set(group.position.x, 0, zBase)
+            tPolvo = 0
           }
           break
         }
         case 'rampa': {
-          // La compuerta ya terminó de abrirse durante la bajada. Este tramo se
-          // queda por los TIEMPOS: el director de oleadas avisa con `LLEGADA` de
-          // antelación y esa cuenta incluye este segundo. Quitarlo adelantaría
-          // la salida de todas las oleadas de todos los niveles.
-          bisagra.rotation.x = ABIERTA
-          if (t >= T_RAMPA) { estado = 'abierta'; t = 0 }
+          // Este tramo dura lo que duraba (T_RAMPA): el director de oleadas
+          // avisa con `LLEGADA` de antelación y esa cuenta lo incluye.
+          // Al tocar suelo la nave se hunde un palmo sobre las patas y rebota.
+          group.position.y = -0.3 * Math.exp(-t * 5) * Math.sin(t * 13)
+          const kProa = Math.min(1, t / 0.45)
+          ponerProa(kProa)
+          luces(kProa)
+          const kRampa = Math.min(1, Math.max(0, (t - 0.15) / 0.8))
+          ponerRampa(kRampa)
+          charco.material.opacity = 0.32 * kRampa
+          empuje = Math.max(0.08, 1 - t * 2.4)
+          if (t >= T_RAMPA) {
+            estado = 'abierta'; t = 0
+            group.position.y = 0
+            ponerRampa(1); ponerProa(1); luces(1)
+          }
           break
         }
         case 'abierta': {
+          empuje = 0.08
           if (despedida && t >= ESPERA) { estado = 'cerrando'; t = 0 }
           break
         }
         case 'cerrando': {
-          const k = Math.min(1, t / T_RAMPA)
-          bisagra.rotation.x = ABIERTA + (CERRADA - ABIERTA) * easeInOut(k)
-          if (k >= 1) { estado = 'subiendo'; alFase?.('subiendo'); t = 0 }
+          // Primero sube la rampa y, cuando ya ha pasado el marco, se cierra la
+          // proa encima.
+          const kRampa = 1 - Math.min(1, t / 0.7)
+          ponerRampa(kRampa)
+          charco.material.opacity = 0.32 * kRampa
+          const kProa = 1 - Math.min(1, Math.max(0, (t - 0.55) / 0.45))
+          ponerProa(kProa)
+          luces(kProa)
+          empuje = 0.08 + 0.5 * Math.max(0, (t - 0.6) / 0.4)
+          if (t >= T_RAMPA) {
+            estado = 'subiendo'; alFase?.('subiendo'); t = 0
+            ladoSalida = Math.random() < 0.5 ? -1 : 1
+          }
           break
         }
         case 'subiendo': {
-          group.position.y = altura * easeInOut(Math.min(1, t / T_SUBIDA))
-          // Se recogen nada más despegar, antes de que la nave empiece a girar.
-          desplegarPatas(1 - Math.min(1, t / (T_SUBIDA * 0.35)))
-          group.rotation.y += dt * 0.35
-          if (t >= T_SUBIDA) { estado = 'oculta'; group.visible = false; group.rotation.set(0, 0, 0) }
+          // Despega en vertical, recoge las patas, da media vuelta mientras
+          // sube y se aleja hacia el fondo acelerando con el morro abajo, hasta
+          // salir por arriba del encuadre. Antes subía girando sobre sí misma
+          // como una peonza.
+          const sube = easeInOut(Math.min(1, t / 1.1))
+          const gira = easeInOut(Math.min(1, Math.max(0, (t - 0.6) / 1.4)))
+          const vete = Math.min(1, Math.max(0, (t - 1.5) / (T_SUBIDA - 1.5)))
+          const acelera = vete * vete
+          group.position.y = 3.2 * sube + (altura + 8 - 3.2) * acelera
+          group.position.z = zBase - ALEJA * acelera
+          group.rotation.y = Math.PI * gira * ladoSalida
+          // Se inclina hacia dentro del giro y luego mete el morro para acelerar.
+          group.rotation.z = 0.14 * Math.sin(Math.PI * gira) * ladoSalida
+          group.rotation.x = 0.2 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 1.3) / 2.1)))
+          desplegarPatas(1 - Math.min(1, Math.max(0, (t - 0.25) / 0.6)))
+          empuje = t < 0.3 ? 0.5 + t * 2 : 1.1 - 0.4 * acelera
+          if (t >= T_SUBIDA) {
+            estado = 'oculta'; group.visible = false; soplo.visible = false
+            group.rotation.set(0, 0, 0); group.position.setZ(zBase); empuje = 0
+          }
           break
         }
       }
 
       if (casco.userData.gira) casco.userData.gira.rotation.z += dt * 0.6
+
+      // Las toberas: largo y brillo según el empuje, con su temblor.
+      ponerToberas()
+      const ahora = t + performance.now() * 0.001
+      toberas.forEach((tb, i) => {
+        const tiembla = 1 + 0.08 * Math.sin(ahora * 38 + i * 2.1) + 0.05 * Math.sin(ahora * 23 + i)
+        const ancho = 1 + 0.5 * empuje
+        tb.chorro.scale.set(ancho, (0.8 + 4.4 * empuje) * tiembla, ancho)
+      })
+      PENACHO.opacity = Math.min(0.9, 0.2 + 0.6 * empuje)
+      BOQUILLA.emissiveIntensity = 0.6 + 2.2 * empuje
+
+      // El soplo contra el suelo: se nota a partir de ocho metros y crece al
+      // acercarse.
+      const alto = Math.max(0, group.position.y)
+      const cerca = Math.max(0, 1 - alto / 8) * Math.min(1, empuje)
+      soplo.visible = group.visible && cerca > 0.01
+      if (soplo.visible) {
+        soplo.position.set(group.position.x, 0.06, group.position.z + 1)
+        soplo.scale.setScalar(5 + 5 * (1 - alto / 8) + 0.4 * Math.sin(ahora * 6))
+        soplo.rotation.z = ahora * 0.8
+        soplo.material.opacity = 0.6 * cerca
+      }
 
       if (tPolvo >= 0) {
         tPolvo += dt
@@ -748,9 +1270,7 @@ export function createDropship (alFase) {
       }
 
       // Las balizas laten desfasadas; con todas a la vez la nave parpadeaba
-      // entera como un semáforo. Solo las del casco encendido: las demás están
-      // ocultas y repasarlas no pinta nada.
-      const ahora = t + performance.now() * 0.001
+      // entera como un semáforo. Solo las del casco encendido.
       for (const b of balizas) {
         if (!b.parent.visible) continue
         b.material.emissiveIntensity = 1.2 + 1.6 * (0.5 + 0.5 * Math.sin(ahora * 3 + b.userData.fase))
