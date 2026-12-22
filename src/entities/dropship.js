@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { cargadorGLTF } from '../gltf.js'
 import { FIELD } from '../config.js'
-import { brilla, apagarEmision } from '../systems/resplandor.js'
+import { brilla, apagarEmision, CAPA_BRILLO } from '../systems/resplandor.js'
 
 // Nave de desembarco. Antes cada oleada aparecía de la nada al fondo de la
 // carretera: los huéspedes se materializaban en el asfalto y no había ninguna
@@ -21,6 +21,9 @@ import { brilla, apagarEmision } from '../systems/resplandor.js'
 // crearlos y destruirlos en cada oleada daría un tirón justo al aterrizar.
 
 const easeOut = t => 1 - Math.pow(1 - t, 3)
+// Un vaivén más tendido que easeInOut: para los giros, que con aquel daban media
+// vuelta de un latigazo.
+const suave = t => 0.5 - 0.5 * Math.cos(Math.PI * t)
 const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
 
 // Tiempo total desde que se avisa hasta que la compuerta queda abierta. El
@@ -299,20 +302,47 @@ function encajarCasco (raiz) {
   return raiz
 }
 
+// El resplandor dibuja solo lo que emite luz, SIN nada que lo tape: el suelo
+// encendido de la bodega se colaba por las compuertas cerradas (la panza volaba
+// verde, como una pecera) y la base alien, por la nave entera cuando le queda
+// delante (Nápoles, Madrid). Cada pieza maciza de la nave lleva una copia negra que
+// solo existe en esa pasada: no se ve, pero tapa.
+const TAPA = new THREE.MeshBasicMaterial({
+  color: 0x000000, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+})
+function tapaElBrillo (malla) {
+  const t = new THREE.Mesh(malla.geometry, TAPA)
+  t.layers.set(CAPA_BRILLO)
+  malla.add(t)
+}
+
 // Las balizas no vienen en el archivo, y son la mitad de la lectura: es lo que
 // dice desde lejos de qué nave se trata y lo que late mientras baja. Se ponen
 // en corona alrededor del casco ya encajado, con su color de flota.
-function balizasEnCorona (casco, lista, M, cuantas = 8) {
+//
+// Cuelgan de la `envoltura`, no del casco: el modelo viene de Meshy y se escala
+// unas seis veces, y colgadas de él se escalaban con él. Hasta el 22/12 eran ocho
+// bolas de tres metros flotando a treinta de alto, fuera del cuadro: en el juego
+// no se habían visto nunca (salieron al filmar la nave de cerca).
+function balizasEnCorona (casco, envoltura, lista, M, cuantas = 10) {
   casco.updateWorldMatrix(true, true)
   const caja = new THREE.Box3().setFromObject(casco)
   const cx = (caja.min.x + caja.max.x) / 2
   const cz = (caja.min.z + caja.max.z) / 2
-  const rx = (caja.max.x - caja.min.x) * 0.46
-  const rz = (caja.max.z - caja.min.z) * 0.46
   const y = caja.min.y + (caja.max.y - caja.min.y) * 0.34
   for (let i = 0; i < cuantas; i++) {
-    const a = (i / cuantas) * Math.PI * 2
-    baliza(casco, lista, M, cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz, i * 0.7)
+    const a = ((i + 0.5) / cuantas) * Math.PI * 2
+    // Un rayo desde fuera hacia el centro: se posan en la chapa, que los cascos
+    // no son redondos (una corona a ojo las dejaba en el aire en la cuña).
+    const dir = new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a))
+    const toca = new THREE.Raycaster(new THREE.Vector3(cx, y, cz).addScaledVector(dir, -20), dir, 0, 20)
+      .intersectObject(casco, true)[0]
+    if (!toca) continue
+    const p = toca.point
+    // Detrás de la góndola no, que no se verían.
+    if (Math.abs(p.x) < 5 && p.z > 1.5) continue
+    const b = baliza(envoltura, lista, M, p.x, p.y, p.z, i * 0.7)
+    b.scale.setScalar(0.75)
   }
 }
 
@@ -323,6 +353,7 @@ function baliza (padre, lista, M, x, y, z, fase) {
   brilla(b)
   padre.add(b)
   lista.push(b)
+  return b
 }
 
 // Un punto de la proa: media superelipsoide (la parte de delante, z >= 0) con
@@ -612,7 +643,10 @@ export function createDropship (alFase) {
       if (!nuevo) return
       const envoltura = new THREE.Group()
       envoltura.add(nuevo)
-      balizasEnCorona(nuevo, balizas, { luz: brillo(FLOTA[i].luz) })
+      const mallas = []
+      nuevo.traverse(o => { if (o.isMesh) mallas.push(o) })
+      mallas.forEach(tapaElBrillo)
+      balizasEnCorona(nuevo, envoltura, balizas, { luz: brillo(FLOTA[i].luz) })
       envoltura.visible = false
       group.add(envoltura)
       // El de cajas se queda en la escena pero apagado: si el modelado diera
@@ -769,6 +803,8 @@ export function createDropship (alFase) {
   cola.position.set(0, Y_PROA, Z_COLA)
   cola.castShadow = true
   group.add(cola)
+  tapaElBrillo(gondola)
+  tapaElBrillo(cola)
   // Dos juntas oscuras alrededor: sin ellas el tubo era una pastilla de jabón.
   // Fundidas en una malla, como el resto de piezas sueltas de un mismo material
   // (luces, listones): cada malla es una llamada de dibujado más por nave.
@@ -796,6 +832,7 @@ export function createDropship (alFase) {
   const mamparo = new THREE.Mesh(new THREE.ShapeGeometry(silueta, 6), GRIS)
   mamparo.position.set(0, Y_PROA, 5.6)
   group.add(mamparo)
+  tapaElBrillo(mamparo)
 
   for (const wx of [-3.5, 3.5]) {
     const pared = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.15), GRIS_OSCURO)
@@ -837,6 +874,7 @@ export function createDropship (alFase) {
   plancha.castShadow = true
   plancha.receiveShadow = true
   bisagra.add(plancha)
+  tapaElBrillo(plancha)
   // El codo va a ras de la cara de arriba: estirada, la uña queda enrasada con
   // el tramo, y doblada descansa encima de él.
   const codo = new THREE.Group()
@@ -847,6 +885,7 @@ export function createDropship (alFase) {
   una.castShadow = true
   una.receiveShadow = true
   codo.add(una)
+  tapaElBrillo(una)
   bisagra.add(new THREE.Mesh(mergeGeometries([-3.3, 3.3].map(rx =>
     new THREE.BoxGeometry(0.3, 0.28, L1).translate(rx, 0.16, L1 / 2))), LUZ_RAMPA))
   codo.add(new THREE.Mesh(mergeGeometries([-3.3, 3.3].map(rx =>
@@ -868,6 +907,12 @@ export function createDropship (alFase) {
   }
   ponerRampa(0)
 
+  // Con la proa cerrada lo de dentro no se ve: ni se dibuja.
+  const bodega = [piso, fondo, techo, bisagra]
+  function ponerBodega (proa) {
+    for (const o of bodega) o.visible = proa > 0
+  }
+
   // Punta de la rampa medida en el mundo: ahí es donde tienen que aparecer los
   // huéspedes, así que la nave se coloca a partir de ese número y no al revés.
   const alcance = bisagra.position.z + Math.cos(ABIERTA) * LARGO
@@ -875,7 +920,54 @@ export function createDropship (alFase) {
   let zBase = FIELD.entradaZ - alcance
   // A partir de la punta de la rampa, y recolocable: en duelo y arena la nave
   // se posa en el horizonte y hay que moverla sin reconstruirla.
-  const recolocar = () => { zBase = FIELD.entradaZ - alcance; group.position.setZ(zBase) }
+  const recolocar = () => { zBase = FIELD.entradaZ - alcance; group.position.setZ(zBase); ruta = null }
+
+  // --- por dónde cabe -------------------------------------------------------
+  // La primera versión venía siempre de 26 m atrás y se iba 70 al fondo, y en
+  // Nápoles y Madrid cruzaba la base alien por el medio (medido: casi un segundo
+  // dentro de ella al irse); en otros mapas detrás hay un monumento de treinta
+  // metros. Ahora, la primera vez que viene en cada partida, mira la rejilla con lo
+  // más alto del pasillo por el que vuela (`world.alturasDelCielo(true)`, que ya
+  // cuenta la base) y escoge lo más lejos que quepa: desde dónde viene (`acerca`), a qué
+  // altura se para antes de bajar en vertical (`espera`), a cuál sube antes de
+  // darse la vuelta (`sale`) y cuánto se aleja (`aleja`). Donde no cabe nada, baja
+  // y sube recta, como hacía antes.
+  let cielo = null
+  let ruta = null
+  function mirarRuta () {
+    const R = cielo?.()
+    if (!R) return { acerca: 10, espera: 5, sale: 6, aleja: 10 }
+    const alto = (x, z0, z1) => {
+      let h = 0
+      const i0 = Math.max(0, Math.floor((-x - R.x0) / R.paso)); const i1 = Math.min(R.nx - 1, Math.floor((x - R.x0) / R.paso))
+      const j0 = Math.max(0, Math.floor((z0 - R.z0) / R.paso)); const j1 = Math.min(R.nz - 1, Math.floor((z1 - R.z0) / R.paso))
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) h = Math.max(h, R.h[j * R.nx + i])
+      return h
+    }
+    // A qué altura tiene que ir la nave en z para no tocar nada: el casco va a 2,6
+    // sobre su origen (y baja un metro por detrás al levantar el morro) y la
+    // góndola, delante, a 0,7. De vuelta la góndola va detrás o de lado: cuenta
+    // toda la nave a su altura. Y para dar la vuelta en su sitio (`sale`), lo que
+    // barren las esquinas de la góndola: ocho metros y medio a la redonda.
+    const pide = z => Math.max(alto(5.5, z - 6.5, z + 5) - 1.6, alto(4, z + 2, z + 7) - 0.2)
+    const pideVuelta = z => alto(6, z - 7, z + 7) - 0.2
+    const techo = altura
+    const r = { acerca: 0, espera: 2.2, sale: Math.min(8, Math.max(3.2, alto(8.5, zBase - 8.5, zBase + 8.5) - 0.2)), aleja: 0 }
+    for (const acerca of [ACERCA, 20, 14, 9, 5]) {
+      let espera = 2.2
+      for (let d = 0.5; d <= Math.min(8, acerca); d += 0.5) espera = Math.max(espera, pide(zBase - d))
+      if (espera > techo * 0.6) continue
+      let cabe = true
+      for (let d = 0.5; d <= acerca && cabe; d += 0.5) cabe = espera + (techo - espera) * (d / acerca) >= pide(zBase - d)
+      if (cabe) { r.acerca = acerca; r.espera = espera; break }
+    }
+    for (const aleja of [ALEJA, 45, 28, 16, 8]) {
+      let cabe = true
+      for (let d = 1; d <= aleja && cabe; d++) cabe = r.sale + (altura + 8 - r.sale) * (d / aleja) >= pideVuelta(zBase - d)
+      if (cabe) { r.aleja = aleja; break }
+    }
+    return r
+  }
   recolocar()
 
   // La anchura útil de la plancha, para que el huésped sepa por dónde puede
@@ -910,6 +1002,7 @@ export function createDropship (alFase) {
     const concha = new THREE.Mesh(petalo(A_PROA, B_PROA, C_PROA, lado), PIEL)
     concha.castShadow = true
     eje.add(concha)
+    tapaElBrillo(concha)
     // La costura: un cordón de luz por el canto de dentro. Cerrada la proa, los
     // dos cordones van juntos y dibujan una raya en medio del morro.
     const puntos = []
@@ -1008,8 +1101,13 @@ export function createDropship (alFase) {
   // pero si la anterior sigue en pantalla se sigue desde donde esté (ver `llegar`).
   let alturaDesde = ALTURA
   let zDesde = -ACERCA
+  let espera = 2.2           // a qué altura se para antes de bajar en vertical
   let giroDesde = 0
   let ladoSalida = 1
+  // Por dónde van la proa y la rampa ahora mismo (0 cerradas), para poder
+  // terminar de cerrarlas en el aire si la siguiente oleada pisa a esta.
+  let kProa = 0
+  let kRampa = 0
   let t = 0
   let despedida = false      // ya han salido todos: se irá en cuanto pueda
 
@@ -1044,6 +1142,16 @@ export function createDropship (alFase) {
     })
   }
 
+  function abrir (proa, rampa) {
+    kProa = proa
+    kRampa = rampa
+    ponerProa(proa)
+    ponerRampa(rampa)
+    ponerBodega(proa)
+    luces(proa)
+    charco.material.opacity = 0.32 * rampa
+  }
+
   function luces (kProa) {
     // Las luces de la bodega se encienden al abrir, con un parpadeo de tubo
     // que arranca: cerrada no se ve, y encendida en vuelo sería luz por nada.
@@ -1054,7 +1162,10 @@ export function createDropship (alFase) {
   return {
     group,
     recolocar,
-    ponerAltura (n) { altura = n ?? ALTURA },
+    ponerAltura (n) { altura = n ?? ALTURA; ruta = null },
+    // `f` devuelve la rejilla con lo más alto de cada sitio, o nada si aún no está.
+    ponerCielo (f) { cielo = f; ruta = null },
+    get ruta () { return ruta },
     // Media anchura por la que se puede bajar, con un margen para no pisar el
     // borde. La usan los huéspedes para saber cuánto pueden abrirse al salir.
     get medioAnchoRampa () { return ANCHO_RAMPA / 2 - 0.9 },
@@ -1075,15 +1186,19 @@ export function createDropship (alFase) {
     // rotando por la flota; la del jefe siempre trae la nodriza.
     llegar (n = 1, jefe = false) {
       if (estado === 'bajando' || estado === 'rampa' || estado === 'abierta') return
-      vestir(jefe ? FLOTA.length - 1 : (n - 1) % (FLOTA.length - 1))
+      ruta ??= mirarRuta()
       // Si la nave anterior todavía está en pantalla —cerrando o yéndose,
       // porque el director pisa una oleada con la siguiente— NO se la coloca de
       // golpe en el punto de partida: eso era el tirón que veía Isidro («las
       // naves a veces cuando bajan se colocan de frente de golpe»). Se sigue
       // desde donde esté, y el giro y la distancia se deshacen durante la bajada.
       const enPantalla = group.visible && estado !== 'oculta'
-      alturaDesde = enPantalla ? Math.max(2, group.position.y) : altura
-      zDesde = enPantalla ? group.position.z - zBase : -ACERCA
+      // Y tampoco se le cambia el casco a la vista: sigue siendo la misma nave que
+      // vuelve. Con el jefe sí, que tiene que venir en la nodriza.
+      if (!enPantalla || jefe || group.position.y > 12) vestir(jefe ? FLOTA.length - 1 : (n - 1) % (FLOTA.length - 1))
+      alturaDesde = enPantalla ? Math.max(0, group.position.y) : altura
+      zDesde = enPantalla ? group.position.z - zBase : -ruta.acerca
+      espera = zDesde > -0.5 && !enPantalla ? 2.2 : ruta.espera
       // Por el camino corto: un giro de 4 radianes es -2,28, no 4.
       giroDesde = enPantalla ? Math.atan2(Math.sin(group.rotation.y), Math.cos(group.rotation.y)) : 0
       estado = 'bajando'
@@ -1093,10 +1208,7 @@ export function createDropship (alFase) {
       group.visible = true
       group.position.set(group.position.x, alturaDesde, zBase + zDesde)
       group.rotation.set(0, giroDesde, 0)
-      ponerRampa(0)
-      ponerProa(0)
-      luces(0)
-      desplegarPatas(0)
+      if (!enPantalla) { abrir(0, 0); desplegarPatas(0) }
     },
 
     // No cierra en el acto: solo anota que ya no queda nadie dentro. Las
@@ -1116,14 +1228,11 @@ export function createDropship (alFase) {
       group.visible = false
       group.position.setZ(zBase)
       group.rotation.set(0, 0, 0)
-      ponerRampa(0)
-      ponerProa(0)
-      luces(0)
+      abrir(0, 0)
       empuje = 0
       polvo.material.opacity = 0
       tPolvo = -1
       soplo.visible = false
-      charco.material.opacity = 0
     },
 
     update (dt) {
@@ -1137,27 +1246,34 @@ export function createDropship (alFase) {
           // Tres tiempos, como baja de verdad algo que vuela:
           // 1) llega desde el fondo y desde arriba en diagonal, frenando, con el
           //    morro levantado para parar (el «flare» de un helicóptero);
-          // 2) se queda un instante quieta a dos metros, nivelada;
+          // 2) se queda un instante quieta encima de su sitio, nivelada: a dos
+          //    metros o, si detrás tiene la base alien, por encima de ella;
           // 3) se posa despacio con las patas ya fuera.
           // Antes bajaba en vertical como un ascensor, ya con la puerta abierta.
           const s = Math.min(1, t / T_BAJADA)
-          const llega = Math.min(1, s / 0.72)
-          const HOVER = 2.2
-          if (s < 0.72) group.position.y = HOVER + (alturaDesde - HOVER) * (1 - easeOut(llega))
-          else group.position.y = HOVER * (1 - easeInOut((s - 0.72) / 0.28))
-          group.position.z = zBase + zDesde * (1 - easeOut(Math.min(1, s / 0.75)))
+          // Cuanto más alto se para, más rato le deja a la bajada. Altura y
+          // distancia van con la misma cuenta: el camino es una recta, la que se
+          // ha comprobado en `mirarRuta`.
+          const F = 0.72 - Math.min(0.24, (espera - 2.2) * 0.055)
+          const queda = 1 - easeOut(Math.min(1, s / F))
+          if (s < F) group.position.y = espera + (alturaDesde - espera) * queda
+          else group.position.y = espera * (1 - easeInOut((s - F) / (1 - F)))
+          group.position.z = zBase + zDesde * queda
+          if (kProa > 0 || kRampa > 0) abrir(Math.max(0, kProa - dt * 3), Math.max(0, kRampa - dt * 4))
           // Cabeceo: morro un poco abajo mientras avanza, arriba al frenar y
           // nivelada antes de tocar el suelo.
-          const frena = Math.sin(Math.PI * Math.min(1, s / 0.78))
-          group.rotation.x = 0.05 * Math.max(0, 1 - s / 0.15) - 0.16 * frena * (zDesde <= 0 ? 1 : -1)
+          const frena = Math.sin(Math.PI * Math.min(1, s / (F + 0.06))) ** 1.5
+          // Si apenas avanza (baja recta), apenas cabecea.
+          const avanza = Math.min(1, Math.abs(zDesde) / 14)
+          group.rotation.x = -0.16 * frena * avanza
           // Un balanceo que se va calmando.
           const resto = Math.max(0, 1 - s)
           group.rotation.z = Math.sin(t * 3.1) * 0.045 * resto
           // Y el giro que traía de la oleada anterior se va soltando.
-          group.rotation.y = giroDesde * (1 - easeInOut(Math.min(1, s / 0.8)))
+          group.rotation.y = giroDesde * (1 - suave(Math.min(1, s / F)))
           desplegarPatas(easeInOut(Math.min(1, Math.max(0, (s - 0.5) / 0.38))))
           // El chorro manda más al frenar y al sostenerse cerca del suelo.
-          empuje = 0.55 + 0.45 * frena + (s > 0.72 ? 0.25 : 0)
+          empuje = 0.55 + 0.35 * frena + 0.35 * Math.min(1, Math.max(0, (s - F + 0.1) / 0.2))
           if (t >= T_BAJADA) {
             estado = 'rampa'
             // Dos avisos en el mismo instante: el golpe de las patas y el
@@ -1176,17 +1292,12 @@ export function createDropship (alFase) {
           // avisa con `LLEGADA` de antelación y esa cuenta lo incluye.
           // Al tocar suelo la nave se hunde un palmo sobre las patas y rebota.
           group.position.y = -0.3 * Math.exp(-t * 5) * Math.sin(t * 13)
-          const kProa = Math.min(1, t / 0.45)
-          ponerProa(kProa)
-          luces(kProa)
-          const kRampa = Math.min(1, Math.max(0, (t - 0.15) / 0.8))
-          ponerRampa(kRampa)
-          charco.material.opacity = 0.32 * kRampa
-          empuje = Math.max(0.08, 1 - t * 2.4)
+          abrir(Math.min(1, t / 0.45), Math.min(1, Math.max(0, (t - 0.15) / 0.8)))
+          empuje = Math.max(0.08, 0.9 - t * 2.2)
           if (t >= T_RAMPA) {
             estado = 'abierta'; t = 0
             group.position.y = 0
-            ponerRampa(1); ponerProa(1); luces(1)
+            abrir(1, 1)
           }
           break
         }
@@ -1198,12 +1309,7 @@ export function createDropship (alFase) {
         case 'cerrando': {
           // Primero sube la rampa y, cuando ya ha pasado el marco, se cierra la
           // proa encima.
-          const kRampa = 1 - Math.min(1, t / 0.7)
-          ponerRampa(kRampa)
-          charco.material.opacity = 0.32 * kRampa
-          const kProa = 1 - Math.min(1, Math.max(0, (t - 0.55) / 0.45))
-          ponerProa(kProa)
-          luces(kProa)
+          abrir(1 - Math.min(1, Math.max(0, (t - 0.55) / 0.45)), 1 - Math.min(1, t / 0.7))
           empuje = 0.08 + 0.5 * Math.max(0, (t - 0.6) / 0.4)
           if (t >= T_RAMPA) {
             estado = 'subiendo'; alFase?.('subiendo'); t = 0
@@ -1216,18 +1322,22 @@ export function createDropship (alFase) {
           // sube y se aleja hacia el fondo acelerando con el morro abajo, hasta
           // salir por arriba del encuadre. Antes subía girando sobre sí misma
           // como una peonza.
-          const sube = easeInOut(Math.min(1, t / 1.1))
-          const gira = easeInOut(Math.min(1, Math.max(0, (t - 0.6) / 1.4)))
-          const vete = Math.min(1, Math.max(0, (t - 1.5) / (T_SUBIDA - 1.5)))
+          // Sube hasta librar lo que tenga alrededor ANTES de girar (la góndola
+          // sobresale y al dar la vuelta barre por detrás) y no avanza hasta
+          // estar arriba.
+          const { sale, aleja } = (ruta ??= mirarRuta())
+          const sube = suave(Math.min(1, t / 1.2))
+          const gira = suave(Math.min(1, Math.max(0, (t - 0.65) / 1.65)))
+          const vete = Math.min(1, Math.max(0, (t - 1.45) / (T_SUBIDA - 1.45)))
           const acelera = vete * vete
-          group.position.y = 3.2 * sube + (altura + 8 - 3.2) * acelera
-          group.position.z = zBase - ALEJA * acelera
+          group.position.y = sale * sube + (altura + 8 - sale) * acelera
+          group.position.z = zBase - aleja * acelera
           group.rotation.y = Math.PI * gira * ladoSalida
           // Se inclina hacia dentro del giro y luego mete el morro para acelerar.
           group.rotation.z = 0.14 * Math.sin(Math.PI * gira) * ladoSalida
-          group.rotation.x = 0.2 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 1.3) / 2.1)))
+          group.rotation.x = 0.2 * Math.min(1, aleja / 28) * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 1.3) / 2.1)))
           desplegarPatas(1 - Math.min(1, Math.max(0, (t - 0.25) / 0.6)))
-          empuje = t < 0.3 ? 0.5 + t * 2 : 1.1 - 0.4 * acelera
+          empuje = Math.min(1.1, 0.58 + t * 1.7) - 0.4 * acelera
           if (t >= T_SUBIDA) {
             estado = 'oculta'; group.visible = false; soplo.visible = false
             group.rotation.set(0, 0, 0); group.position.setZ(zBase); empuje = 0

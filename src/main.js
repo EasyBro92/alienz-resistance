@@ -68,6 +68,8 @@ const voces = crearVoces(audio, { sexoDe })
 // La nave vive fuera de la partida: se queda oculta hasta que el director avisa.
 // Va después del sonido porque le pasa un aviso por cada tramo de la secuencia.
 const dropship = createDropship(fase => audio.nave(fase))
+// Para que venga y se vaya por donde cabe, sin atravesar la base ni el monumento.
+dropship.ponerCielo(() => world.alturasDelCielo(true))
 scene.add(dropship.group)
 // El fuego de verdad (láminas animadas de un fuego simulado en Blender). Se lo
 // presta a los efectos y a los golpes a través de `effects.fuego`.

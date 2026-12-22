@@ -1986,6 +1986,26 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
   function rejillaDeAlturas (piezas) {
     const R = { x0: -120, z0: -160, paso: 4, nx: 60, nz: 41, h: new Float32Array(60 * 41) }
     const a = new THREE.Vector3(); const b = new THREE.Vector3(); const c = new THREE.Vector3()
+    // Y aparte, el pasillo por donde vienen y se van las naves, de metro en metro:
+    // con casillas de cuatro y la caja entera de cada triángulo, un cable tirante o
+    // un rayo láser en diagonal tapaban la calle de arriba abajo y la nave no
+    // encontraba por dónde pasar. Aquí se apuntan los puntos de verdad de cada
+    // triángulo, y solo hasta `techo`: por encima no vuela.
+    const P = R.pasillo = { x0: -9, z0: -134, paso: 1, nx: 18, nz: 94, techo: 24, h: new Float32Array(18 * 94) }
+    const alPasillo = () => {
+      if (Math.min(a.x, b.x, c.x) > 9 || Math.max(a.x, b.x, c.x) < -9 || Math.min(a.z, b.z, c.z) > -40 || Math.max(a.z, b.z, c.z) < -134) return
+      if (Math.min(a.y, b.y, c.y) > P.techo) return
+      const n = Math.min(200, Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.8)))
+      for (let s = 0; s <= n; s++) {
+        for (let u = 0; u <= n - s; u++) {
+          const p = s / n; const q = u / n; const r = 1 - p - q
+          const y = a.y * p + b.y * q + c.y * r
+          if (y > P.techo || y < 1) continue
+          const i = Math.floor(a.x * p + b.x * q + c.x * r - P.x0); const j = Math.floor(a.z * p + b.z * q + c.z * r - P.z0)
+          if (i >= 0 && j >= 0 && i < P.nx && j < P.nz && y > P.h[j * P.nx + i]) P.h[j * P.nx + i] = y
+        }
+      }
+    }
     for (const raiz of piezas) {
       raiz.updateMatrixWorld(true)
       raiz.traverse(o => {
@@ -2001,6 +2021,7 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
           c.fromBufferAttribute(p, idx ? idx.getX(i + 2) : i + 2).applyMatrix4(o.matrixWorld)
           const alto = Math.max(a.y, b.y, c.y)
           if (alto < 1.5) continue
+          alPasillo()
           const i0 = Math.max(0, Math.floor((Math.min(a.x, b.x, c.x) - R.x0) / R.paso)); const i1 = Math.min(R.nx - 1, Math.floor((Math.max(a.x, b.x, c.x) - R.x0) / R.paso))
           const j0 = Math.max(0, Math.floor((Math.min(a.z, b.z, c.z) - R.z0) / R.paso)); const j1 = Math.min(R.nz - 1, Math.floor((Math.max(a.z, b.z, c.z) - R.z0) / R.paso))
           for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++) if (alto > R.h[j * R.nx + k]) R.h[j * R.nx + k] = alto
@@ -3057,10 +3078,12 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
     },
     // Lo mismo para las aves, entero y de una vez: lo más alto de cada casilla con el
     // decorado y la base alien incluidos. Nulo mientras el sitio no ha llegado.
-    alturasDelCielo () {
+    // Con `pasillo`, la rejilla fina de por donde pasan las naves.
+    alturasDelCielo (pasillo = false) {
       const de = escenarioVisto?.userData
       if (!de || de.listo === false || !de.alturas) return null
-      const R = { ...de.alturas, h: de.alturas.h.slice() }
+      const base = pasillo ? de.alturas.pasillo : de.alturas
+      const R = { ...base, h: base.h.slice() }
       const marca = (x0, x1, z0, z1, y) => {
         for (let j = Math.max(0, Math.floor((z0 - R.z0) / R.paso)); j <= Math.min(R.nz - 1, Math.floor((z1 - R.z0) / R.paso)); j++) {
           for (let i = Math.max(0, Math.floor((x0 - R.x0) / R.paso)); i <= Math.min(R.nx - 1, Math.floor((x1 - R.x0) / R.paso)); i++) R.h[j * R.nx + i] = Math.max(R.h[j * R.nx + i], y)

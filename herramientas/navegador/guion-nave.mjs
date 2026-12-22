@@ -34,7 +34,10 @@ export default async ({ evaluar, espera }) => {
         if (d.estado === 'abierta') d.partir()
       }
       const guardar = async (cam, nombre) => {
-        __zr.renderer.render(__zr.scene, cam)
+        // La del juego, con su resplandor (dos veces: el halo se rehace uno de cada
+        // dos dibujados). Sin él no se vio que la luz de la bodega se colaba por
+        // las compuertas cerradas.
+        if (cam === __zr.camera) { __zr.render(); __zr.render() } else __zr.renderer.render(__zr.scene, cam)
         const datos = __zr.renderer.domElement.toDataURL('image/jpeg', 0.85)
         await fetch('/__foto', { method: 'POST', body: JSON.stringify({ nombre, datos }) })
       }
