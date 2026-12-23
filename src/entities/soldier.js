@@ -4,6 +4,7 @@ import { laneX, rowZ } from '../world.js'
 import { createHealthBar } from './healthbar.js'
 import { factorMejora, nivelMejora } from '../systems/cartera.js'
 import { sePisa } from '../systems/navegacion.js'
+import { maneraDe } from '../personalidad.js'
 
 // Uno solo para todos los soldados: esto se usa seis veces por figura y por
 // fotograma, y crear un cuaternión cada vez es basura que recoger cuarenta
@@ -338,6 +339,26 @@ export async function createSoldier (key, spec, lane, row) {
     reloading: 0,                      // segundos que quedan de recarga
     scanTarget: 0,
     scanHold: 0,
+    // Su manera de estar (personalidad.js) y lo que hace al hablar: cuánto le
+    // queda y a dónde se vuelve ({x, z}, puede moverse: la rata, el otro).
+    manera: maneraDe(key),
+    ladeo: 0,
+    hablaT: 0,
+    atiende: null,
+    // Barbilla, ladeo y tronco de este fotograma: los suyos de siempre, más las
+    // cabezadas de quien habla (y mira al suelo si lo que atiende está ahí abajo).
+    gestoPropio () {
+      const m = this.manera
+      const [hz, cuanto] = m.compas ?? [0, 0]
+      const habla = Math.min(1, this.hablaT * 3)
+      const suelo = this.atiende && this.atiende.y === undefined ? 0.3 : 0
+      return {
+        cabecea: m.cabeza + suelo + Math.sin(this.idle * hz * Math.PI * 2) * cuanto + habla * (Math.sin(this.idle * 8.3) * 0.07 + Math.sin(this.idle * 5.1) * 0.05),
+        ladea: this.ladeo + habla * Math.sin(this.idle * 3.7) * 0.07,
+        tronco: m.tronco + Math.sin(this.idle * hz * Math.PI * 2) * cuanto * 0.25 + habla * Math.sin(this.idle * 4.3) * 0.03
+      }
+    },
+    hablar (dura, mira) { this.hablaT = dura; this.atiende = mira },
     // Gestos sueltos: lo que de verdad quita el aire de autómata no es que se
     // mueva, es que haga cosas distintas cada rato y sin ritmo fijo.
     gesture: null,
@@ -536,6 +557,8 @@ export async function createSoldier (key, spec, lane, row) {
         const relax = 1 - a
         // Relajado respira hondo y se mueve más; encarado se queda firme.
         const breath = Math.sin(t * (1.1 + a * 0.5) + this.phase) * (0.6 + relax * 0.8)
+        this.hablaT = Math.max(0, this.hablaT - dt)
+        if (this.hablaT <= 0) this.atiende = null
         const shift = Math.sin(t * 0.62 + this.phase * 1.7)
         const drift = Math.sin(t * 0.41 + this.phase * 0.6)
 
@@ -543,8 +566,10 @@ export async function createSoldier (key, spec, lane, row) {
         // un rato. El movimiento continuo es justo lo que delata a una máquina.
         this.scanHold -= dt
         if (this.scanHold <= 0) {
-          this.scanHold = 0.8 + Math.random() * 2.2
-          this.scanTarget = (Math.random() - 0.5) * (relax > 0.5 ? 1.1 : 0.35)
+          const [min, max] = this.manera.mira
+          this.scanHold = min + Math.random() * (max - min)
+          this.scanTarget = (Math.random() - 0.5) * (relax > 0.5 ? 1.1 : 0.35) * this.manera.barre
+          this.ladeo = (Math.random() - 0.5) * 2 * this.manera.ladea
         }
 
         const k = this.sizeBoost
@@ -555,8 +580,8 @@ export async function createSoldier (key, spec, lane, row) {
         const respiro = ud.cuerpo ? 1 : 1 + breath * 0.02
         this.mesh.scale.setScalar(k * (ud.build ?? 1) * respiro)
         // El peso se desplaza de verdad: el cuerpo se va de lado, no solo se inclina.
-        this.mesh.position.x = this.px + shift * 0.05 * (0.5 + relax)
-        this.mesh.rotation.z = shift * 0.06 * (0.4 + relax)
+        this.mesh.position.x = this.px + shift * 0.05 * (0.5 + relax * this.manera.peso)
+        this.mesh.rotation.z = shift * 0.06 * (0.4 + relax * this.manera.peso)
 
         // Encarar al objetivo. Antes el soldado miraba siempre al frente y la
         // trazadora salía igual hacia el lado correcto: se veía disparar de
@@ -574,6 +599,8 @@ export async function createSoldier (key, spec, lane, row) {
           // En reposo mira al frente. La Guerra civil pone `yawReposo` a media
           // vuelta en el bando de arriba, que tiene el frente hacia +Z.
           this.wantYaw = this.yawReposo ?? 0
+          // Se vuelve hacia quien le habla o hacia lo que ha visto.
+          if (this.atiende) this.wantYaw = Math.atan2(-(this.atiende.x - this.mesh.position.x), -(this.atiende.z - this.pz))
         }
         // Giro por el camino corto: sin normalizar la diferencia, pasar de +179°
         // a -179° daría una vuelta entera al soldado.
@@ -846,7 +873,8 @@ export async function createSoldier (key, spec, lane, row) {
           retroceso: this.recoil,
           recarga: this.reloading > 0 ? 1 - this.reloading / (this.spec.reloadTime ?? 1.1) : 0,
           encogido: this.flinch,
-          mirar: this.scanTarget,
+          mirar: this.atiende ? 0 : this.scanTarget,
+          ...this.gestoPropio(),
           t: this.idle
         })
       }

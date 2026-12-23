@@ -228,6 +228,8 @@ export function crearVoces (audio, { sexoDe = () => 1 } = {}) {
 
   return {
     decir,
+    // Quien no puede hablar en alto: sin voz grabada o con el sonido quitado.
+    mudo: clave => !INDICE[hablante(clave)] || audio.muted || volumen <= 0,
     // Un soldado, por su clave de unidad (`rifle`, `jill`…): con su voz y por la
     // radio de su casco.
     soldado: (clave, momento, opciones = {}) => decir(hablante(clave), momento, { radio: 0.5, ...opciones }),

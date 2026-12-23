@@ -498,6 +498,21 @@ export function createAudio () {
       })
     },
 
+    // La rata: dos o tres chillidos cortos y muy agudos, que caen al final.
+    chillido (x = 0) {
+      play(() => {
+        const s = voz(x, 0.15)
+        let t = ctx.currentTime
+        const n = 2 + Math.floor(Math.random() * 2)
+        for (let i = 0; i < n; i++) {
+          const f = 2900 + Math.random() * 900
+          tono(s, t, { f0: f, f1: f * 1.35, pico: 0.09, ataque: 0.008, cae: 0.05 })
+          tono(s, t + 0.045, { f0: f * 1.3, f1: f * 0.8, pico: 0.07, ataque: 0.005, cae: 0.06 })
+          t += 0.11 + Math.random() * 0.09
+        }
+      })
+    },
+
     boom () {
       play(() => {
         const t = ctx.currentTime

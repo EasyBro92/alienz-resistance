@@ -175,6 +175,13 @@ function inclinar (hueso, figure, angulo) {
   girarEnMundo(hueso, _q)
 }
 
+// Lo tuerce hacia un hombro (eje de delante atrás).
+function ladear (hueso, figure, angulo) {
+  _eje.set(0, 0, 1).transformDirection(figure.matrixWorld)
+  _q.setFromAxisAngle(_eje, angulo)
+  girarEnMundo(hueso, _q)
+}
+
 // Gira un hueso alrededor del eje vertical de la figura.
 function girarVertical (hueso, figure, angulo) {
   _eje.set(0, 1, 0).transformDirection(figure.matrixWorld)
@@ -518,7 +525,7 @@ export function crearCuerpo ({ figure, cuerpo, arma, key, clips = [] }) {
         const respira = Math.sin(e.t * 1.3) * 0.015
         // Andando, casi recto (0,05); corriendo, echado hacia delante (0,27).
         // (El ciclo de correr de Meshy ya trae el cuerpo echado hacia delante: no se le suma nada.)
-        const inclina = andar * (0.05 + carrera * (accionCorrer ? 0 : 0.22)) + agachado * 0.25 + apunta * estilo.inclina + deRodilla * 0.05
+        const inclina = andar * (0.05 + carrera * (accionCorrer ? 0 : 0.22)) + agachado * 0.25 + apunta * estilo.inclina + deRodilla * 0.05 + (e.tronco ?? 0) * (1 - apunta) * (1 - andar)
         inclinar(b.columna, figure, (inclina + respira - e.encogido * 0.3) * (1 - tumbado * 0.8))
       }
 
@@ -661,6 +668,12 @@ export function crearCuerpo ({ figure, cuerpo, arma, key, clips = [] }) {
         deseo.lerp(dirMundo, lista * 0.9).normalize()
         // Tumbado, la cabeza se levanta para mirar al frente y no al suelo.
         mirarHacia(b.cabeza, adelanteCabeza, deseo, 0.8 + tumbado * 0.15)
+        // Lo de cada uno (personalidad.js), solo cuando no está apuntando.
+        const suyo = 1 - lista
+        if (suyo > 0.02) {
+          if (e.cabecea) inclinar(b.cabeza, figure, e.cabecea * suyo)
+          if (e.ladea) ladear(b.cabeza, figure, e.ladea * suyo)
+        }
       }
     }
   }

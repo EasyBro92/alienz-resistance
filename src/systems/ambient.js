@@ -4,6 +4,7 @@ import { FIELD } from '../config.js'
 import { fieldWidth } from '../world.js'
 import { crearAves } from './aves.js'
 import { tramoLibre, sePisa, alturaSuelo } from './navegacion.js'
+import { crearRata } from './rata.js'
 
 // Vida del escenario. Nada de esto toca la partida: son cosas que pasan por su
 // cuenta para que el sitio no parezca una maqueta parada. Todo va por encima o
@@ -192,9 +193,10 @@ export function createAmbient (scene) {
   }
   // Lo que se mueve por el campo (soldados, defensas y alienz) empuja lo que
   // rueda y asusta a los bichos. Llama a `fn(x, z)` con cada uno hasta que diga que sí.
-  function algunCuerpo (fn) {
+  // Con `soloAlienz`, los tuyos no cuentan (la rata que les pasa por los pies).
+  function algunCuerpo (fn, soloAlienz = false) {
     if (!cuerposDe) return false
-    for (const lista of cuerposDe()) {
+    for (const lista of soloAlienz ? cuerposDe().slice(1) : cuerposDe()) {
       for (const o of lista) {
         if (o.dead || !o.mesh) continue
         if (fn(o.mesh.position.x, o.mesh.position.z)) return true
@@ -494,18 +496,6 @@ export function createAmbient (scene) {
       g.add(cabeza)
       return g
     },
-    rata: () => {
-      const pelo = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.95 })
-      const g = new THREE.Group()
-      const cuerpo = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), pelo)
-      cuerpo.scale.set(0.8, 0.75, 1.5)
-      g.add(cuerpo)
-      const cola = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.26, 5), pelo)
-      cola.rotation.x = Math.PI / 2
-      cola.position.set(0, 0.02, 0.2)
-      g.add(cola)
-      return g
-    },
     cangrejo: () => {
       const caparazon = new THREE.MeshStandardMaterial({ color: 0xc2593a, roughness: 0.6 })
       const g = new THREE.Group()
@@ -537,15 +527,31 @@ export function createAmbient (scene) {
   // Cuánto corre, cuánto para y cuánto bota al correr.
   const TROTE = {
     lagartija: { veloz: [3.2, 5], carrera: [0.35, 0.8], parada: [0.6, 2.2], bote: 0 },
-    rata: { veloz: [2.4, 3.8], carrera: [0.4, 1], parada: [0.5, 1.8], bote: 0.015 },
     cangrejo: { veloz: [1.2, 2], carrera: [0.5, 1.4], parada: [0.8, 2.5], bote: 0 },
     liebre: { veloz: [4, 6.5], carrera: [0.5, 1.2], parada: [1, 3], bote: 0.1 }
   }
   let tipoBicho = 'lagartija'
   const cacheBichos = new Map()
   const bicho = { mesh: null, timer: rand(14, 50), active: false, vz: 0, fase: 'para', t: 0, base: 0 }
+  // La rata va aparte: tiene modelo, animaciones y su manera de moverse (rata.js).
+  const rata = crearRata(scene, { algunCuerpo, sePisa, alturaSuelo })
+  let cruces = 0
+  function soltarRata () {
+    if (!rata.lista) { bicho.timer = 2; return }
+    const G = pisableDe?.()
+    // El cruce, delante de la tropa: la primera vez siempre, y luego una de cada
+    // dos. Sin nadie en el campo se espera, que es a quien le hace gracia.
+    if (cruces === 0 || Math.random() < 0.5) {
+      const hayTropa = cuerposDe?.()[0]?.some(s => !s.dead && !s.spec?.fija)
+      if (!hayTropa) { bicho.timer = 1.5; return }
+      if (rata.cruzar(G, (FIELD.frontRowZ + FIELD.baseZ) / 2 + 0.1, half + 0.4)) { cruces++; return }
+    }
+    const tramo = elegirTramo(half + 1.2, half + 9, 1, 8)
+    if (!tramo || !rata.porElCostado(tramo)) bicho.timer = rand(10, 20)
+  }
 
   function soltarBicho () {
+    if (tipoBicho === 'rata') return soltarRata()
     if (!BICHOS[tipoBicho]) return
     if (!cacheBichos.has(tipoBicho)) {
       const m = BICHOS[tipoBicho]()
@@ -566,7 +572,7 @@ export function createAmbient (scene) {
     bicho.z1 = tramo.z1
     bicho.base = 0.1
     bicho.mesh.position.set(tramo.x, bicho.base, dir > 0 ? tramo.z0 + 0.2 : tramo.z1 - 0.2)
-    bicho.mesh.rotation.y = dir > 0 ? 0 : Math.PI
+    bicho.mesh.rotation.y = dir > 0 ? Math.PI : 0      // tienen la cabeza hacia -z
     bicho.mesh.scale.setScalar(1)
     bicho.vida = 0
     bicho.susto = 0
@@ -579,6 +585,10 @@ export function createAmbient (scene) {
   }
 
   function moverBicho (dt) {
+    if (rata.activa) {
+      if (!rata.mover(dt)) bicho.timer = rand(30, 75)
+      return
+    }
     if (!bicho.active) {
       bicho.timer -= dt
       if (bicho.timer <= 0) { bicho.timer = rand(38, 95); soltarBicho() }
@@ -618,7 +628,7 @@ export function createAmbient (scene) {
     } else {
       p.y = bicho.base + piso
     }
-    bicho.mesh.rotation.y = bicho.vz >= 0 ? 0 : Math.PI
+    bicho.mesh.rotation.y = bicho.vz >= 0 ? Math.PI : 0
     // Al final de su tramo se escabulle (se encoge, como metiéndose en un hueco).
     const alFinal = bicho.vz > 0 ? p.z > bicho.z1 - 0.4 : p.z < bicho.z0 + 0.4
     if (alFinal || bicho.vida > 40) bicho.mesh.scale.multiplyScalar(Math.max(0, 1 - dt * 5))
@@ -700,7 +710,11 @@ export function createAmbient (scene) {
         if (bicho.mesh) bicho.mesh.visible = false
         bicho.mesh = null
         bicho.active = false
-        bicho.timer = rand(15, 60)
+        rata.recoger()
+        cruces = 0
+        if (animal === 'rata') rata.preparar()
+        // Donde es del lugar (Marsella), la primera pasa pronto.
+        bicho.timer = destino.rata ? rand(6, 12) : rand(15, 60)
       }
       if (alturaEn) {
         // El carril con el decorado más bajo, y por encima de él. En una ciudad
@@ -763,8 +777,12 @@ export function createAmbient (scene) {
     // función que da las listas (soldados y defensas, alienz).
     cuerpos (fn) { cuerposDe = fn },
     // Para las comprobaciones: soltar ya lo que rueda y el bicho, y dónde van.
-    soltarYa () { weeds.forEach(w => { if (!w.active) w.timer = 0 }); if (!bicho.active) bicho.timer = 0 },
+    soltarYa () { weeds.forEach(w => { if (!w.active) w.timer = 0 }); if (!bicho.active && !rata.activa) bicho.timer = 0 },
+    // Alguien ha visto a la rata: se para a mitad del cruce y avisa.
+    alVerRata: fn => rata.alPararse(fn),
+    rata,
     rodando: () => [...weeds.filter(w => w.active).map(w => ({ que: tipoViento, x: w.mesh.position.x, y: w.mesh.position.y, z: w.mesh.position.z })),
+      ...(rata.activa ? [{ que: 'rata', cruce: rata.estado().cruce, x: rata.posicion.x, y: rata.posicion.y, z: rata.posicion.z }] : []),
       ...(bicho.active ? [{ que: tipoBicho, x: bicho.mesh.position.x, y: bicho.mesh.position.y, z: bicho.mesh.position.z }] : [])],
     update (dt) {
       clock += dt

@@ -17,6 +17,7 @@ import { createAmbient } from './systems/ambient.js'
 import { repartirAlrededor } from './systems/navegacion.js'
 import { createAudio } from './audio.js'
 import { crearVoces } from './systems/voces.js'
+import { crearCharlas, charlasGuardado, guardarCharlas } from './systems/charlas.js'
 import { sexoDe, precargarSoldados, vestirCoraza } from './assets.js'
 import { fpsGuardado, ponerFps } from './systems/fps.js'
 import { createUI, devolucion } from './ui.js'
@@ -66,6 +67,11 @@ const audio = createAudio()
 // Quién habla y cuándo (`voces.js`): los soldados, con la voz de chica o de
 // chico que lleve puesta cada unidad, y la radio del mando y del apoyo.
 const voces = crearVoces(audio, { sexoDe })
+// Un soldado dice algo: con su voz o, si no la tiene o no hay sonido, por escrito.
+function habla (s, momento, opciones = {}) {
+  if (voces.mudo(s.key)) return charlas.momento(s, momento, opciones)
+  return voces.soldado(s.key, momento, { x: s.mesh.position.x / 7, ...opciones })
+}
 // La nave vive fuera de la partida: se queda oculta hasta que el director avisa.
 // Va después del sonido porque le pasa un aviso por cada tramo de la secuencia.
 const dropship = createDropship(fase => audio.nave(fase))
@@ -119,6 +125,12 @@ ponerEnemigos(() => zombies)
 const zombies = []
 // Lo que rueda por el sitio y los bichos reaccionan a quien pasa cerca (18/12).
 ambient.cuerpos(() => [soldiers, zombies])
+const charlas = crearCharlas({ camara: camera, soldados: () => soldiers, alienz: () => zombies, voces })
+ambient.alVerRata(donde => {
+  if (!running) return
+  audio.chillido(donde.x / 7)
+  charlas.rata(donde)
+})
 const occupied = new Map()            // "carril-fila" -> soldado
 const slotKey = (lane, row) => `${lane}-${row}`
 
@@ -173,7 +185,7 @@ const ui = createUI({
     soldier.upgrade()
     soldier.invertido = (soldier.invertido ?? soldier.spec.cost ?? 0) + cost   // lo que devuelve retirarlo
     audio.place()
-    if (!soldier.spec.fija) voces.soldado(soldier.key, 'mejora', { x: soldier.mesh.position.x / 7, prioridad: 2 })
+    if (!soldier.spec.fija) habla(soldier, 'mejora', { prioridad: 2 })
     effects.floatText(soldier.mesh.position, `NV ${soldier.level}`, '#5fd97a', 52)
     ui.refreshInspector(soldier, economy.coins)
   },
@@ -418,7 +430,7 @@ async function place (item, lane, row) {
   if (!spec.fija) usadosPartida.set(item.key, (usadosPartida.get(item.key) ?? 0) + 1)
   audio.place()
   // Se presenta al salir: es su frase de siempre (las barreras no hablan).
-  if (!spec.fija) voces.soldado(item.key, 'sale', { x: laneX(lane) / 7, prioridad: 2 })
+  if (!spec.fija) habla(s, 'sale', { prioridad: 2 })
   guia.hecho('carta')
 
   if (!economy.canAfford(item.cost)) { ui.clearSelection(); world.setSlotsVisible(false) }
@@ -1415,7 +1427,7 @@ function alMorder (z, blocker) {
   const p = blocker.mesh.position
   // Con menos de un tercio de vida pide ayuda, una vez por soldado.
   if (!blocker.spec.fija && !blocker.pidioAyuda && blocker.hp > 0 && blocker.hp < blocker.maxHp * 0.35) {
-    blocker.pidioAyuda = voces.soldado(blocker.key, 'herido', { x: p.x / 7, prioridad: 2, hueco: 9 })
+    blocker.pidioAyuda = habla(blocker, 'herido', { prioridad: 2, hueco: 9 })
   }
   const fuerza = Math.min(1, z.spec.damage / 70)
   tmpB.set(p.x, blocker.spec.fija ? 0.6 : 1.05, p.z)
@@ -1472,7 +1484,7 @@ function killZombie (z, index) {
   const tirador = z.tirador
   if (tirador && !tirador.dead && !tirador.spec.fija && running) {
     const gordo = (z.spec.scale ?? 1) > 1.5
-    voces.soldado(tirador.key, 'baja', { x: tirador.mesh.position.x / 7, prob: gordo ? 0.9 : 0.22, hueco: gordo ? 3 : 8 })
+    habla(tirador, 'baja', { prob: gordo ? 0.9 : 0.22, hueco: gordo ? 3 : 8 })
   }
   if (z.spec.boss) ui.banner('NIDO PURGADO')
 }
@@ -2017,6 +2029,7 @@ function simulate (dt) {
   updateCorpses(dt)
   if (running) updateBrasas(dt)
   ambient.update(dt)
+  if (running) charlas.update(dt / velocidad)
   world.quietud(calidad.nivel === 'baja')
   world.animarArena(dt)
   // Fuera del bloque de partida en curso: al perder, la nave tiene que poder
@@ -3383,6 +3396,7 @@ function start (indice = nivelActual) {
     () => { if (!sinNave) dropship.partir() }
   )
   running = true
+  charlas.limpiar()
   last = performance.now()
   empezarVuelo()
   pintarAtras()
@@ -3700,6 +3714,17 @@ function pintarSonido () {
     b.addEventListener('click', () => { ponerFps(valor); pintarSonido() })
     elFpsOps.appendChild(b)
   }
+  const elCharlasOps = document.getElementById('charlas-ops')
+  elCharlasOps.innerHTML = ''
+  for (const [valor, nombre] of [[true, 'Sí'], [false, 'No']]) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'ajuste-op'
+    b.textContent = nombre
+    b.classList.toggle('elegida', charlasGuardado() === valor)
+    b.addEventListener('click', () => { guardarCharlas(valor); pintarSonido() })
+    elCharlasOps.appendChild(b)
+  }
   const elTemblorOps = document.getElementById('temblor-ops')
   elTemblorOps.innerHTML = ''
   for (const [valor, nombre] of [[true, 'Sí'], [false, 'No']]) {
@@ -3742,7 +3767,7 @@ elBorrar.addEventListener('click', () => {
   try {
     for (const k of Object.keys(localStorage)) {
       // Se conservan las preferencias (sonido, tema, calidad, FPS): son del móvil, no de la partida.
-      if (/^alienz-(sonido|tema|calidad|detalle|fps)/.test(k)) continue
+      if (/^alienz-(sonido|tema|calidad|detalle|fps|charlas)/.test(k)) continue
       if (k.startsWith('alienz-')) localStorage.removeItem(k)
     }
   } catch { /* modo privado */ }
@@ -4530,6 +4555,7 @@ if (import.meta.env.DEV) {
     navesDePrueba: () => ambient.naves,
     ambientePaso: dt => ambient.update(dt),
     ambienteDePrueba: ambient,
+    charlas,
     estiloDeAves: i => ambient.estiloDeAves(NIVELES[i]),
     // Para medir llamadas de dibujo y triángulos (renderer.info).
     renderer,

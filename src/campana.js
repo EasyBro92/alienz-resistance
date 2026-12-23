@@ -314,6 +314,7 @@ export const PAISES = [
         // el muelle norte mirando al fondo del puerto, con la bocana a la
         // espalda: los barcos a la derecha y los soportales a la izquierda, por
         // la mañana.
+        rata: true,                                  // la primera pasa pronto (ambient.js)
         escenario: 'marsellaPuerto', suelo: 'losas', tonoSuelo: 0xc9c2b2, hitos: [],
         // Desembarcan: nacen dentro de las barcazas varadas en la dársena del
         // fondo, junto al Quai des Belges, y bajan por la rampa al muelle (z = -124), deprisa hasta -74.
