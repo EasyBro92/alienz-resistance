@@ -1345,7 +1345,7 @@ html, body {
 }
 .saldo svg { width: 18px; height: 18px; }
 .saldo b { font-size: 16px; font-weight: 900; color: var(--tinta); }
-.saldo small { font-size: 10px; color: var(--tinta-3); }
+.saldo small { font-size: 11px; color: var(--tinta-3); }
 .saldo-billetes svg { color: var(--verde-texto); }
 .saldo-monedas svg { color: #d9a52a; }
 .tienda-canjear { align-self: center; margin-bottom: 6px; }
@@ -3371,3 +3371,81 @@ button, input, select, textarea { font-family: inherit; }
 :root[data-tema="claro"] #contador-fps { background: rgba(0,0,0,0.7); }
 :root[data-tema="claro"] .estrella.on { color: #b07d00; text-shadow: none; }
 :root[data-tema="claro"] .pais-peaje b { color: #8a6400; }
+
+/* ==========================================================================
+   El taller (23/12, src/taller.js): la tienda en pequeño de la derrota. Una
+   lista de filas —cara, nombre y las dos mejoras como dos botones enteros— y
+   REINTENTAR siempre a la vista abajo.
+   ========================================================================== */
+
+/* El botón que lo abre, debajo de REINTENTAR: del mismo tamaño para que se vea,
+   pero en contorno, que el principal sigue siendo volver a jugar. */
+.taller-boton {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  width: min(100%, 290px); min-height: 56px; margin: 14px auto 10px; padding: 8px 18px;
+  border-radius: 999px; border: 2px solid var(--verde-texto);
+  background: rgba(95, 217, 122, 0.16); color: var(--tinta); cursor: pointer;
+}
+.taller-boton b { display: inline-flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 900; letter-spacing: 1px; }
+.taller-boton svg { width: 20px; height: 20px; color: var(--verde-texto); --u-tint: #6fe39a; }
+.taller-boton small { font-size: 11.5px; font-weight: 700; color: var(--tinta-2); }
+.taller-boton:active { transform: translateY(2px); }
+
+.taller-tit { margin: 14px 2px 8px; text-align: left; font-size: 12px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; color: var(--verde-texto); }
+.taller-filas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.taller-fila {
+  display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: center; gap: 10px;
+  padding: 8px 10px 8px 8px; border-radius: 14px;
+  border: 1px solid var(--borde-2); border-left: 3px solid var(--u-tint);
+  background: var(--velo-1); text-align: left;
+}
+.taller-nueva { grid-template-columns: 54px minmax(0, 1fr) auto; }
+.taller-cara {
+  width: 54px; height: 62px; display: flex; align-items: flex-start; justify-content: center;
+  border-radius: 10px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--u-tint) 38%, transparent), transparent 75%);
+}
+/* De cintura para arriba: de cuerpo entero, a este tamaño, no se les ve la cara. */
+.taller-cara img { flex: none; height: 180%; margin-top: 2px; }
+.taller-cara svg { width: 30px; height: 30px; margin: auto; color: var(--tinta-2); }
+.taller-nombre { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.taller-nombre b { font-size: 14px; }
+.taller-nombre small { font-size: 11px; color: var(--tinta-3); text-align: right; }
+.taller-nueva .taller-nombre { flex-direction: column; justify-content: center; gap: 1px; }
+.taller-nueva .taller-nombre small { text-align: left; }
+.taller-nueva .articulo-comprar { margin: 0; min-height: 40px; }
+.taller-nueva.no-llega .taller-cara { filter: grayscale(0.7); opacity: 0.7; }
+
+.taller-mejoras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.taller-mejora {
+  display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  min-width: 0; min-height: 50px; padding: 6px 8px; border-radius: 10px;
+  border: 1.5px solid rgba(95, 217, 122, 0.6); background: rgba(95, 217, 122, 0.14);
+  color: var(--tinta); text-align: left;
+}
+button.taller-mejora { cursor: pointer; }
+button.taller-mejora:active { transform: translateY(1px); }
+.taller-mejora.no-llega, .taller-mejora.al-maximo { border-color: var(--borde-2); background: transparent; }
+.taller-que, .taller-cuenta { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.taller-que { font-size: 11.5px; font-weight: 800; color: var(--tinta-2); }
+.taller-mejora .pips i { width: 9px; }
+.taller-precio { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 900; color: var(--verde-texto); }
+.taller-precio svg { width: 14px; height: 14px; }
+.no-llega .taller-precio { color: var(--tinta-3); }
+.no-llega .taller-precio svg { opacity: 0.6; }
+
+/* Lo recién comprado da un destello: la lista se repinta entera. */
+.taller-fila.recien { animation: taller-recien 0.9s ease-out; }
+@keyframes taller-recien {
+  from { background: color-mix(in srgb, var(--u-tint) 55%, transparent); border-color: var(--u-tint); }
+}
+
+.taller-otros { display: flex; justify-content: center; gap: 10px; margin: 16px 0 6px; }
+.taller-pie {
+  position: sticky; bottom: 0; z-index: 1; margin: 0 -24px;
+  padding: 16px 24px calc(env(safe-area-inset-bottom) + 14px);
+  background: linear-gradient(180deg, transparent, var(--taller-suelo) 30%);
+}
+:root { --taller-suelo: #080c10; }
+:root[data-tema="claro"] { --taller-suelo: #e6ebe7; }
+.taller-pie .big-btn { position: static; width: 100%; }

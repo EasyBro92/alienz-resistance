@@ -773,6 +773,25 @@
       </div>
     </div>
 
+    <!-- El taller (23/12): la tienda en pequeño que se abre desde la derrota.
+         Lleva también la clase de la tienda por el fondo opaco y el molde. -->
+    <div id="taller-capa" class="overlay tienda-capa taller-capa hidden">
+      <div class="panel panel-tienda panel-taller">
+        <p class="eyebrow">Intendencia · Antes de volver</p>
+        <h2>Mejorar</h2>
+        <div class="tienda-saldo">
+          <span class="saldo saldo-billetes"><svg aria-hidden="true"><use href="#i-billete"></use></svg><b id="taller-billetes">0</b><small>billetes</small></span>
+        </div>
+        <button id="taller-canjear" class="chip tienda-canjear" type="button" hidden></button>
+        <div id="taller-lista"></div>
+        <div class="taller-otros">
+          <button id="taller-volver" class="chip chip-ghost" type="button">Volver</button>
+          <button id="taller-tienda" class="chip chip-ghost" type="button">Toda la tienda</button>
+        </div>
+        <div class="taller-pie"><button id="taller-reintentar" class="big-btn" type="button">REINTENTAR</button></div>
+      </div>
+    </div>
+
     <!-- Tercera pantalla: un país, con su historia y sus tres misiones. -->
     <div id="pais-capa" class="overlay pais-capa hidden">
       <div class="panel panel-pais">

@@ -35,6 +35,7 @@ import { pintarVinetas, pintarMiFicha } from './multimenu.js'
 import { oleadasArena, azarConSemilla } from './systems/duelo.js'
 import { abrirBotin, resumenBotin } from './cofre.js'
 import { crearTienda } from './tienda.js'
+import { crearTaller, avisoTaller } from './taller.js'
 import { escenaDe, PAISES, paisDe } from './campana.js'
 import { NIVEL_DETALLE } from './systems/detalle.js'
 import { cargarProgreso, superarNivel, nivelJugable, ESTRELLAS, estrellasDe, estrellasTotales, estrellasQueFaltan, campañaCompleta } from './systems/progreso.js'
@@ -366,6 +367,9 @@ function mejorHueco (item) {
   return null
 }
 
+// Cuántos soldados de cada clase se han puesto en esta partida: el taller de la
+// derrota enseña primero los que se acaban de usar.
+const usadosPartida = new Map()
 async function place (item, lane, row) {
   // De invitado no se coloca nada aquí: se le pide al anfitrión, que es quien
   // lleva la partida. Si colocara en su propia pantalla, tendría un soldado que
@@ -411,6 +415,7 @@ async function place (item, lane, row) {
   soldiers.push(s)
   occupied.set(key, s)
   s.invertido = item.cost
+  if (!spec.fija) usadosPartida.set(item.key, (usadosPartida.get(item.key) ?? 0) + 1)
   audio.place()
   // Se presenta al salir: es su frase de siempre (las barreras no hablan).
   if (!spec.fija) voces.soldado(item.key, 'sale', { x: laneX(lane) / 7, prioridad: 2 })
@@ -3179,7 +3184,7 @@ function botonTiendaFin (luego) {
 function consejoDerrota (i) {
   if (i < 3) return 'Coloca antes y no dejes un carril vacío: los primeros alienz marcan la partida.'
   if ((nivelActivo()?.paisIndice ?? 0) >= CORAZA.desdePais) return 'Las balas no rompen la coraza verde: lleva Mortero, Misilera o Lanzallamas y guarda el apoyo para los acorazados.'
-  if (i < 29) return 'Mejora el daño y la cadencia de tus soldados en la Tienda: cada tramo pide un nivel más que el anterior.'
+  if (i < 29) return 'Mejora el daño y la cadencia de tus soldados antes de volver: cada tramo pide más que el anterior.'
   return 'Ya no basta con mejorar: guarda el apoyo para las últimas oleadas, pon defensas y mejora en partida.'
 }
 
@@ -3203,8 +3208,15 @@ function lose () {
     <p class="consejo-derrota">${consejoDerrota(nivelActual)}</p>
     ${htmlBotin()}
     <button class="big-btn" onclick="volverA('jugar:${nivelActual}')">REINTENTAR</button>
-    <button class="chip chip-ghost" onclick="volverA('pais:${PAISES.indexOf(paisDe(nivelActual))}')">Volver al país</button>
-    ${botonTiendaFin('jugar:' + nivelActual)}`)
+    <button class="taller-boton" id="ir-taller" type="button">
+      <b><svg aria-hidden="true"><use href="#i-billete"></use></svg>MEJORAR PERSONAJES</b><small id="ir-taller-aviso"></small>
+    </button>
+    <button class="chip chip-ghost" onclick="volverA('pais:${PAISES.indexOf(paisDe(nivelActual))}')">Volver al país</button>`)
+    document.getElementById('ir-taller').addEventListener('click', () => {
+      audio.unlock()
+      taller.abrir(() => window.volverA('jugar:' + nivelActual))
+    })
+    pintarAvisoTaller()
     // También al perder: la partida jugada cuenta, y lo que empuja a volver a
     // intentarlo es salir con algo en la mano.
     abrirCofre(false, 0)
@@ -3322,6 +3334,7 @@ function start (indice = nivelActual) {
   // Y otra vez cuando llegue el modelo del sitio, que es cuando se sabe lo que mide.
   ambientePendiente = true
   billetesPartida = 0
+  usadosPartida.clear()
   pintarBilletes()
   cuentas = null
   asalto = null
@@ -3415,6 +3428,7 @@ const CAPAS_ATRAS = [
   ['enemigos-capa', 'enemigos-volver'],
   ['pausa-capa', 'pausa-seguir'],
   ['parte-capa', 'parte-volver'],
+  ['taller-capa', 'taller-volver'],
   ['tienda-capa', 'tienda-volver'],
   ['pais-capa', 'pais-volver'],
   ['documento-capa', 'documento-volver'],
@@ -4405,6 +4419,20 @@ const tienda = crearTienda({
   // hacia allí haya comprado o no; desde la portada o el mapa, solo si compró.
   alCerrar: (origen, cambio) => { if (cambio || origen.includes(':')) window.volverA(origen) }
 })
+// El taller: la tienda en pequeño de la derrota (23/12). Quién se ha usado en la
+// partida va arriba de su lista, y el botón que lo abre dice si llega para algo.
+const taller = crearTaller({
+  audio,
+  voces,
+  retratos: () => retratosGuardados,
+  usados: () => usadosPartida,
+  alCambiar: () => { pintarBilletes(); pintarAvisoTaller() },
+  alTienda: () => window.volverA('tienda:jugar:' + nivelActual)
+})
+function pintarAvisoTaller () {
+  const aviso = document.getElementById('ir-taller-aviso')
+  if (aviso) aviso.textContent = avisoTaller()
+}
 document.getElementById('ir-tienda').addEventListener('click', () => { audio.unlock(); tienda.abrir('portada') })
 document.getElementById('mapa-tienda').addEventListener('click', () => { audio.unlock(); tienda.abrir('mapa') })
 
@@ -4443,6 +4471,7 @@ function abrirCofre (gano, estrellas) {
     const caja = document.getElementById('cofre')
     if (caja) caja.innerHTML = resumenBotin(premio)
     pintarBilletes()
+    pintarAvisoTaller()
   })
 }
 

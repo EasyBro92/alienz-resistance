@@ -39,7 +39,7 @@ const COLUMNAS = [
   { id: 'cost', nombre: 'Monedas', valor: s => s.cost, bajoMejor: true }
 ]
 
-const hex = n => '#' + n.toString(16).padStart(6, '0')
+export const hex = n => '#' + n.toString(16).padStart(6, '0')
 
 // --- las fichas de Soldados, Defensas y Apoyo ---------------------------------------
 // Isidro, 27/09: «fichas con la figura en 3D, como la baraja de Enemigos». Son
@@ -48,7 +48,7 @@ const hex = n => '#' + n.toString(16).padStart(6, '0')
 // lo que cuesta y el botón de comprar. Los Soldados eran todavía un mosaico de
 // retratos, y el 03/10 Isidro pidió «déjalos todos tipo tarjeta, como los
 // misiles»: ahora son la misma baraja, con su figura de pie respirando.
-const ROL = {
+export const ROL = {
   archer: 'El más barato', rifle: 'Constante', shotgun: 'Cuerpo a cuerpo', sniper: 'Matajefes',
   flamer: 'Fuego', gunner: 'Frena la horda', misil: 'Atraviesa la fila', mortar: 'Contra grupos',
   capitan: 'Anima a los suyos',
@@ -177,7 +177,25 @@ function fichaTienda (grupo, voces) {
     }
   }
 }
-const billete = '<svg aria-hidden="true"><use href="#i-billete"></use></svg>'
+export const billete = '<svg aria-hidden="true"><use href="#i-billete"></use></svg>'
+
+// El número de partida de cada mejora: daño por disparo (o por mordisco en la
+// alambrada, o del reventón en la carga), disparos por segundo o vida.
+const valorBase = (spec, tipo) => tipo === 'vida' ? spec.hp
+  : tipo === 'cadencia' ? spec.fireRate
+    : tipo === 'recarga' ? spec.recarga
+      : (spec.damage ?? spec.thorns ?? spec.revienta?.daño ?? spec.cura ?? 0)
+
+// Lo que se gana con el nivel siguiente, en el número que importa. Un "+15%" no
+// dice nada; "9,5 → 10,9" sí. Lo usan las cartas de la tienda y el taller de la
+// derrota (taller.js).
+export function saltoMejora (spec, tipo, nivel) {
+  const base = valorBase(spec, tipo)
+  const val = n => (base * (1 + n * MEJORAS[tipo].paso)).toFixed(base < 10 ? 1 : 0).replace('.', ',')
+  return nivel >= NIVEL_MAX
+    ? `<span class="mejora-salto">${val(nivel)}</span>`
+    : `<span class="mejora-salto">${val(nivel)} <i>→</i> <b>${val(nivel + 1)}</b></span>`
+}
 
 export function crearTienda ({ audio, voces, retratos, alCerrar }) {
   const capa = document.getElementById('tienda-capa')
@@ -211,13 +229,6 @@ export function crearTienda ({ audio, voces, retratos, alCerrar }) {
          ${falta > 0 ? `<span class="articulo-falta">Te faltan ${billete}${falta}</span>` : ''}`
   }
 
-  // El número de partida de cada mejora: daño por disparo (o por mordisco en la
-  // alambrada, o del reventón en la carga), disparos por segundo o vida.
-  const valorBase = (spec, tipo) => tipo === 'vida' ? spec.hp
-    : tipo === 'cadencia' ? spec.fireRate
-      : tipo === 'recarga' ? spec.recarga
-        : (spec.damage ?? spec.thorns ?? spec.revienta?.daño ?? spec.cura ?? 0)
-
   // Las mejoras de un artículo, una fila por cosa que se le puede subir. Van AL
   // PIE DE SU CARTA (Isidro, 05/10: «que las mejoras estén dentro de la tarjeta
   // de cada personaje»): antes eran una pestaña aparte con una lista, y había
@@ -230,17 +241,10 @@ export function crearTienda ({ audio, voces, retratos, alCerrar }) {
       const boton = precio == null
         ? '<span class="mejora-max">Máximo</span>'
         : `<button type="button" class="articulo-comprar" data-mejora="${clave}:${tipo}" ${c.billetes >= precio ? '' : 'disabled'}>${billete}${precio}</button>`
-      // Lo que se gana, en el número que importa: daño por disparo y disparos
-      // por segundo. Un "+15%" no dice nada; "9,5 → 10,9" sí.
-      const base = valorBase(spec, tipo)
-      const val = n => (base * (1 + n * m.paso)).toFixed(base < 10 ? 1 : 0).replace('.', ',')
-      const salto = precio == null
-        ? `<span class="mejora-salto">${val(nivel)}</span>`
-        : `<span class="mejora-salto">${val(nivel)} <i>→</i> <b>${val(nivel + 1)}</b></span>`
       return `
         <div class="mejora-pista">
           <span class="mejora-nombre">${tipo === 'dano' && spec.cura ? 'Curación' : m.nombre}</span>
-          ${salto}
+          ${saltoMejora(spec, tipo, nivel)}
           <span class="pips">${pips}</span>
           ${boton}
         </div>`
