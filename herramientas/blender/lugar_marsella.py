@@ -41,6 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from horneado import *
 import horneado as H
+import vida, autos, mathutils
 
 SOL = (-0.45, 0.52, 0.75)               # mañana: del este y algo del sur (en el guion, sin girar)
 VUELTA = -50.0
@@ -475,12 +476,29 @@ while x < FX:
 suelo('GN', CALZADA, -40, -22, 122, 300, 0.04, carriles=(-40, 4.5, 'z'))       # la Canebière
 
 # --- terrazas, farolas, bolardos y árboles del paseo ----------------------------------
+def sin_azar (f, *a, **k):
+    """Hace la pieza con su propio azar y deja el del guion como estaba."""
+    e = random.getstate(); random.seed(int(abs(a[0]) * 977 + abs(a[1]) * 131) if a else 7)
+    try:
+        return f(*a, **k)
+    finally:
+        random.setstate(e)
+MIMBRE = [material(f'mimbre-{i}', color=c, rug=0.8) for i, c in enumerate([(0.42, 0.24, 0.11), (0.05, 0.16, 0.2), (0.5, 0.42, 0.3)])]
 def mesa (x, z):
-    cubo('EV', METAL, P(x, z, 0.74), (0.7, 0.7, 0.04))
-    barra('EV', METAL, P(x, z, 0), P(x, z, 0.74), 0.06)
-    for s in (-1, 1):                                                                   # dos sillas
-        cubo('EV', MADERA, P(x, z + s * 0.62, 0.45), (0.42, 0.42, 0.05))
-        cubo('EV', MADERA, P(x, z + s * 0.84, 0.72), (0.42, 0.05, 0.5))
+    sin_azar(lambda x, z: vida.mesa('EV', x, z, sillas=3, tela=MIMBRE[int(abs(z) // 9) % 3]), x, z)
+def parasol (x, z, tela, caida=(0.0, 0.0), y=0.0):
+    """El de los cafés: cuadrado, de tres metros, con faldón y pie de fundición."""
+    m4 = en(x, z, y, 0.0, caida); q = lambda a, b, c: m4 @ V((a, b, c)); r3 = m4.to_3x3()
+    torno('EV', METAL, m4, [(0.32, 0.0), (0.3, 0.07), (0.05, 0.1), (0.035, 2.62), (0.02, 2.75)], lados=8)
+    e = [(-1.5, -1.5), (1.5, -1.5), (1.5, 1.5), (-1.5, 1.5)]
+    for (a0, b0), (a1, b1) in zip(e, e[1:] + e[:1]):
+        am, bm = (a0 + a1) / 2, (b0 + b1) / 2
+        d = V((am, bm, 0)).normalized()
+        cara('EV', tela, [q(0, 0, 2.7), q(a0, b0, 2.28), q(am, bm, 2.24), q(a1, b1, 2.28)], hacia=H._girado(r3 @ V((0, 0, 1))))
+        for (p0, p1) in (((a0, b0), (am, bm)), ((am, bm), (a1, b1))):
+            h0, h1 = (2.28 if p == (a0, b0) or p == (a1, b1) else 2.24 for p in (p0, p1))
+            cara('EV', tela, [q(*p0, h0), q(*p1, h1), q(p1[0], p1[1], h1 - 0.24), q(p0[0], p0[1], h0 - 0.24)], hacia=H._girado(r3 @ d))
+        barra('EV', METAL, q(0, 0, 2.05), q(a0 * 0.62, b0 * 0.62, 2.44), 0.025)
 for z in np.arange(19.0, Z_ATRAS, -9.0):
     # la terraza del café: mesas en la acera con su sombrilla y otras bajo el soportal
     for dz in (0.0, -2.2):
@@ -489,33 +507,18 @@ for z in np.arange(19.0, Z_ATRAS, -9.0):
     lona = random.choice(LONA[:3])
     if random.random() < 0.3:             # la guerra: sombrilla tumbada en el suelo
         c0, a = P(17.0, z - 1.4, 0.12), random.random() * 6.3
-        for i in range(6):
-            a0, a1 = a + 2 * math.pi * i / 6, a + 2 * math.pi * (i + 1) / 6
-            cara('EV', lona, [c0 + V((0, 0, 0.25)), c0 + V((1.5 * math.cos(a0), 1.5 * math.sin(a0), 0)), c0 + V((1.5 * math.cos(a1), 1.5 * math.sin(a1), 0))], hacia=ARRIBA)
-        barra('EV', METAL, c0 + V((0, 0, 0.1)), c0 + V((2.2 * math.cos(a + 0.4), 2.2 * math.sin(a + 0.4), 0.05)), 0.07)
+        parasol(17.0, z - 1.4, lona, (1.2, 0.5), 0.9)
         continue
-    centro = P(17.3, z - 1.1, 2.4)
-    for i in range(6):
-        a0, a1 = 2 * math.pi * i / 6, 2 * math.pi * (i + 1) / 6
-        cara('EV', lona, [centro, centro + V((1.5 * math.cos(a0), 1.5 * math.sin(a0), -0.4)), centro + V((1.5 * math.cos(a1), 1.5 * math.sin(a1), -0.4))], hacia=ARRIBA)
-    barra('EV', METAL, P(17.3, z - 1.1, 0), centro, 0.07)
+    parasol(17.3, z - 1.1, lona)
 # El tráfico parado del Quai du Port: coches en los dos carriles, un autobús y
 # motos aparcadas junto al bordillo de la acera.
 def coche_fino (x, z):
     """Un utilitario a lo largo de z: chasis, capó y maletero más bajos, la
     cabina de cristal con su techo, ruedas, faros y pilotos."""
-    chapa = random.choice(CHAPAS)
-    largo, ancho = random.uniform(3.8, 4.4), 1.75
-    z0, z1 = z - largo / 2, z + largo / 2
-    caja('EV', chapa, x - ancho / 2, x + ancho / 2, z0, z1, 0.3, 0.85, baldosa=4)                     # la carrocería
-    caja('EV', VIDRIO, x - ancho / 2 + 0.08, x + ancho / 2 - 0.08, z0 + largo * 0.3, z1 - largo * 0.22, 0.85, 1.3, baldosa=4)  # las lunas
-    caja('EV', chapa, x - ancho / 2 + 0.1, x + ancho / 2 - 0.1, z0 + largo * 0.33, z1 - largo * 0.25, 1.3, 1.38, baldosa=4)    # el techo
-    for zr in (z0 + 0.75, z1 - 0.75):
-        for s in (-1, 1):
-            cubo('EV', NEGRO_BARCO, P(x + s * (ancho / 2 - 0.08), zr, 0.32), (0.26, 0.64, 0.64))     # las ruedas
-    for s in (-1, 1):
-        cubo('EP', FAROLA, P(x + s * 0.6, z0 + 0.02, 0.68), (0.32, 0.06, 0.12))                       # los faros
-        cubo('EV', CHAPAS[3], P(x + s * 0.65, z1 - 0.02, 0.7), (0.26, 0.06, 0.14))                    # los pilotos
+    random.choice(CHAPAS); random.uniform(3.8, 4.4)
+    n = int(abs(z) * 7.3)
+    autos.auto('EV', x, z, 0.0 if x < (CALLE0 + CALLE1) / 2 else math.pi, tipo=('utilitario', 'utilitario', 'berlina', 'todoterreno', 'furgoneta', 'utilitario', 'berlina')[n % 7],
+               chapa=autos.pintura((6, 9, 0, 5, 7, 2, 8, 6, 1, 9, 3)[n % 11]))
 
 # Tramos de calzada que se quedan para la guerra (el coche y el autobús
 # quemados, el cráter y la barricada): ahí no se para nadie.
@@ -528,12 +531,7 @@ while z > Z_ATRAS:
         z -= 2.0
         continue
     if random.random() < 0.12:
-        caja('EV', BUS, carril - 1.25, carril + 1.25, z - 12.0, z, 0.35, 3.2, baldosa=4)
-        caja('EV', BUS_FRANJA, carril - 1.27, carril + 1.27, z - 12.0, z, 0.9, 1.3, baldosa=4)
-        caja('EV', VIDRIO, carril - 1.27, carril + 1.27, z - 11.6, z - 0.4, 1.6, 2.7, baldosa=4)
-        for zr in (z - 2.2, z - 9.4):
-            for s in (-1, 1):
-                cubo('EV', NEGRO_BARCO, P(carril + s * 1.12, zr, 0.45), (0.3, 0.95, 0.95))
+        autos.autobus('EV', carril, z - 6.0, 0.0 if carril < 12.9 else math.pi, chapa=BUS, franja=BUS_FRANJA)
         z -= 12.0 + random.uniform(4, 9)
     else:
         coche_fino(carril, z - 2.2)
@@ -543,21 +541,27 @@ for z in np.arange(17.0, Z_ATRAS, -11.0):
         zm = z - k * 0.9
         if ocupada(zm - 1.0, zm + 1.0):
             continue
-        cubo('EV', random.choice(CHAPAS), P(CALLE1 + 0.3, zm, 0.55), (1.7, 0.3, 0.5), giro=math.pi / 2)
-        cubo('EV', NEGRO_BARCO, P(CALLE1 + 0.3, zm, 0.3), (1.6, 0.12, 0.6), giro=math.pi / 2)
+        random.choice(CHAPAS)
+        autos.escuter('EV', CALLE1 - 0.7, zm, math.pi / 2 + 0.25, chapa=autos.pintura((6, 0, 9, 2, 3)[int(abs(zm) * 3) % 5]))
 for z in np.arange(12.0, Z_ATRAS, -22.0):                                              # las farolas de la calle
-    barra('EV', METAL, P(CALLE1 + 0.3, z, 0), P(CALLE1 + 0.3, z, 7.5), 0.16)
-    barra('EV', METAL, P(CALLE1 + 0.3, z, 7.4), P(CALLE1 - 1.2, z, 7.6), 0.1)
-    cubo('EP', FAROLA, P(CALLE1 - 1.3, z, 7.45), (0.7, 0.35, 0.18))
+    torno('EV', METAL, en(CALLE1 + 0.3, z), [(0.2, 0.0), (0.2, 0.5), (0.13, 0.7), (0.1, 1.2), (0.06, 7.3)], lados=8)
+    cur = [P(CALLE1 + 0.3 - 1.7 * math.sin(k * math.pi / 10), z, 7.2 + 0.75 * (1 - math.cos(k * math.pi / 5)) / 2) for k in range(6)]
+    for a, b in zip(cur, cur[1:]):
+        barra('EV', METAL, a, b, 0.07)
+    elipsoide('EV', METAL, M.Translation(P(CALLE1 - 1.6, z, 7.95)), (0.42, 0.17, 0.1))
+    cubo('EP', FAROLA, P(CALLE1 - 1.6, z, 7.86), (0.55, 0.22, 0.05))
 for z in np.arange(20.0, Z_ATRAS, -14.0):
     if abs(z - BASE[1]) < 9.5:           # ninguna delante de la antena
         continue
-    barra('EV', METAL, P(ORILLA + 0.7, z, 0), P(ORILLA + 0.7, z, 4.6), 0.14)                      # farola del canto
-    cubo('EP', FAROLA, P(ORILLA + 0.7, z, 4.75), (0.4, 0.4, 0.35))
+    # farola del canto: basa, fuste que adelgaza y un farol de cristal con su tapa
+    m4 = en(ORILLA + 0.7, z)
+    torno('EV', METAL, m4, [(0.24, 0.0), (0.24, 0.18), (0.15, 0.3), (0.13, 0.8), (0.16, 0.86), (0.075, 0.95), (0.05, 4.2), (0.14, 4.3)], lados=8)
+    torno('EP', FAROLA, m4, [(0.13, 4.32), (0.2, 4.75)], lados=6)
+    torno('EV', METAL, m4, [(0.27, 4.75), (0.2, 4.9), (0.05, 5.02), (0.03, 5.15)], lados=6)
 for z in np.arange(20.0, Z_ATRAS, -5.0):
     if abs(z - BASE[1]) < 6.5:
         continue
-    cubo('EV', METAL, P(ORILLA + 0.3, z, 0.25), (0.34, 0.34, 0.5))                                # bolardo
+    torno('EV', METAL, en(ORILLA + 0.3, z), [(0.24, 0.0), (0.2, 0.05), (0.15, 0.12), (0.13, 0.32), (0.22, 0.42), (0.21, 0.5), (0.1, 0.54)], lados=9)   # noray de fundición
 
 # --- los barcos: veleros y lanchas amarrados de popa, entre pantalanes --------------------
 @vivo('flota')
@@ -612,7 +616,18 @@ def barco_fino (grupo, xp, z, largo, rumbo=-1, quemado=False):
         (g0, j0), (g1, j1) = techo[i], techo[(i + 1) % 4]
         q = [pt(f0, 1, k0, yb_), pt(f1, 1, k1, yb_), pt(g1, 1, j1, yt_), pt(g0, 1, j0, yt_)]
         cara(grupo, casco, q, hacia=H._girado((q[0] + q[2]) / 2 - centro))   # ya girada: que no gire dos veces
-    cara(grupo, casco, [pt(g, 1, j, yt_) for g, j in techo], hacia=ARRIBA)
+    # el techo, abombado, claro, con su escotilla y el pasamanos
+    fr = [(techo[0][0] + (techo[1][0] - techo[0][0]) * k / 3, (0.6 - 0.12 * k / 3), 0.07 * math.sin(math.pi * (k + 0.7) / 4)) for k in range(4)]
+    for (g0, j0, s0), (g1, j1, s1) in zip(fr, fr[1:]):
+        for a0, a1 in ((-1, -0.45), (-0.45, 0.45), (0.45, 1)):
+            h = lambda a_, s_: yt_ + (s_ if abs(a_) < 1 else 0)
+            cara(grupo, CUBIERTA, [pt(g0, 1, j0 * a0, h(a0, s0)), pt(g1, 1, j1 * a0, h(a0, s1)), pt(g1, 1, j1 * a1, h(a1, s1)), pt(g0, 1, j0 * a1, h(a1, s0))], hacia=ARRIBA)
+    cubo(grupo, VIDRIO, P(X((fa + fb) / 2 + 0.05), z, yt_ + 0.08), (0.55, 0.55, 0.05))
+    if not quemado:                       # la rueda del timón y su pedestal, en la bañera
+        torno(grupo, MASTIL, en(X(0.1), z, y0), [(0.09, 0), (0.05, 0.75)], lados=6)
+        aro = [P(X(0.1) + 0.06, z + 0.36 * math.cos(math.pi * k / 5), y0 + 0.8 + 0.36 * math.sin(math.pi * k / 5)) for k in range(10)]
+        for a, b in zip(aro, aro[1:] + aro[:1]):
+            barra(grupo, MASTIL, a, b, 0.03)
     for s in (-1, 1):                                                                    # las ventanas
         k = 0.7 - 0.1 * (alto - 0.55)
         cara(grupo, VIDRIO, [pt(fa + 0.05, s, k + 0.03, yb_ + alto * 0.4), pt(fb - 0.08, s, k - 0.05, yb_ + alto * 0.4),
@@ -635,7 +650,13 @@ def barco_fino (grupo, xp, z, largo, rumbo=-1, quemado=False):
         top = h0 + largo * (0.45 if quemado else 1.25)   # al quemado se le partió el mástil
         barra(grupo, MASTIL, P(mx, z, h0 - alto), P(mx, z, top), 0.13)                    # el mástil
         barra(grupo, MASTIL, P(mx, z, h0 + 0.5), P(X(0.06), z, h0 + 0.35), 0.09)          # la botavara
-        barra(grupo, CARBON if quemado else random.choice(LONA[:3]), P(mx, z, h0 + 0.72), P(X(0.1), z, h0 + 0.55), 0.3)   # la vela en su funda
+        funda = CARBON if quemado else random.choice(LONA[:3])                            # la vela en su funda: un huso, con sus cinchas
+        a, b = P(mx, z, h0 + 0.72), P(X(0.1), z, h0 + 0.55)
+        m4 = M.Translation(a) @ (b - a).to_track_quat('Z', 'X').to_matrix().to_4x4()
+        l = (b - a).length
+        torno(grupo, funda, m4, [(0.13, 0.0), (0.21, l * 0.12), (0.19, l * 0.45), (0.13, l * 0.8), (0.05, l)], lados=8)
+        for k in (0.2, 0.42, 0.64):
+            torno(grupo, MASTIL, m4, [(0.215 - k * 0.09, l * k - 0.03), (0.215 - k * 0.09, l * k + 0.03)], lados=8, tapas=(False, False))
         if quemado:
             cubo('EP', BRASA, P(X(0.18), z, y0 + 0.08), (largo * 0.2, semi(0.18) * 1.2, 0.06))   # las brasas de la bañera
         barra(grupo, JARCIA, P(mx, z, top), pt(1.0, 0, 0, borda(1.0)), 0.016)             # el estay
@@ -783,11 +804,20 @@ print('BARCOS cerca', n_barcos)
 # --- la guerra: lo que dejó el combate en el muelle -----------------------------------
 # Todo fuera del pasillo salvo las quemaduras, que son planas. Donde sale humo lo
 # pone el juego (`humos` de `marsellaPuerto`, con estas mismas coordenadas giradas).
+def cascote (mat, centro, tam, giro):
+    """Un trozo de muro: ocho esquinas, ninguna en su sitio, volcado."""
+    rr_ = random.Random(int(centro.x * 91 + centro.y * 53))
+    m = M.Translation(centro) @ mathutils.Euler((rr_.uniform(-0.6, 0.6), rr_.uniform(-0.6, 0.6), giro)).to_matrix().to_4x4()
+    e = [m @ V((sx * tam[0] * rr_.uniform(0.24, 0.55), sy * tam[1] * rr_.uniform(0.24, 0.55), sz * tam[2] * rr_.uniform(0.24, 0.55))) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+    for q in ((0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)):
+        c = sum((e[k] for k in q), V((0, 0, 0))) / 4
+        cara('EV', mat, [e[k] for k in q], hacia=H._girado(c - centro))
+
 def escombros (cx, cz, r, n, y=0.0):
     for _ in range(n):
         a, d = random.random() * 6.3, r * math.sqrt(random.random())
         t = random.uniform(0.25, 0.9) * (1.1 - d / r * 0.5)
-        cubo('EV', random.choice((SILLAR, SILLAR_OSCURO, CARBON, LOSA_GRIS)),
+        cascote(random.choice((SILLAR, SILLAR_OSCURO, CARBON, LOSA_GRIS)),
              P(cx + d * math.cos(a), cz + d * math.sin(a), y + t * 0.3 + (r - d) / r * 0.35), (t, t * random.uniform(0.6, 1.5), t * 0.7), giro=random.random() * 3)
 
 def quemadura (cx, cz, r, y=0.025, grupo='EP'):
@@ -800,12 +830,7 @@ def quemadura (cx, cz, r, y=0.025, grupo='EP'):
 def coche_quemado (x, z, giro_z=0.0):
     """Calcinado: la chapa negra y oxidada sobre las llantas, sin cristales, con
     los montantes al aire y las brasas dentro."""
-    cubo('EV', CARBON, P(x, z, 0.42), (1.75, 4.2, 0.6), giro=giro_z)
-    cubo('EV', OXIDO, P(x, z - 1.4, 0.74), (1.6, 1.2, 0.05), giro=giro_z)                       # el capó
-    for s in (-1, 1):
-        for dz in (-0.8, 0.9):
-            barra('EV', CARBON, P(x + s * 0.75, z + dz, 0.72), P(x + s * 0.65, z + dz * 0.8, 1.25), 0.07)
-    cubo('EV', OXIDO, P(x, z + 0.05, 1.27), (1.4, 1.5, 0.05), giro=giro_z)                      # el techo hundido
+    autos.auto('EV', x, z, giro_z, tipo='berlina', quemado=True)
     for _ in range(5):                                                                        # rescoldos sueltos
         cubo('EP', BRASA, P(x + random.uniform(-0.5, 0.5), z + random.uniform(-0.9, 1.0), 0.73), (0.22, 0.3, 0.04), giro=random.random() * 3)
     quemadura(x, z, 3.2, 0.03, 'EP')
@@ -813,11 +838,7 @@ def coche_quemado (x, z, giro_z=0.0):
 coche_quemado(CALLE0 + 1.75, -70.0, 0.25)                         # en el juego (-11, -30)
 # el autobús calcinado, cruzado en la calzada
 bx, bz = CALLE1 - 1.75, -20.0                                     # en el juego (-14,6, -80)
-cubo('EV', CARBON, P(bx, bz, 1.7), (2.5, 12.0, 2.7), giro=0.18)
-cubo('EV', OXIDO, P(bx, bz - 2.5, 3.1), (2.0, 4.0, 0.1), giro=0.18)
-cubo('EV', NEGRO_BARCO, P(bx, bz, 2.15), (2.56, 11.2, 1.05), giro=0.18)          # las ventanas reventadas
-for zr in (bz - 3.6, bz + 3.6):
-    cubo('EV', NEGRO_BARCO, P(bx, zr, 0.45), (2.6, 0.95, 0.9), giro=0.18)         # las llantas
+autos.autobus('EV', bx, bz, 0.18, quemado=True)
 for _ in range(6):
     cubo('EP', BRASA, P(bx + random.uniform(-0.8, 0.8), bz + random.uniform(-4, 5), 1.0), (0.3, 0.4, 0.05), giro=random.random() * 3)
 quemadura(bx, bz, 7.0, 0.03)
@@ -830,9 +851,9 @@ for (cz, r, n) in ((-60.0, 2.4, 16), (-8.0, 2.0, 12), (48.0, 2.6, 16), (-118.0, 
 # la barricada de sacos de los soldados, en la calzada junto a su línea
 for fila in range(3):
     for zz in np.arange(-113.5, -99.0, 0.62):
-        cubo('EV', SACO, P(CALLE0 + 0.5 + (fila % 2) * 0.05, zz + (fila % 2) * 0.31, 0.15 + fila * 0.27), (0.5, 0.6, 0.28), giro=random.uniform(-0.08, 0.08))
+        elipsoide('EV', SACO, M.Translation(P(CALLE0 + 0.5 + (fila % 2) * 0.05, zz + (fila % 2) * 0.31, 0.15 + fila * 0.27)) @ M.Rotation(random.uniform(-0.08, 0.08), 4, 'Z'), (0.5 * 0.56, 0.6 * 0.56, 0.17))
     for xx in np.arange(CALLE0 + 1.0, CALLE0 + 4.2, 0.62):
-        cubo('EV', SACO, P(xx + (fila % 2) * 0.31, -113.8, 0.15 + fila * 0.27), (0.6, 0.5, 0.28), giro=random.uniform(-0.08, 0.08))
+        elipsoide('EV', SACO, M.Translation(P(xx + (fila % 2) * 0.31, -113.8, 0.15 + fila * 0.27)) @ M.Rotation(random.uniform(-0.08, 0.08), 4, 'Z'), (0.6 * 0.56, 0.5 * 0.56, 0.17))
 # quemaduras planas en el muelle, donde cayeron los primeros disparos
 for (cx, cz, r) in ((-3.0, -80.0, 1.8), (4.0, -46.0, 2.3), (-1.0, -12.0, 1.6), (6.5, 6.0, 1.4)):
     quemadura(cx, cz, r)                                          # planas: los bichos pasan por encima
@@ -985,4 +1006,4 @@ terminar(
     },
     exportes=[('lugar-marsella', ['S', 'E', 'GN', 'EV', 'EF', 'EP']), ('lugar-marsella-ciudad', ['C', 'G', 'T', 'CP'])],
     sol_hacia=SOL_JUEGO, sol_color=(1.0, 0.94, 0.84), sol_fuerza=3.6, cielo_fuerza=0.55, cielo_altura=32, cielo_giro=20,
-    escala=0.42, satura=0.8, no_alumbran=('CP',))
+    escala=0.42, satura=0.8, no_alumbran=('CP',), fundir=True, suaves=('saco',))

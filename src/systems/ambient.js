@@ -5,6 +5,7 @@ import { fieldWidth } from '../world.js'
 import { crearAves } from './aves.js'
 import { tramoLibre, sePisa, alturaSuelo } from './navegacion.js'
 import { crearRata } from './rata.js'
+import { HECHURAS, crearCorro } from './bichos.js'
 
 // Vida del escenario. Nada de esto toca la partida: son cosas que pasan por su
 // cuenta para que el sitio no parezca una maqueta parada. Todo va por encima o
@@ -269,19 +270,6 @@ export function createAmbient (scene) {
     rags.push({ mesh: rag, phase: Math.random() * 6 })
   }
 
-  // Columna de humo de un coche que sigue ardiendo al borde de la carretera.
-  const smokeMat = new THREE.MeshBasicMaterial({ color: 0x6e6a66, transparent: true, opacity: 0.4, depthWrite: false })
-  const smokeGeo = new THREE.SphereGeometry(0.45, 6, 5)
-  const stack = []
-  const stackX = (Math.random() < 0.5 ? -1 : 1) * (half + 4.5)
-  const stackZ = rand(FIELD.spawnZ + 8, FIELD.baseZ - 8)
-  for (let i = 0; i < 9; i++) {
-    const p = new THREE.Mesh(smokeGeo, smokeMat.clone())
-    p.position.set(stackX, 0, stackZ)
-    scene.add(p)
-    stack.push({ mesh: p, t: i / 9 })
-  }
-
   // ===========================================================================
   // presencia alienígena
   // ===========================================================================
@@ -477,64 +465,20 @@ export function createAmbient (scene) {
   // Todos van a base de carreras cortas con parones, que es como se mueve un
   // animal pequeño de verdad; a velocidad constante parecen un juguete tirado
   // con una cuerda.
-  const BICHOS = {
-    lagartija: () => {
-      const piel = new THREE.MeshStandardMaterial({ color: 0x6f7a44, roughness: 0.85 })
-      const g = new THREE.Group()
-      const cuerpo = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.18, 3, 7), piel)
-      cuerpo.rotation.x = Math.PI / 2
-      g.add(cuerpo)
-      const cola = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.28, 5), piel)
-      cola.rotation.x = -Math.PI / 2
-      cola.position.z = 0.22
-      g.add(cola)
-      // La cabeza. Nada de `Object.assign` con `position`: en three.js esa
-      // propiedad no admite que se le asigne otro vector y reventaba al salir
-      // la primera lagartija, o sea en cualquier tramo de arena.
-      const cabeza = new THREE.Mesh(new THREE.SphereGeometry(0.055, 7, 5), piel)
-      cabeza.position.set(0, 0.01, -0.15)
-      g.add(cabeza)
-      return g
-    },
-    cangrejo: () => {
-      const caparazon = new THREE.MeshStandardMaterial({ color: 0xc2593a, roughness: 0.6 })
-      const g = new THREE.Group()
-      const cuerpo = new THREE.Mesh(new THREE.SphereGeometry(0.11, 9, 6), caparazon)
-      cuerpo.scale.set(1.35, 0.6, 1)
-      g.add(cuerpo)
-      for (const lado of [-1, 1]) {
-        const pinza = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), caparazon)
-        pinza.position.set(lado * 0.17, 0, -0.07)
-        g.add(pinza)
-      }
-      return g
-    },
-    liebre: () => {
-      const pelo = new THREE.MeshStandardMaterial({ color: 0x8d7a5c, roughness: 0.95 })
-      const g = new THREE.Group()
-      const cuerpo = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), pelo)
-      cuerpo.scale.set(0.8, 0.9, 1.35)
-      g.add(cuerpo)
-      for (const lado of [-1, 1]) {
-        const oreja = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.13, 2, 5), pelo)
-        oreja.position.set(lado * 0.04, 0.16, -0.1)
-        oreja.rotation.x = -0.25
-        g.add(oreja)
-      }
-      return g
-    }
-  }
+  // Sus cuerpos y su manera de moverse están en bichos.js.
+  const BICHOS = HECHURAS
   // Cuánto corre, cuánto para y cuánto bota al correr.
   const TROTE = {
     lagartija: { veloz: [3.2, 5], carrera: [0.35, 0.8], parada: [0.6, 2.2], bote: 0 },
     cangrejo: { veloz: [1.2, 2], carrera: [0.5, 1.4], parada: [0.8, 2.5], bote: 0 },
-    liebre: { veloz: [4, 6.5], carrera: [0.5, 1.2], parada: [1, 3], bote: 0.1 }
+    liebre: { veloz: [4, 6.5], carrera: [0.5, 1.2], parada: [1, 3], bote: 0 }
   }
   let tipoBicho = 'lagartija'
   const cacheBichos = new Map()
   const bicho = { mesh: null, timer: rand(14, 50), active: false, vz: 0, fase: 'para', t: 0, base: 0 }
   // La rata va aparte: tiene modelo, animaciones y su manera de moverse (rata.js).
   const rata = crearRata(scene, { algunCuerpo, sePisa, alturaSuelo })
+  const corro = crearCorro(scene, { algunCuerpo, sePisa, alturaSuelo })
   let cruces = 0
   function soltarRata () {
     if (!rata.lista) { bicho.timer = 2; return }
@@ -557,7 +501,6 @@ export function createAmbient (scene) {
       const m = BICHOS[tipoBicho]()
       m.name = 'ambiente-bicho'
       m.visible = false
-      m.traverse(o => { if (o.isMesh) o.castShadow = true })
       scene.add(m)
       cacheBichos.set(tipoBicho, m)
     }
@@ -570,7 +513,7 @@ export function createAmbient (scene) {
     bicho.G = tramo.G
     bicho.z0 = tramo.z0
     bicho.z1 = tramo.z1
-    bicho.base = 0.1
+    bicho.base = 0
     bicho.mesh.position.set(tramo.x, bicho.base, dir > 0 ? tramo.z0 + 0.2 : tramo.z1 - 0.2)
     bicho.mesh.rotation.y = dir > 0 ? Math.PI : 0      // tienen la cabeza hacia -z
     bicho.mesh.scale.setScalar(1)
@@ -629,6 +572,7 @@ export function createAmbient (scene) {
       p.y = bicho.base + piso
     }
     bicho.mesh.rotation.y = bicho.vz >= 0 ? Math.PI : 0
+    bicho.mesh.userData.mover?.(dt, bicho.fase === 'corre' ? Math.abs(bicho.vz) : 0)
     // Al final de su tramo se escabulle (se encoge, como metiéndose en un hueco).
     const alFinal = bicho.vz > 0 ? p.z > bicho.z1 - 0.4 : p.z < bicho.z0 + 0.4
     if (alFinal || bicho.vida > 40) bicho.mesh.scale.multiplyScalar(Math.max(0, 1 - dt * 5))
@@ -716,6 +660,9 @@ export function createAmbient (scene) {
         // Donde es del lugar (Marsella), la primera pasa pronto.
         bicho.timer = destino.rata ? rand(6, 12) : rand(15, 60)
       }
+      // Palomas en las ciudades; junto al agua, gaviotas.
+      const conMar = suelo === 'playa' || /muelle|puerto|paseo mar|malec|playa|bah[ií]a|espig/i.test(destino.lugar ?? '')
+      corro.vestir(destino.arena ? null : conMar ? 'gaviota' : animal === 'rata' || suelo === 'parque' || destino.palomas ? 'paloma' : null)
       if (alturaEn) {
         // El carril con el decorado más bajo, y por encima de él. En una ciudad
         // de rascacielos eso las saca del encuadre: mejor que verlas atravesar
@@ -768,7 +715,8 @@ export function createAmbient (scene) {
       }
     },
     // Para las comprobaciones: cómo ha quedado lo que vuela en esta misión.
-    asustarAves: aves.asustar,
+    asustarAves: () => { aves.asustar(); corro.espantar(0, -12) },
+    corro,
     naves: scouts.map(s => s.ship),
     aves,
     estiloDeAves,
@@ -931,6 +879,7 @@ export function createAmbient (scene) {
       })
 
       moverBicho(dt)
+      corro.mover(dt, () => elegirTramo(half + 1.6, half + 7, 1, 5))
 
       // polvo arrastrado
       const arr = dustGeo.attributes.position.array
@@ -950,16 +899,6 @@ export function createAmbient (scene) {
         r.phase += dt * 3.4
         r.mesh.rotation.y = Math.sin(r.phase) * 0.5
         r.mesh.rotation.z = Math.sin(r.phase * 1.7) * 0.25
-      }
-
-      // columna de humo: cada bola sube, se hincha y se desvanece en bucle
-      for (const p of stack) {
-        p.t += dt * 0.22
-        if (p.t > 1) p.t -= 1
-        p.mesh.position.y = 0.6 + p.t * 9
-        p.mesh.position.x = stackX + Math.sin(p.t * 3) * 1.4 + p.t * 2.5
-        p.mesh.scale.setScalar(0.5 + p.t * 2.4)
-        p.mesh.material.opacity = 0.42 * (1 - p.t)
       }
     }
   }

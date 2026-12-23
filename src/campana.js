@@ -328,14 +328,13 @@ export const PAISES = [
         waves: OLEADAS.formas
       },
       {
-        name: 'Lyon', llegada: 'lyon', lugar: 'Muelle del Saona · bajo Fourvière', mapa: sitio(45.76, 4.84),
-        // El muelle del Saona hecho en Blender (herramientas/blender/lugar_lyon.py):
-        // el Viejo Lyon y Fourvière al otro lado del río, de día.
-        escenario: 'lyonSaona', suelo: 'adoquin', tonoSuelo: 0xbdb5a4, hitos: [],
-        // Bajan de Fourvière y cruzan la pasarela: nacen donde llega al muelle
-        // (z = -133) y vienen deprisa hasta -80.
-        entrada: { z: -131, fondo: 4 },
-        fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 140, nieblaLejos: 460 },
+        name: 'Lyon', llegada: 'lyon', lugar: 'Pont Bonaparte · bajo Fourvière', mapa: sitio(45.76, 4.84),
+        // El puente y la ciudad con su plano de verdad (herramientas/blender/lugar_lyon.py).
+        escenario: 'lyonSaona', suelo: 'adoquin', tonoSuelo: 0xb4aea4, hitos: [],
+        // Bajan de Fourvière por el conducto de resina y salen por su boca, en la
+        // avenida (z = -126, 17 de ancho): nacen dentro.
+        entrada: { z: -133, fondo: 6, abanico: { ancho: 1.7, hasta: -108 } },
+        fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 420, nieblaLejos: 2600 },
         sinNubes: true,
         resumen: 'Vienen acorazados, y en fila.',
         parte: ['Encontramos la primera sala de experimentos entera. Camillas, correas, y un olor que no se va de la ropa.',
@@ -348,7 +347,7 @@ export const PAISES = [
         // El Campo de Marte hecho en Blender (herramientas/blender/lugar_paris.py):
         // el paseo de gravilla entre los céspedes, los castaños y la torre al
         // fondo, de día. La torre va dentro del modelo.
-        escenario: 'parisMarte', suelo: 'tierra', tonoSuelo: 0xc4b79c, hitos: [],
+        escenario: 'parisMarte', palomas: true, suelo: 'tierra', tonoSuelo: 0xc4b79c, hitos: [],
         // Salen del túnel de debajo de la torre: nacen dentro de la boca, bajo
         // el suelo, y suben por la rampa (el `hueco` de parisMarte).
         entrada: { z: -127, fondo: 3 },

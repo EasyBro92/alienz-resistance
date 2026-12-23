@@ -45,6 +45,7 @@ MODELOS = os.path.join(RAIZ, 'public', 'models')
 TMP = os.path.join(PH, '_reducidas')
 os.makedirs(TMP, exist_ok=True)
 LADO_LUZ = 512 if RAPIDO else 2048
+EMPAQUE = 'blender'                       # 'estantes' (H.EMPAQUE = …): para sitios de miles de caras sueltas
 MUESTRAS = 10 if RAPIDO else 40
 V = mathutils.Vector
 M = mathutils.Matrix
@@ -1495,6 +1496,41 @@ def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuer
             a = (a * 4 + np.roll(a, 1, 0) + np.roll(a, -1, 0) + np.roll(a, 1, 1) + np.roll(a, -1, 1)) / 8
         return a
 
+    def estantes (o, luz):
+        """Cada cara, su rectángulo del mapa de luz, colocados por estantes de más alto a
+        más bajo y con la escala más grande que quepa. El despliegue de Blender deja casi
+        todo el mapa vacío cuando hay miles de islas (Lyon: usaba una cuarta parte, y las
+        fachadas sin píxeles salían NEGRAS)."""
+        fichas = []
+        for p in o.data.polygons:
+            c = [o.data.vertices[i].co for i in p.vertices]
+            a = max((c[i] - c[i - 1] for i in range(len(c))), key=lambda d: d.length)
+            if a.length < 1e-6: a = V((1, 0, 0))
+            u = a.normalized(); v = p.normal.cross(u)
+            xy = np.array([(q.dot(u), q.dot(v)) for q in c]); xy -= xy.min(axis=0)
+            w, h = xy.max(axis=0)
+            if h > w: xy = xy[:, ::-1]; w, h = h, w
+            fichas.append((h, w, p, xy))
+        fichas.sort(key=lambda t: (-t[0], -t[1]))
+        borde = 4
+        def coloca (s, sitios=None):
+            x = y = alto_fila = 0
+            for h, w, p, xy in fichas:
+                pw, ph = min(LADO_LUZ, math.ceil(max(1.0, w * s)) + borde), math.ceil(max(1.0, h * s)) + borde
+                if x + pw > LADO_LUZ: x = 0; y += alto_fila; alto_fila = 0
+                if sitios is not None: sitios.append((x, y))
+                alto_fila = max(alto_fila, ph); x += pw
+            return y + alto_fila
+        lo, hi = 0.0, 60.0
+        for _ in range(22):
+            s = (lo + hi) / 2
+            if coloca(s) <= LADO_LUZ and max(t[1] for t in fichas) * s < LADO_LUZ - borde: lo = s
+            else: hi = s
+        sitios = []; coloca(lo, sitios)
+        for (h, w, p, xy), (x, y) in zip(fichas, sitios):
+            for li, (a, b) in zip(p.loop_indices, xy):
+                luz.data[li].uv = ((x + borde / 2 + a * lo) / LADO_LUZ, (y + borde / 2 + b * lo) / LADO_LUZ)
+        print('ESTANTES', o.name, len(fichas), 'caras a', round(lo, 2), 'px/m')
     # Primero todos los UV de luz (el despliegue no depende de la luz)…
     for grupo, o in objetos.items():
         tipo = grupos[grupo][1]
@@ -1503,6 +1539,8 @@ def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuer
             for lp in o.data.loops:
                 co = o.data.vertices[lp.vertex_index].co
                 luz.data[lp.index].uv = uv_suelo(co.x, -co.y)
+        elif tipo == 'atlas' and EMPAQUE == 'estantes':
+            estantes(o, capa_luz(o))
         elif tipo == 'atlas':
             capa_luz(o)
             bpy.ops.object.select_all(action='DESELECT')

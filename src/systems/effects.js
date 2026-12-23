@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { brilla } from './resplandor.js'
+import { humoBlando } from '../humo-blando.js'
 
 // Efectos puramente visuales: trazadoras, salpicaduras y números flotantes.
 // Nada de esto afecta a la lógica; el daño ya se aplicó al disparar.
@@ -77,6 +78,7 @@ export function createEffects (scene, camera) {
   const shellGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.09, 6)
   const shellMat = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.25, metalness: 0.9 })
   const smokeGeo = new THREE.SphereGeometry(0.12, 6, 5)
+  const bocanada = new THREE.SphereGeometry(0.16, 10, 7)
   const arrowShaft = new THREE.CylinderGeometry(0.02, 0.02, 0.7, 5)
   const arrowMat = new THREE.MeshStandardMaterial({ color: 0x6a4a2c, roughness: 0.8 })
 
@@ -93,9 +95,9 @@ export function createEffects (scene, camera) {
   }
 
   function smoke (position, count = 3, color = 0xbfbfbf) {
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false })
+    const mat = humoBlando(color, 0.6)
     for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(smokeGeo, mat)
+      const m = new THREE.Mesh(bocanada, mat)
       m.position.copy(position)
       scene.add(m)
       debris.push({

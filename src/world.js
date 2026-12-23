@@ -1757,6 +1757,8 @@ export function createWorld (canvas) {
     m.onBeforeCompile = sh => {
       sh.uniforms.uT = reloj
       sh.uniforms.uClaro = { value: claro }
+      // De frente y a media altura: el reguero de luz cae hacia quien mira.
+      sh.uniforms.uSolAgua = { value: new THREE.Vector3(...(cfg.sol ?? [0.25, 0.5, -0.83])).normalize() }
       sh.uniforms.uFilo = { value: filo }
       sh.uniforms.uOlas = { value: olas }
       sh.uniforms.uUvMetro = { value: cfg.uvMetro ?? 0 }
@@ -1766,7 +1768,7 @@ export function createWorld (canvas) {
         .replace('#include <project_vertex>', '#include <project_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;')
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-varying vec3 vMundo; uniform float uT, uFilo, uOlas, uUvMetro, uCorre; uniform vec3 uClaro;
+varying vec3 vMundo; uniform float uT, uFilo, uOlas, uUvMetro, uCorre; uniform vec3 uClaro, uSolAgua;
 float azarAgua (vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float olaAgua (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(azarAgua(i), azarAgua(i + vec2(1.0, 0.0)), f.x), mix(azarAgua(i + vec2(0.0, 1.0)), azarAgua(i + vec2(1.0, 1.0)), f.x), f.y); }`)
@@ -1800,6 +1802,19 @@ float olaAgua (vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   // La cresta coge la luz del cielo: un brillo corto que nace, corre y se apaga.
   float cresta = smoothstep(0.42, 0.8, cuesta + tuerce * 0.35);
   diffuseColor.rgb = mix(diffuseColor.rgb, uClaro, min(1.0, cresta * (uFilo + 0.1)) + lejos * 0.5 * (1.0 - cresta));
+  // El cielo en el agua (23/12): la cara de la ola que mira de refilón lo refleja y la que
+  // mira de frente deja ver el fondo. Y el centelleo del sol, a chispas que nacen y se
+  // apagan con el rizo menudo; de lejos se junta en un reguero.
+  vec3 ojoA = normalize(cameraPosition - vMundo);
+  float rizo = (olaAgua(p * 2.3 + vec2(uT * 0.9, -uT * 0.6)) - 0.5) * v4;
+  float rizo2 = (olaAgua(p * 3.1 + vec2(-uT * 0.7, uT * 1.1) + 17.0) - 0.5) * v4;
+  vec2 cae = vec2(0.17, 0.52) * cos(f1) * 0.10 * v1 + vec2(-0.42, 0.86) * cos(f2) * 0.09 * v2
+    + vec2(0.5, 0.86) * cos(f3) * 0.10 * v3 * viento + vec2(-0.43, 0.9) * cos(f4) * 0.08 * v4 * viento + vec2(rizo, rizo2) * 0.34;
+  vec3 nAgua = normalize(vec3(-cae.x * uOlas, 1.0, -cae.y * uOlas));
+  float refl = pow(1.0 - clamp(dot(nAgua, ojoA), 0.0, 1.0), 3.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uClaro, refl * 0.5 * (1.0 - lejos));
+  float chispa = pow(max(dot(reflect(-ojoA, nAgua), uSolAgua), 0.0), 70.0) * smoothstep(0.35, 0.75, olaAgua(p * 1.7 + vec2(uT * 1.3, uT * 0.4)));
+  diffuseColor.rgb += uClaro * chispa * 0.9 * (1.0 - lejos);
 }`)
     }
     m.customProgramCacheKey = () => 'agua'
@@ -2577,23 +2592,29 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
         attribute float aAlfa;
         uniform float escala;
         varying float vAlfa;
+        varying float vAlto;
         #include <fog_pars_vertex>
         void main () {
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           gl_PointSize = min(aTam * escala / -mvPosition.z, 512.0);
           gl_Position = projectionMatrix * mvPosition;
           vAlfa = aAlfa;
+          vAlto = position.y;
           #include <fog_vertex>
         }`,
       fragmentShader: `
         uniform sampler2D mapa;
         uniform vec3 color;
         varying float vAlfa;
+        varying float vAlto;
         #include <fog_pars_fragment>
         void main () {
           float a = texture2D(mapa, gl_PointCoord).a * vAlfa;
           if (a < 0.01) discard;
-          gl_FragColor = vec4(color * (0.8 + 0.4 * (1.0 - gl_PointCoord.y)), a);
+          // Negro donde arde y gris según sube y se abre (23/12): entero negro, de
+          // lejos parecía un trozo de mapa sin hacer.
+          vec3 c = mix(color, vec3(0.24, 0.235, 0.23), smoothstep(1.0, 16.0, vAlto));
+          gl_FragColor = vec4(c * (0.75 + 0.6 * (1.0 - gl_PointCoord.y)), a * mix(0.85, 0.5, smoothstep(2.0, 14.0, vAlto)));
           #include <fog_fragment>
         }`,
       transparent: true,

@@ -2204,11 +2204,11 @@ const PARIS_PLANOS = [
 // Lyon (03/10): desde la Presqu'île, mirando al oeste a Fourvière por encima del
 // Saona y del Viejo Lyon; luego gira río abajo y baja al muelle.
 const LYON_PLANOS = [
-  { k: 0, pos: [-260, 160, 120], mira: [120, 40, -60] },
-  { k: 0.3, pos: [-150, 120, 230], mira: [60, 20, -60] },
-  { k: 0.56, pos: [-50, 72, 130], mira: [20, 8, -60] },
-  { k: 0.76, pos: [-8, 42, 74], mira: [0, 5, -60] },
-  { k: 0.9, pos: [-3, 24, 42], mira: [0, 3, -40] }
+  { k: 0, pos: [-150, 62, 6], mira: [70, 62, -480] },
+  { k: 0.3, pos: [-90, 50, 24], mira: [84, 50, -400] },
+  { k: 0.56, pos: [-36, 36, 40], mira: [40, 24, -240] },
+  { k: 0.76, pos: [-8, 26, 58], mira: [6, 9, -130] },
+  { k: 0.9, pos: [-2, 18, 40], mira: [0, 4, -70] }
 ]
 // Nápoles (06/10): la postal desde el mar —el Castel dell'Ovo delante, la ciudad
 // a la izquierda y el Vesubio cerrando la bahía—; luego gira hacia el paseo y baja.
@@ -4552,6 +4552,7 @@ if (import.meta.env.DEV) {
     niveles: NIVELES,
     ambiente: () => ambient.estado(),
     avesDePrueba: ambient.aves,
+    corroDePrueba: ambient.corro,
     navesDePrueba: () => ambient.naves,
     ambientePaso: dt => ambient.update(dt),
     ambienteDePrueba: ambient,
