@@ -37,7 +37,9 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
   const puede = s => vivo(s) && !s.spec.fija && HABLAN.includes(s.key)
   const azar = l => l[Math.floor(Math.random() * l.length)]
 
-  function decir (s, frase, mira = null) {
+  // `voz`: que además lo diga en alto (las charlas; lo del combate llega aquí solo
+  // cuando no hay voz que ponerle).
+  function decir (s, frase, mira = null, voz = false) {
     if (!charlasGuardado() || !frase || !vivo(s)) return false
     nombre.textContent = s.spec.name.replace('Capitán ', '')
     nombre.style.color = `color-mix(in srgb, #${s.spec.color.toString(16).padStart(6, '0')} 62%, #101418)`
@@ -47,6 +49,14 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
     s.hablar?.(dura, mira)
     colocar()
     el.classList.add('show')
+    if (voz) {
+      const esta = ahora
+      voces.frase(s.key, frase, { x: s.mesh.position.x / 7 }).then(seg => {
+        if (!seg) return
+        // El que contesta espera a que este acabe de hablar.
+        if (ahora === esta) esta.resto = Math.max(esta.resto, seg + 0.35)
+      })
+    }
     return true
   }
   function quitar () {
@@ -112,7 +122,7 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
       if (ahora || cola.length || reloj - (ultimo.grande ?? -99) < 25) return
       const hay = soldados().filter(puede)
       const s = hay.sort((a, b) => Math.abs(a.mesh.position.x - z.mesh.position.x) - Math.abs(b.mesh.position.x - z.mesh.position.x))[0]
-      if (s && decir(s, fraseDe(s.key, 'grande'))) ultimo.grande = reloj
+      if (s && decir(s, fraseDe(s.key, 'grande'), null, true)) ultimo.grande = reloj
     },
     // `dt` en segundos de reloj, no de partida: a doble velocidad se lee igual.
     update (dt) {
@@ -127,7 +137,7 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
         if (cola[0].espera <= 0) {
           const t = cola.shift()
           // Si el que iba a contestar ya no está, se acaba la conversación.
-          if (!decir(t.s, t.frase, t.mira)) cola = []
+          if (!decir(t.s, t.frase, t.mira, true)) cola = []
         }
         return
       }

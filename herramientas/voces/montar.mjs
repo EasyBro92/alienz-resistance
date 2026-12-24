@@ -19,7 +19,7 @@
 // cada hablante en UN archivo, `public/voces/<hablante>.<huella>.mp3`, y apunta
 // en `src/voces.json` en qué byte empieza cada frase.
 //
-// Un archivo por hablante y no uno por frase (serían 250 peticiones) ni uno para
+// Un archivo por hablante y no uno por frase (serían 650 peticiones) ni uno para
 // todos (un mega que casi nadie oiría entero): el juego baja el de un soldado
 // cuando ese soldado sale al campo. La huella en el nombre deja que el móvil lo
 // guarde para siempre sin quedarse nunca con uno viejo.
@@ -34,7 +34,8 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { reparto, VOCES_PIPER } from './frases.mjs'
+import { reparto, VOCES_PIPER, comoSuena } from './frases.mjs'
+import { senaDe } from '../../src/personalidad.js'
 import { EJECUTABLE, modeloDe, entornoPiper } from './bajar-piper.mjs'
 import { claveElevenLabs, vocesElevenLabs, repartirVoces, decirElevenLabs, MODELO, actuar } from './elevenlabs.mjs'
 import { leerWav, recortar, apretar, igualar, afinar, porRadio, aMp3, silencio, juntar } from './sonido.mjs'
@@ -53,16 +54,15 @@ const todos = reparto()
 // Con ElevenLabs, cada hablante su voz de la cuenta: chica si con Piper la tenía
 // de mujer (sharF, claude).
 const deEleven = clave
-  ? repartirVoces(Object.entries(todos).map(([quien, { voz }]) => ({ quien, chica: voz[0] === 'sharF' || voz[0] === 'claude' })), await vocesElevenLabs(clave))
+  ? repartirVoces(Object.entries(todos).map(([quien, { voz }]) => ({ quien, chica: voz[0] === 'sharF' })), await vocesElevenLabs(clave))
   : null
 
 // --tope N: no gastar más de N letras de ElevenLabs. Entran personajes ENTEROS, en
 // este orden (los que más se oyen primero), y los que no quepan siguen con Piper:
 // a medias, un soldado cambiaría de voz de una frase a otra (04/12: el plan gratis
 // da 10.000 letras al mes y con las acotaciones todas son unas 9.300).
-const ORDEN = ['mando', 'apoyo', 'archer-m', 'archer-f', 'rifle-m', 'rifle-f', 'shotgun-m', 'shotgun-f', 'sniper-m', 'sniper-f',
-  'flamer-m', 'flamer-f', 'gunner-m', 'gunner-f', 'capitan-m', 'capitan-f', 'misil-m', 'misil-f', 'mortar-m', 'mortar-f',
-  'jill', 'claire', 'rebecca', 'sheva', 'ada']
+const ORDEN = ['mando', 'apoyo', 'archer', 'rifle', 'shotgun', 'sniper', 'flamer', 'gunner', 'capitan', 'misil', 'mortar',
+  'jill', 'claire', 'rebecca', 'sheva', 'ada-m', 'ballestera']
 const iTope = process.argv.indexOf('--tope')
 if (deEleven && iTope > 0) {
   let queda = Number(process.argv[iTope + 1])
@@ -73,7 +73,7 @@ if (deEleven && iTope > 0) {
     let cuesta = 0
     for (const [momento, lista] of Object.entries(frases)) {
       for (const texto of lista) {
-        const dicho = actuar(quien, momento, texto)
+        const dicho = actuar(quien, momento, comoSuena(texto))
         if (!fs.existsSync(path.join(crudo, huella('eleven:' + MODELO, v.voice_id, tono, voz[2], dicho).slice(0, 14) + '.wav'))) cuesta += dicho.length
       }
     }
@@ -93,7 +93,7 @@ for (const [quien, { voz, frases }] of Object.entries(todos)) {
   for (const [momento, lista] of Object.entries(frases)) {
     lista.forEach((texto, i) => {
       // Con ElevenLabs se le dice además cómo decirla (`actuar`), y eso entra en la huella.
-      const dicho = deEleven?.[quien] ? actuar(quien, momento, texto) : texto
+      const dicho = deEleven?.[quien] ? actuar(quien, momento, comoSuena(texto)) : comoSuena(texto)
       lineas.push({ quien, momento, i, texto, dicho, nombre, tono, ritmo, motor, id: huella(motor, nombre, tono, ritmo, dicho).slice(0, 14) })
     })
   }
@@ -119,7 +119,7 @@ if (faltan.some(l => l.motor.startsWith('eleven'))) {
 } else if (faltan.length && conWindows) {
   // Windows sí tiene mando de tono: se lo pone él y aquí no se afina nada.
   const lista = path.join(crudo, '_faltan.json')
-  fs.writeFileSync(lista, JSON.stringify(faltan.map(l => ({ id: l.id, voz: VOCES_PIPER[l.nombre].windows, texto: l.texto, tono: conSigno(l.tono), ritmo: conSigno(l.ritmo) }))))
+  fs.writeFileSync(lista, JSON.stringify(faltan.map(l => ({ id: l.id, voz: VOCES_PIPER[l.nombre].windows, texto: l.dicho, tono: conSigno(l.tono), ritmo: conSigno(l.ritmo) }))))
   console.log(execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(aqui, 'hablar.ps1'), lista, crudo], { encoding: 'utf8' }).trim())
   fs.rmSync(lista)
 } else if (faltan.length) {
@@ -137,7 +137,7 @@ if (faltan.some(l => l.motor.startsWith('eleven'))) {
     // Lo que tarda cada sonido: más si luego se va a acelerar para subirle el
     // tono, menos si lleva prisa.
     const largo = (1 + tono / 100) / (1 + ritmo / 100)
-    const entrada = tanda.map(l => JSON.stringify({ text: l.texto, ...(v.hablante != null ? { speaker_id: v.hablante } : {}), output_file: wav(l) })).join('\n') + '\n'
+    const entrada = tanda.map(l => JSON.stringify({ text: l.dicho, ...(v.hablante != null ? { speaker_id: v.hablante } : {}), output_file: wav(l) })).join('\n') + '\n'
     const r = spawnSync(EJECUTABLE, ['--model', modeloDe(v.modelo), '--json-input', '--length_scale', largo.toFixed(3), '--sentence_silence', '0.1', '--quiet'], { env: entornoPiper(), input: Buffer.from(entrada, 'utf8') })
     if (r.status !== 0) throw new Error(`Piper falla con ${nombre} (${r.status}): ${r.stderr?.toString().slice(0, 300)}`)
   }
@@ -165,6 +165,7 @@ let segundos = 0; let bytes = 0; let largas = 0
 for (const [quien, { frases }] of Object.entries(todos)) {
   const trozos = []
   const suyas = {}
+  const senas = {}        // la frase por su texto → [momento, cuál]
   let p = 0
   for (const momento of Object.keys(frases)) {
     suyas[momento] = []
@@ -175,6 +176,7 @@ for (const [quien, { frases }] of Object.entries(todos)) {
       limpias.set(l, d)
       const mp3 = aMp3(d, HZ, 24)
       trozos.push(mp3)
+      if (!['mando', 'apoyo'].includes(quien)) senas[senaDe(l.texto)] ??= [momento, l.i]
       suyas[momento].push([p, mp3.length])
       p += mp3.length
       segundos += d.length / HZ
@@ -186,7 +188,7 @@ for (const [quien, { frases }] of Object.entries(todos)) {
   const archivo = `${quien}.${huella(todo.toString('base64')).slice(0, 8)}.mp3`
   for (const viejo of fs.readdirSync(destino)) if (viejo.startsWith(quien + '.') && viejo !== archivo) fs.rmSync(path.join(destino, viejo))
   fs.writeFileSync(path.join(destino, archivo), todo)
-  indice[quien] = { a: archivo, f: suyas }
+  indice[quien] = { a: archivo, f: suyas, ...(Object.keys(senas).length ? { t: senas } : {}) }
   bytes += todo.length
 }
 // Lo que ya no habla nadie.

@@ -17,6 +17,12 @@
 //   · cada momento tiene su descanso (`hueco`): nadie celebra cada baja;
 //   · nadie repite la frase que acaba de decir.
 import INDICE from '../voces.json'
+import { senaDe } from '../personalidad.js'
+
+// Lo que se decodifica nada más bajar el archivo. Lo demás (charlas, piques, la
+// rata) se decodifica cuando se va a decir: a 16 kHz cada frase ocupa unos 130 KB
+// de memoria y son cuarenta por soldado; suena una cada medio minuto.
+const DE_CHARLA = new Set(['rataVe', 'rataSigue', 'solo', 'grande', 'pique'])
 
 // Cuánto suenan sobre la mezcla. Medido con `guion-voces.mjs`: con 0,8 una frase
 // queda entre el fusil y la escopeta (pico a -8 dB); las monedas y los botones
@@ -58,9 +64,7 @@ export function crearVoces (audio, { sexoDe = () => 1 } = {}) {
 
   // Quién es en el reparto: las cinco de la caja y la radio, por su nombre; los
   // soldados de la tienda, con la voz de chica o de chico que lleven puesta.
-  // Duke (17/10) va con la clave de Ada, pero es un hombre: con la voz y las
-  // frases de ella no. Calla hasta que Isidro apruebe las suyas (`ada-m` no
-  // existe en el índice, así que no dice nada).
+  // Duke va con la clave de Ada, pero es un hombre: su voz es `ada-m`.
   const hablante = clave => (INDICE[clave] && clave !== 'ada' ? clave : `${clave}-${sexoDe(clave) ? 'm' : 'f'}`)
 
   const decodificar = bytes => new Promise((resolve, reject) => {
@@ -94,7 +98,10 @@ export function crearVoces (audio, { sexoDe = () => 1 } = {}) {
       const frases = {}
       for (const [momento, lista] of Object.entries(ficha.f)) {
         frases[momento] = []
-        for (const [desde, largo] of lista) frases[momento].push(medir(await decodificar(todo.slice(desde, desde + largo))))
+        for (const [desde, largo] of lista) {
+          const bytes = todo.slice(desde, desde + largo)
+          frases[momento].push(DE_CHARLA.has(momento) ? { bytes } : medir(await decodificar(bytes)))
+        }
       }
       p.frases = frases
       return frases
@@ -226,8 +233,32 @@ export function crearVoces (audio, { sexoDe = () => 1 } = {}) {
     return true
   }
 
+  // Una frase concreta, la misma que sale escrita en el bocadillo. Devuelve los
+  // segundos que dura, o 0 si no está grabada, no hay sonido o ya habla alguien
+  // (entonces se queda solo escrita).
+  async function frase (clave, texto, { x = 0 } = {}) {
+    const quien = hablante(clave)
+    const donde = INDICE[quien]?.t?.[senaDe(texto)]
+    if (!donde || audio.muted || volumen <= 0 || !enchufar() || ctx.state !== 'running') return 0
+    const [momento, i] = donde
+    const ocupado = () => hablando && ctx.currentTime < hablando.hasta
+    if (ocupado()) return 0
+    const f = (await cargar(quien))?.[momento]?.[i]
+    if (!f) return 0
+    // `decodeAudioData` se queda con los bytes que le dan: se le da una copia.
+    let lista
+    try { lista = f.buf ? f : medir(await decodificar(f.bytes.slice(0))) } catch { return 0 }
+    if (ocupado()) return 0                       // mientras se preparaba, habló otro
+    hablando = { ...sonar(lista, { x, radio: 0.5 }), prioridad: 1 }
+    dichas.push({ t: +ctx.currentTime.toFixed(2), quien, momento, i, dura: +lista.dura.toFixed(2) })
+    if (dichas.length > 80) dichas.shift()
+    audio.agachar(lista.dura + 0.15)
+    return lista.dura
+  }
+
   return {
     decir,
+    frase,
     // Quien no puede hablar en alto: sin voz grabada o con el sonido quitado.
     mudo: clave => !INDICE[hablante(clave)] || audio.muted || volumen <= 0,
     // Un soldado, por su clave de unidad (`rifle`, `jill`…): con su voz y por la

@@ -52,7 +52,7 @@ export async function vocesElevenLabs (clave) {
   // El plan gratis solo deja usar por la API las voces de serie («premade»): las
   // de la biblioteca dan 402 (lo probé el 04/12 con José, de España). Con un plan
   // de pago, `ELEVENLABS_DE_PAGO=1` en .env.local las deja entrar.
-  const dePago = /^s*ELEVENLABS_DE_PAGOs*=s*1/m.test(fs.readFileSync(path.join(raiz, '.env.local'), 'utf8'))
+  const dePago = /^\s*ELEVENLABS_DE_PAGO\s*=\s*1/m.test(fs.readFileSync(path.join(raiz, '.env.local'), 'utf8'))
   const voices = (await r.json()).voices.filter(v => dePago || v.category === 'premade')
   const hablaEspanol = v => /spanish|español|castil|mexic|latin/i.test(JSON.stringify(v.labels || {}) + ' ' + (v.name || '') + ' ' + (v.description || ''))
   const genero = v => (v.labels?.gender || '').toLowerCase()
@@ -107,7 +107,7 @@ export async function decirElevenLabs (clave, vozId, texto, ritmo, salida) {
 
 // Cómo se dice cada frase: v3 entiende acotaciones entre corchetes (en inglés,
 // que es como mejor las coge) y no las pronuncia. Cuentan como letras, así que
-// una palabra y basta. Ada va a su aire: fría y chulesca, nunca gritando.
+// una palabra y basta. Duke y la Ballestera van a su aire: secos, nunca gritando.
 const COMO = {
   sale: '[shouting]', baja: '[excited]', herido: '[panicked]', mejora: '[excited]',
   inicio: '[commanding]', oleada: '[shouting]', ultima: '[shouting]', jefe: '[panicked]', grande: '[shouting]',
@@ -115,7 +115,7 @@ const COMO = {
   victoria: '[cheering]', derrota: '[urgent]'
 }
 export function actuar (quien, momento, texto) {
-  if (quien === 'ada') return '[smug] ' + texto
+  if (quien === 'ada-m' || quien === 'ballestera') return texto       // Duke y la Ballestera no gritan nunca
   if (quien === 'apoyo') return '[shouting] ' + texto
   return (COMO[momento] ? COMO[momento] + ' ' : '') + texto
 }
