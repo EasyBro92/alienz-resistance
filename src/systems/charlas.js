@@ -119,7 +119,7 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
     },
     // Uno grande se acerca y quien lo tiene delante lo comenta.
     grande (z) {
-      if (ahora || cola.length || reloj - (ultimo.grande ?? -99) < 25) return
+      if (ahora || cola.length || voces.estado().hablando || reloj - (ultimo.grande ?? -99) < 25) return
       const hay = soldados().filter(puede)
       const s = hay.sort((a, b) => Math.abs(a.mesh.position.x - z.mesh.position.x) - Math.abs(b.mesh.position.x - z.mesh.position.x))[0]
       if (s && decir(s, fraseDe(s.key, 'grande'), null, true)) ultimo.grande = reloj
@@ -135,6 +135,12 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
       if (cola.length) {
         cola[0].espera -= dt
         if (cola[0].espera <= 0) {
+          // Si alguien habla por la radio, espera a que acabe: Isidro lo quiere
+          // OÍDO, no solo escrito (25/12). A los seis segundos ya no viene a cuento.
+          if (!voces.mudo(cola[0].s.key) && voces.estado().hablando) {
+            if (cola[0].espera < -6) cola = []
+            return
+          }
           const t = cola.shift()
           // Si el que iba a contestar ya no está, se acaba la conversación.
           if (!decir(t.s, t.frase, t.mira, true)) cola = []

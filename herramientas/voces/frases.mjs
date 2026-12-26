@@ -14,6 +14,7 @@ import { HABLAN, guionDe } from '../../src/personalidad.js'
 // `windows` es la que la sustituye con `montar.mjs --windows`.
 export const VOCES_PIPER = {
   dave: { modelo: 'es_ES-davefx-medium', windows: 'pablo' },
+  carlfm: { modelo: 'es_ES-carlfm-medium', windows: 'pablo' },
   sharM: { modelo: 'es_ES-sharvard-medium', hablante: 0, windows: 'pablo' },
   sharF: { modelo: 'es_ES-sharvard-medium', hablante: 1, windows: 'helena' }
 }

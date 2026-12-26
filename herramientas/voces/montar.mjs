@@ -3,6 +3,8 @@
 //   node herramientas/voces/montar.mjs            rehace lo que haya cambiado
 //   node herramientas/voces/montar.mjs --muestra  además deja vistas/voces-muestra.mp3,
 //                                                 una frase de cada uno por la radio, para oírlas
+//   node herramientas/voces/montar.mjs --chatterbox   con las grabaciones de `chatterbox.mjs`
+//                                                 (las de ahora: actuadas, en castellano de España)
 //   node herramientas/voces/montar.mjs --windows  las dice con las voces de Windows en vez de
 //                                                 con Piper (peores, pero no hay que bajar nada)
 //   node herramientas/voces/montar.mjs --piper    con Piper aunque haya clave de ElevenLabs
@@ -38,6 +40,7 @@ import { reparto, VOCES_PIPER, comoSuena } from './frases.mjs'
 import { senaDe } from '../../src/personalidad.js'
 import { EJECUTABLE, modeloDe, entornoPiper } from './bajar-piper.mjs'
 import { claveElevenLabs, vocesElevenLabs, repartirVoces, decirElevenLabs, MODELO, actuar } from './elevenlabs.mjs'
+import { lineasIA, tomaDe } from './chatterbox.mjs'
 import { leerWav, recortar, apretar, igualar, afinar, porRadio, aMp3, silencio, juntar } from './sonido.mjs'
 
 const aqui = path.dirname(fileURLToPath(import.meta.url))
@@ -48,7 +51,8 @@ const huella = (...cosas) => crypto.createHash('sha1').update(cosas.join('|')).d
 const conSigno = n => `${n >= 0 ? '+' : ''}${n}%`
 const HZ = 16000
 const conWindows = process.argv.includes('--windows')
-const clave = conWindows || process.argv.includes('--piper') ? null : claveElevenLabs()
+const conIA = process.argv.includes('--chatterbox')
+const clave = conIA || conWindows || process.argv.includes('--piper') ? null : claveElevenLabs()
 
 const todos = reparto()
 // Con ElevenLabs, cada hablante su voz de la cuenta: chica si con Piper la tenía
@@ -99,7 +103,15 @@ for (const [quien, { voz, frases }] of Object.entries(todos)) {
   }
 }
 fs.mkdirSync(crudo, { recursive: true })
-const wav = l => path.join(crudo, l.id + '.wav')
+// Con Chatterbox el sonido ya está grabado aparte: solo hay que saber qué archivo es
+// el de cada frase. Si falta alguna se para, en vez de rellenarla con otra voz.
+const grabadas = new Map(conIA ? lineasIA().map(l => [[l.quien, l.momento, l.i].join('|'), tomaDe(l)]) : [])
+if (conIA) {
+  const sin = [...grabadas.values()].filter(f => !fs.existsSync(f))
+  if (sin.length) throw new Error(`Faltan ${sin.length} grabaciones (node herramientas/voces/chatterbox.mjs guion)`)
+  for (const l of lineas) { l.motor = 'chatterbox'; l.tono = 0 }
+}
+const wav = l => conIA ? grabadas.get([l.quien, l.momento, l.i].join('|')) : path.join(crudo, l.id + '.wav')
 // --primera: solo la primera frase de cada uno, para oír las voces antes de gastar
 // las letras de todas (deja la muestra y no toca el juego).
 const primera = process.argv.includes('--primera')
@@ -172,7 +184,9 @@ for (const [quien, { frases }] of Object.entries(todos)) {
     for (const l of lineas.filter(l => l.quien === quien && l.momento === momento)) {
       const { hz, datos } = leerWav(wav(l))
       // A 16 kHz y, si viene de Piper, con su tono.
-      const d = igualar(apretar(recortar(afinar(datos, hz, HZ, l.motor !== 'windows' ? 1 + l.tono / 100 : 1), HZ), HZ))
+      // Las actuadas conservan más pausa: quitarle a una frase la respiración es lo que
+      // la vuelve leída.
+      const d = igualar(apretar(recortar(afinar(datos, hz, HZ, l.motor !== 'windows' ? 1 + l.tono / 100 : 1), HZ), HZ, conIA ? 0.3 : 0.14))
       limpias.set(l, d)
       const mp3 = aMp3(d, HZ, 24)
       trozos.push(mp3)
@@ -181,7 +195,7 @@ for (const [quien, { frases }] of Object.entries(todos)) {
       p += mp3.length
       segundos += d.length / HZ
       // Una frase de más de dos segundos y medio pisa a la siguiente: avisar.
-      if (d.length / HZ > 2.6) { largas++; console.log(`  larga (${(d.length / HZ).toFixed(1)} s): ${quien} · ${l.texto}`) }
+      if (d.length / HZ > (conIA ? 4.5 : 2.6)) { largas++; console.log(`  larga (${(d.length / HZ).toFixed(1)} s): ${quien} · ${l.texto}`) }
     }
   }
   const todo = Buffer.concat(trozos)

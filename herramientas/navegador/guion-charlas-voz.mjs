@@ -24,12 +24,19 @@ export default async ({ evaluar, espera }) => {
   `))
   await evaluar(`__zr.despausar(); __zr.economy.add(4000); __zr.place('rifle', 1, 0); __zr.place('capitan', 3, 0)`)
   await espera(3500)
-  await evaluar(`__zr.voces.callar(); __zr.charlas.limpiar(); for (let i = 0; i < 9 && !(__zr.charlas.estado().cola > 1); i++) __zr.charlas.charlar()`)
-  const visto = []
-  for (let i = 0; i < 40; i++) {
-    const e = await evaluar(`return { d: __zr.charlas.estado().dice?.frase, h: __zr.voces.estado().hablando, u: __zr.voces.estado().dichas.at(-1) }`)
-    if (e.d) { const x = visto.find(q => q.d === e.d) ?? visto[visto.push({ d: e.d, suena: 0 }) - 1]; if (e.h) { x.suena++; x.u = e.u.quien + ' ' + e.u.momento + ' ' + e.u.dura } }
-    await espera(200)
+  // Tres piques, y los tres empiezan con el mando al aparato: tienen que esperar y OÍRSE.
+  let mal = 0
+  for (let n = 0; n < 3; n++) {
+    await evaluar(`__zr.voces.callar(); __zr.charlas.limpiar(); __zr.voces.mando('oleada'); for (let i = 0; i < 9 && !(__zr.charlas.estado().cola > 1); i++) __zr.charlas.charlar()`)
+    const visto = []
+    for (let i = 0; i < 60; i++) {
+      const e = await evaluar(`return { d: __zr.charlas.estado().dice, c: __zr.charlas.estado().cola, h: __zr.voces.estado().hablando, u: __zr.voces.estado().dichas.at(-1) }`)
+      if (e.d) { const x = visto.find(q => q.d === e.d.frase) ?? visto[visto.push({ d: e.d.frase, quien: e.d.quien }) - 1]; if (e.h && e.u.quien.replace('-m', '') === e.d.quien) x.oida = e.u.dura }
+      if (!e.d && !e.c && visto.length) break
+      await espera(150)
+    }
+    mal += visto.filter(v => !v.oida).length + (visto.length ? 0 : 1)
+    console.log(JSON.stringify(visto))
   }
-  console.log(JSON.stringify(visto))
+  console.log('escritas sin oírse:', mal)
 }
