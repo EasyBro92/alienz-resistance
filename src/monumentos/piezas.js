@@ -10,6 +10,7 @@
 // que un puñado, porque se agrupan por material.
 
 import * as THREE from 'three'
+import { enDecimales } from '../gltf.js'
 
 const cacheMat = new Map()
 export const mat = (color, rough = 0.9, metal = 0) => {
@@ -316,7 +317,7 @@ export function espejo (g) {
   g.traverse(o => { if (o.isMesh) mallas.push(o) })
   const nuevas = mallas.map(m => {
     const geo = m.geometry.clone()
-    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inversa, m.matrixWorld)).applyMatrix4(refleja)
+    enDecimales(geo).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inversa, m.matrixWorld)).applyMatrix4(refleja)
     if (geo.index) {
       const a = geo.index.array
       for (let i = 0; i < a.length; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t }

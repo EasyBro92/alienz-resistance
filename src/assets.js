@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { brilla, apagarEmision } from './systems/resplandor.js'
-import { cargadorGLTF } from './gltf.js'
+import { cargadorGLTF, enDecimales } from './gltf.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { crearCuerpo, crearManosDePiezas } from './entities/cuerpo.js'
 import { ATAQUES, PASOS } from './entities/gestos.js'
@@ -612,7 +612,7 @@ export function bake (parts, quiereAO = true) {
     if (!o.isMesh) return
     let g = o.geometry.clone()
     if (g.index) g = g.toNonIndexed()
-    g.applyMatrix4(o.matrixWorld)
+    enDecimales(g).applyMatrix4(o.matrixWorld)
     g.deleteAttribute('uv')
     if (ao) {
       g.computeBoundingSphere()
@@ -2489,7 +2489,7 @@ const ALTO_HUESPED = 1.8
 // vértices, y a cada vértice se le reparte el peso entre uno o dos huesos con
 // transición suave en las articulaciones. Luego se anda como antes: piernas que
 // se cruzan, rodillas que se doblan, brazos que bracean y cabeza que cabecea.
-// LA MADRE es una araña: ocho patas por sectores alrededor del cuerpo.
+// LA MADRE es una araña: sus ocho patas se siguen por la malla (`patasDeMadre`).
 const suave = (e0, e1, x) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)))
   return t * t * (3 - 2 * t)
@@ -2605,6 +2605,90 @@ function aclararMaterial (material, key) {
   return m
 }
 
+// Las patas de LA MADRE, buscadas en la propia malla (28/12/2026). Antes cada vértice
+// iba a una de ocho porciones iguales alrededor del centro, y las patas no salen en
+// porciones iguales: las delanteras caían justo en la raya entre dos y se rasgaban a
+// lo largo, y con ellas se iba medio lomo (Isidro: «las patas han quedado separadas y
+// fundidas entre sí»). Ahora se parte de cada PUNTA y se sube por la superficie, de
+// vértice en vértice, hasta donde la pata deja de ser un tubo: ahí está la cadera. Lo
+// que ninguna pata reclama es cuerpo, y va rígido.
+function patasDeMadre (P, partes, H) {
+  // La malla viene partida por las costuras de la textura: se juntan por el sitio.
+  const ids = new Map()
+  const W = []
+  const suelda = P.map(p => {
+    const c = p.map(x => Math.round(x * 1000)).join()
+    if (!ids.has(c)) { ids.set(c, W.length); W.push(p) }
+    return ids.get(c)
+  })
+  const vecinos = W.map(() => new Map())
+  let base = 0
+  for (const { geo } of partes) {
+    const n = geo.index ? geo.index.count : geo.attributes.position.count
+    for (let i = 0; i < n; i += 3) {
+      const t = [0, 1, 2].map(k => suelda[base + (geo.index ? geo.index.getX(i + k) : i + k)])
+      for (const a of t) for (const b of t) if (a !== b) vecinos[a].set(b, Math.hypot(W[a][0] - W[b][0], W[a][1] - W[b][1], W[a][2] - W[b][2]))
+    }
+    base += geo.attributes.position.count
+  }
+  // Las puntas: lejos del centro, lo que toca el suelo, un trozo por pata.
+  const radio = p => Math.hypot(p[0], p[2])
+  const rMax = percentil(W.map(radio), 0.99)
+  const visto = new Set()
+  const puntas = []
+  for (let i = 0; i < W.length; i++) {
+    if (visto.has(i) || radio(W[i]) < rMax * 0.66) continue
+    const trozo = [i]
+    visto.add(i)
+    for (const a of trozo) for (const b of vecinos[a].keys()) if (!visto.has(b) && radio(W[b]) >= rMax * 0.66) { visto.add(b); trozo.push(b) }
+    const punta = trozo.reduce((a, b) => W[b][1] < W[a][1] ? b : a)
+    if (W[punta][1] < H * 0.12) puntas.push({ punta, n: trozo.length })
+  }
+  if (puntas.length < 8) throw new Error('LA MADRE no enseña ocho patas')
+  // En orden alrededor del cuerpo: el paso alterna las de al lado.
+  const vuelta = i => { const a = Math.atan2(W[i][2], W[i][0]); return a < 0 ? a + Math.PI * 2 : a }
+  const elegidas = puntas.sort((a, b) => b.n - a.n).slice(0, 8).map(p => p.punta).sort((a, b) => vuelta(a) - vuelta(b))
+  // Lo que hay de cada punta a cada vértice, andando por la malla. Cada vértice, de
+  // la que tenga más cerca.
+  const lejosW = new Float32Array(W.length).fill(Infinity)
+  const duenoW = new Int8Array(W.length).fill(-1)
+  const cola = [...elegidas]
+  elegidas.forEach((v, s) => { lejosW[v] = 0; duenoW[v] = s })
+  for (let c = 0; c < cola.length; c++) {
+    const a = cola[c]
+    for (const [b, d] of vecinos[a]) {
+      if (lejosW[a] + d < lejosW[b] - 1e-6) { lejosW[b] = lejosW[a] + d; duenoW[b] = duenoW[a]; cola.push(b) }
+    }
+  }
+  const patas = elegidas.map((punta, s) => {
+    const mios = []
+    for (let i = 0; i < W.length; i++) if (duenoW[i] === s) mios.push(i)
+    // A rodajas desde la punta. La cadera, donde la rodaja se ensancha de golpe.
+    const PASO = 0.07
+    const rodajas = []
+    for (const i of mios) (rodajas[Math.floor(lejosW[i] / PASO)] ??= []).push(W[i])
+    const tubo = []
+    for (let k = 0; k < rodajas.length; k++) {
+      const r = rodajas[k]
+      if (!r) continue
+      const centro = [0, 1, 2].map(e => media(r.map(p => p[e])))
+      const gordo = percentil(r.map(p => Math.hypot(p[0] - centro[0], p[1] - centro[1], p[2] - centro[2])), 0.8)
+      // O donde llega al medio: por delante, la cabeza es tan fina como una pata.
+      if (k > 6 && (gordo > 0.15 || Math.abs(centro[0]) < 0.16)) break
+      tubo.push({ d: (k + 0.5) * PASO, centro, gordo })
+    }
+    const cadera = tubo[tubo.length - 1]
+    const rodilla = tubo.slice(2, -2).reduce((a, b) => b.centro[1] > a.centro[1] ? b : a)
+    const angulo = Math.atan2(W[punta][2] - cadera.centro[2], W[punta][0] - cadera.centro[0])
+    return { cadera: cadera.centro, rodilla: rodilla.centro, dCadera: cadera.d, dRodilla: rodilla.d, angulo }
+  })
+  return {
+    patas,
+    dueno: suelda.map(w => duenoW[w] >= 0 && lejosW[w] < patas[duenoW[w]].dCadera ? duenoW[w] : -1),
+    lejos: suelda.map(w => lejosW[w])
+  }
+}
+
 async function prepararAlien (key) {
   const gltf = await cargarGLTF(ALIEN_MODELS[key])
   const raiz = gltf.scene.clone(true)
@@ -2624,7 +2708,7 @@ async function prepararAlien (key) {
   raiz.traverse(o => {
     if (!o.isMesh) return
     const geo = o.geometry.clone()
-    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(normaliza, o.matrixWorld))
+    enDecimales(geo).applyMatrix4(new THREE.Matrix4().multiplyMatrices(normaliza, o.matrixWorld))
     partes.push({ geo, material: aclararMaterial(o.material, key) })
   })
 
@@ -2659,31 +2743,21 @@ async function prepararAlien (key) {
   }
 
   if (esMadre) {
-    // Cuerpo en el centro y ocho patas por sectores, cada una con rodilla.
-    const radios = P.map(p => Math.hypot(p[0], p[2]))
-    const rMax = percentil(radios, 0.99)
-    const rCuerpo = rMax * 0.36
-    const rRodilla = rMax * 0.64
-    const yPata = H * 0.4
+    // Cuerpo en el centro y ocho patas, cada una con su cadera y su rodilla.
     huesos = [
       { nombre: 'raiz', padre: -1, pos: [0, 0, 0] },
       { nombre: 'cuerpo', padre: 0, pos: [0, H * 0.45, 0] }
     ]
-    for (let s = 0; s < 8; s++) {
-      const a = (s / 8) * Math.PI * 2 + Math.PI / 8
-      huesos.push({ nombre: 'pata' + s, padre: 1, pos: [Math.cos(a) * rCuerpo, yPata, Math.sin(a) * rCuerpo], angulo: a })
-    }
-    for (let s = 0; s < 8; s++) {
-      const a = huesos[2 + s].angulo
-      huesos.push({ nombre: 'rodilla' + s, padre: 2 + s, pos: [Math.cos(a) * rRodilla, H * 0.3, Math.sin(a) * rRodilla], angulo: a })
-    }
-    for (const p of P) {
-      const r = Math.hypot(p[0], p[2])
-      let a = Math.atan2(p[2], p[0]) - Math.PI / 8
-      if (a < 0) a += Math.PI * 2
-      const s = Math.floor((a / (Math.PI * 2)) * 8) % 8
-      anota(enCadena(r, [1, 2 + s, 10 + s], [rCuerpo * 1.2, rRodilla], [rCuerpo * 0.25, rMax * 0.08]))
-    }
+    const { patas, dueno, lejos } = patasDeMadre(P, partes, H)
+    patas.forEach((p, s) => huesos.push({ nombre: 'pata' + s, padre: 1, pos: p.cadera, angulo: p.angulo }))
+    patas.forEach((p, s) => huesos.push({ nombre: 'rodilla' + s, padre: 2 + s, pos: p.rodilla, angulo: p.angulo }))
+    P.forEach((_, i) => {
+      const s = dueno[i]
+      if (s < 0) { anota([[1, 1]]); return }
+      // De la cadera a la punta, contando por la superficie de la pata.
+      const { dCadera, dRodilla } = patas[s]
+      anota(enCadena(dCadera - lejos[i], [1, 2 + s, 10 + s], [0.06, dCadera - dRodilla], [0.06, 0.07]))
+    })
   } else {
     // Proporciones medidas en la propia malla.
     const banda = (y0, y1) => P.filter(p => p[1] >= y0 * H && p[1] < y1 * H)
@@ -2807,6 +2881,7 @@ async function prepararAlien (key) {
     geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4))
     geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4))
   }
+  if (import.meta.env.DEV && esMadre) window.__madre = huesos.map(h => [h.nombre, h.pos.map(x => +x.toFixed(2)).join(' '), h.angulo?.toFixed(2)].join(' '))
   return { partes, huesos, esMadre, H }
 }
 
