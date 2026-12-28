@@ -1,4 +1,4 @@
-// Las charlas: un bocadillo pequeño encima del soldado que habla (23/12/2026).
+// Las charlas: lo que se dicen los soldados, en voz alta (23/12/2026).
 //
 // Isidro: «cuando salga la rata, que algún personaje lo mencione; haz que tengan
 // algo de personalidad». Qué dice cada uno está en `src/personalidad.js`; aquí se
@@ -7,12 +7,16 @@
 //   · las charlas a solas y los piques solo salen en calma: nadie cuenta un
 //     chiste con un alien a cinco metros;
 //   · no recoge toques: por debajo se sigue pudiendo cobrar y arrastrar.
-// Se quita en Ajustes («Comentarios de la tropa»).
+// Desde el 28/12 solo se OYEN: Isidro no quiere «diálogos de texto». El bocadillo
+// encima del que habla sigue existiendo, apagado, y se enciende en Ajustes («Texto de
+// los diálogos»). Apagado, lo que no puede sonar (sin sonido, sin grabar) no se dice.
 import * as THREE from 'three'
 import { DIALOGOS, HABLAN, fraseDe } from '../personalidad.js'
 
-const CLAVE = 'alienz-charlas-v1'
-export function charlasGuardado () { try { return localStorage.getItem(CLAVE) !== 'no' } catch { return true } }
+// Clave nueva a propósito: la de antes encendía y apagaba las charlas enteras, y un
+// «sí» guardado entonces dejaría el texto puesto.
+const CLAVE = 'alienz-charlas-texto-v1'
+export function charlasGuardado () { try { return localStorage.getItem(CLAVE) === 'si' } catch { return false } }
 export function guardarCharlas (si) { try { localStorage.setItem(CLAVE, si ? 'si' : 'no') } catch { /* modo privado */ } }
 
 const CERCA = 13                // con un alien a menos de esto de la tropa, no hay charla
@@ -40,21 +44,31 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
   // `voz`: que además lo diga en alto (las charlas; lo del combate llega aquí solo
   // cuando no hay voz que ponerle).
   function decir (s, frase, mira = null, voz = false) {
-    if (!charlasGuardado() || !frase || !vivo(s)) return false
+    if (!frase || !vivo(s)) return false
+    const escrito = charlasGuardado()
+    if (!escrito && (!voz || voces.mudo(s.key))) return false
     nombre.textContent = s.spec.name.replace('Capitán ', '')
     nombre.style.color = `color-mix(in srgb, #${s.spec.color.toString(16).padStart(6, '0')} 62%, #101418)`
     texto.textContent = frase
     const dura = 1.5 + frase.length * 0.048
     ahora = { s, resto: dura, ancho: el.offsetWidth, alto: el.offsetHeight }
-    s.hablar?.(dura, mira)
-    colocar()
-    el.classList.add('show')
+    if (escrito) {
+      s.hablar?.(dura, mira)
+      colocar()
+      el.classList.add('show')
+    }
     if (voz) {
       const esta = ahora
       voces.frase(s.key, frase, { x: s.mesh.position.x / 7 }).then(seg => {
-        if (!seg) return
-        // El que contesta espera a que este acabe de hablar.
-        if (ahora === esta) esta.resto = Math.max(esta.resto, seg + 0.35)
+        if (ahora !== esta) return
+        if (escrito) {
+          // El que contesta espera a que este acabe de hablar.
+          if (seg) esta.resto = Math.max(esta.resto, seg + 0.35)
+        } else if (seg) {
+          // Sin texto, el gesto empieza cuando empieza la voz y dura lo que ella.
+          s.hablar?.(seg, mira)
+          esta.resto = seg + 0.35
+        } else quitar()              // no ha podido sonar: que no se quede hablando mudo
       })
     }
     return true

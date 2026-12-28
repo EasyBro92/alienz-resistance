@@ -5,6 +5,7 @@
 export default async ({ evaluar, foto, espera }) => {
   const n = Number(process.env.NIVEL ?? 3)
   await evaluar(`document.getElementById('bienvenida-luego')?.click()`)
+  if (process.env.TEXTO !== 'no') await evaluar(`localStorage.setItem('alienz-charlas-texto-v1', 'si')`)   // de serie viene apagado
   await evaluar(`__zr.desbloquearTodo(); __zr.start(${n})`); await espera(1200)
   await evaluar(`__zr.start(${n})`)
   for (let i = 0; i < 60; i++) { if (await evaluar(`return __zr.world.escenarioListo?.() ?? true`)) break; await espera(400) }

@@ -67,7 +67,7 @@ const audio = createAudio()
 // Quién habla y cuándo (`voces.js`): los soldados, con la voz de chica o de
 // chico que lleve puesta cada unidad, y la radio del mando y del apoyo.
 const voces = crearVoces(audio, { sexoDe })
-// Un soldado dice algo: con su voz o, si no la tiene o no hay sonido, por escrito.
+// Un soldado dice algo: con su voz o, si no puede sonar y el texto está encendido en Ajustes, por escrito.
 function habla (s, momento, opciones = {}) {
   if (voces.mudo(s.key)) return charlas.momento(s, momento, opciones)
   return voces.soldado(s.key, momento, { x: s.mesh.position.x / 7, ...opciones })

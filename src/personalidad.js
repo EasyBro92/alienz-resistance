@@ -2,11 +2,9 @@
 // dice y con quién se pica (Isidro, 23/12/2026: «haz que tengan algo de
 // personalidad los personajes», y que alguno mencione a la rata de Marsella).
 //
-// Lo que dicen sale ESCRITO en un bocadillo encima de quien habla
-// (`src/systems/charlas.js`): se entiende sin sonido y no depende de las voces
-// grabadas, que están pendientes de rehacerse con acento de España. Quien tiene
-// voz sigue hablando con ella en el combate; quien no (Duke y la Ballestera) o
-// con el sonido quitado, lo dice en el bocadillo.
+// Lo que dicen SUENA con la voz de cada uno (`src/systems/charlas.js`). Escrito en
+// un bocadillo solo sale si se enciende en Ajustes, que de serie viene apagado
+// (Isidro, 28/12). Una frase nueva sin grabar, por tanto, no se dice.
 //
 // Las frases son de Isidro: el tono es el que eligió («con humor y gamberras»)
 // y se tocan aquí mismo.
