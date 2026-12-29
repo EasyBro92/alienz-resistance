@@ -1,5 +1,5 @@
 // Los gestos de cada forma de alien, de perfil: andando, recogiendo el golpe,
-// pegando y dos momentos de su caída. Para revisar `ATAQUES`, `PASOS` y `MUERTES`
+// pegando y dos momentos de su caída. Para revisar `ATAQUES`, `PASOS` ; las caídas, con guion-pelea.mjs
 // (src/entities/gestos.js) sin esperar a que salgan en una partida.
 //
 //   $env:FORMAS = 'tank,runner'; node herramientas/navegador/movil.mjs herramientas/navegador/guion-gestos.mjs

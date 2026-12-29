@@ -422,9 +422,20 @@ export function crearCuerpo ({ figure, cuerpo, arma, key, clips = [] }) {
   const mundoPie = new THREE.Vector3()
   const mundoPolo = new THREE.Vector3()
 
+  // El culatazo y la patada (29/12), en el espacio de la figura (mira a -Z). El
+  // gesto pega al 45 %, que es cuando `lucha` (main.js) hace que el alien lo acuse.
+  const CULATA_ATRAS = new THREE.Vector3(0.12, 0.02, 0.12)
+  const CULATA_DA = new THREE.Vector3(-0.16, -0.14, -0.56)
+  const DIR_ATRAS = new THREE.Vector3(-0.55, 0.45, -0.7).normalize()
+  const DIR_DA = new THREE.Vector3(-0.5, 0.42, 0.55).normalize()
+  const c4 = new THREE.Vector3()
+  const d4 = new THREE.Vector3()
+  const rampa = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+
   const acercar = (v, obj, vel, dt) => v + THREE.MathUtils.clamp(obj - v, -dt * vel, dt * vel)
 
   return {
+    arma,                                  // para soltarla al caer (caida.js)
     // A qué velocidad (m/s) anda el ciclo del modelo tal cual: para elegir los
     // pasos sin que los pies patinen.
     get pasoNatural () { return pasoNatural },
@@ -487,6 +498,15 @@ export function crearCuerpo ({ figure, cuerpo, arma, key, clips = [] }) {
         }
       }
 
+      // Pelear cuerpo a cuerpo: `carga` es recogerse y `da`, el golpe.
+      const kGolpe = e.golpe?.k ?? 0
+      const carga = e.golpe ? rampa(0, 0.24, kGolpe) * (1 - rampa(0.28, 0.44, kGolpe)) : 0
+      const da = e.golpe ? rampa(0.28, 0.44, kGolpe) * (1 - rampa(0.56, 1, kGolpe)) : 0
+      const culatazo = e.golpe?.tipo === 'culatazo' ? 1 : 0
+      const patada = e.golpe && !culatazo ? 1 : 0
+      const enGolpe = e.golpe ? rampa(0, 0.16, kGolpe) * (1 - rampa(0.7, 1, kGolpe)) : 0
+      const acusa = e.encogido * e.encogido * (1 - enGolpe * 0.7) * (1 - tumbado)
+
       // --- 3. el cuerpo entero: bajar la cadera y tumbarse ---------------------
       // Tumbarse es girar la figura hacia delante sobre los pies y correrla para
       // que la cadera quede en su casilla y no a medio metro por delante.
@@ -498,11 +518,14 @@ export function crearCuerpo ({ figure, cuerpo, arma, key, clips = [] }) {
       cuerpo.rotation.x = -angulo
       cuerpo.position.z += alturaCadera * Math.sin(angulo)
       cuerpo.position.y += 0.22 * tumbado
+      // Se echa encima con el culatazo; con la patada, menos; y si le pegan, atrás.
+      cuerpo.position.z += -da * (culatazo ? 0.46 : 0.26) * (e.golpe?.avance ?? 1) + carga * 0.08 + acusa * 0.12
+      cuerpo.position.y -= da * culatazo * 0.05 + acusa * 0.04
       if (gateo > 0.01) {
         faseGateo += dt * 5
         cuerpo.rotation.z = Math.sin(faseGateo) * 0.08 * gateo
       }
-      figure.rotation.y = -0.38 * apunta * (1 - tumbado)
+      figure.rotation.y = -0.38 * apunta * (1 - tumbado) * (1 - enGolpe)
       figure.updateMatrixWorld(true)
       // El ciclo de andar de Meshy va con las rodillas dobladas: medido, la
       // pierna que pisa a 150° de mediana (130° en lo peor) y la cadera 8 cm
@@ -526,13 +549,19 @@ export function crearCuerpo ({ figure, cuerpo, arma, key, clips = [] }) {
         // Andando, casi recto (0,05); corriendo, echado hacia delante (0,27).
         // (El ciclo de correr de Meshy ya trae el cuerpo echado hacia delante: no se le suma nada.)
         const inclina = andar * (0.05 + carrera * (accionCorrer ? 0 : 0.22)) + agachado * 0.25 + apunta * estilo.inclina + deRodilla * 0.05 + (e.tronco ?? 0) * (1 - apunta) * (1 - andar)
-        inclinar(b.columna, figure, (inclina + respira - e.encogido * 0.3) * (1 - tumbado * 0.8))
+        inclinar(b.columna, figure, (inclina + respira - e.encogido * 0.3 - acusa * 0.12 + culatazo * (da * 0.3 - carga * 0.08) - patada * da * 0.3) * (1 - tumbado * 0.8))
+        const tuerce = culatazo * (da * 0.6 - carga * 0.55) + acusa * 0.35 * ((e.encogidoLado ?? 0) >= 0 ? 1 : -1)
+        if (Math.abs(tuerce) > 0.005) girarVertical(b.columna, figure, tuerce)
       }
 
       // --- 5. piernas ---------------------------------------------------------------
       if (conPiernas && tumbado < 0.6) {
         const abre = estilo.abre * apunta
-        if (agachado + deRodilla + abre > 0.01) {
+        // Peleando los pies se plantan a cada fotograma: el cuerpo se va encima o
+        // atrás y ellos no resbalan. Al dar, el izquierdo pisa delante; al
+        // encajar, el derecho da un paso atrás.
+        const planta = (enGolpe + Math.min(1, acusa)) * (1 - andar)
+        if (agachado + deRodilla + abre + planta > 0.01) {
           for (const [lado, muslo, rod, pie, pie0] of [[-1, b.musloL, b.rodillaL, b.pieL, pieL0], [1, b.musloR, b.rodillaR, b.pieR, pieR0]]) {
             // Donde pisa ahora el pie (lo que haya dejado el ciclo de andar),
             // devuelto al suelo lo que haya bajado la cadera.
@@ -541,6 +570,12 @@ export function crearCuerpo ({ figure, cuerpo, arma, key, clips = [] }) {
             // Plantado: pies separados y el izquierdo adelantado.
             sitioPie.x += lado * abre
             if (lado < 0) sitioPie.z -= abre
+            if (planta > 0.01) {
+              if (lado < 0) sitioPie.z -= da * culatazo * 0.46 * (e.golpe?.avance ?? 1)
+              else sitioPie.z += acusa * 0.22 + da * culatazo * 0.12
+              // La patada, con la derecha y de frente: recoge la rodilla y estira.
+              if (lado > 0 && patada) sitioPie.lerp(_u.set(pie0.x - 0.06, pie0.y + 0.42 * carga + 0.62 * da, -0.12 * carga - 0.86 * da), Math.min(1, carga + da))
+            }
             // De rodilla: el derecho atrás con la rodilla en el suelo y el
             // izquierdo delante con la rodilla arriba.
             if (deRodilla > 0) {
@@ -607,12 +642,28 @@ export function crearCuerpo ({ figure, cuerpo, arma, key, clips = [] }) {
       culata.copy(c1).lerp(c3, lista)
       dir.copy(d1).lerp(ultimaDir, lista).normalize()
 
-      const golpe = e.retroceso * e.retroceso
+      if (enGolpe > 0.001) {
+        // El culatazo: el arma se recoge al costado y sale la culata por delante.
+        // En la patada solo se la pega al pecho.
+        if (culatazo) {
+          c4.copy(CULATA_ATRAS).lerp(CULATA_DA, da).add(hombro)
+          d4.copy(DIR_ATRAS).lerp(DIR_DA, da).normalize()
+        } else {
+          c4.set(-0.06, -0.1, -0.06).add(hombro)
+          d4.set(-0.6, 0.25, -0.75).normalize()
+        }
+        culata.lerp(c4, enGolpe)
+        dir.lerp(d4, enGolpe).normalize()
+      }
+      // Encajar un golpe levanta el arma cruzada, como quien se cubre.
+      if (acusa > 0.01) dir.lerp(d4.set(-0.65, 0.45, -0.6).normalize(), Math.min(0.6, acusa * 0.6)).normalize()
+
+      const golpe = e.retroceso * e.retroceso * (1 - enGolpe)
       culata.addScaledVector(dir, -golpe * 0.07)
       dir.y += golpe * 0.14
       dir.normalize()
       culata.y += Math.sin(e.t * 1.3) * 0.006 * (1 - lista * 0.6)
-      const recarga = Math.sin(e.recarga * Math.PI)
+      const recarga = Math.sin(e.recarga * Math.PI) * (1 - enGolpe)
       if (recarga > 0) {
         dir.y -= recarga * 0.5
         dir.normalize()
@@ -665,7 +716,8 @@ export function crearCuerpo ({ figure, cuerpo, arma, key, clips = [] }) {
         deseo.set(0, 0, -1).transformDirection(figure.matrixWorld)
         deseo.applyAxisAngle(ARRIBA, (e.mirar ?? 0) * (1 - lista) * (1 - andar) * 0.8)
         dirMundo.copy(dir).transformDirection(figure.matrixWorld)
-        deseo.lerp(dirMundo, lista * 0.9).normalize()
+        // Peleando mira a quien pega, no a donde apunte el cañón (que es el cielo).
+        deseo.lerp(dirMundo, lista * 0.9 * (1 - Math.max(enGolpe, Math.min(1, acusa)))).normalize()
         // Tumbado, la cabeza se levanta para mirar al frente y no al suelo.
         mirarHacia(b.cabeza, adelanteCabeza, deseo, 0.8 + tumbado * 0.15)
         // Lo de cada uno (personalidad.js), solo cuando no está apuntando.

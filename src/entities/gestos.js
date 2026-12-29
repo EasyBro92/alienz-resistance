@@ -9,7 +9,7 @@
 //
 // Aquí no hay huesos ni escena: solo las COREOGRAFÍAS. Las aplica `alienAnimado`
 // (assets.js) sobre el esqueleto de Meshy de cada figura, encima de su ciclo de
-// andar, y los cadáveres los mueve `updateCorpses` (main.js).
+// andar. Las caídas, en caida.js.
 //
 // Un ataque se escribe sobre su FASE `f`, que da el juego: 0 justo después de
 // pegar y 1 en el instante en que pega (`ataqueFase` = 1 - attackCd × attackRate).
@@ -133,7 +133,7 @@ export const ATAQUES = {
     const g = golpe(f)
     const e = empuje(f)
     const recoge = Math.max(0, g)
-    brazo(p, 1, g > 0 ? 0.9 - recoge * 1.3 : 0.9 + (-g / 0.4) * 0.65, 0.5 + recoge * 1.3 - e * 0.4, a)
+    brazo(p, 1, g > 0 ? 1.4 - recoge * 1.8 : 1.4 + (-g / 0.4) * 0.45, 0.5 + recoge * 1.3 - e * 0.4, a)
     brazo(p, 0, 0.5, 1.1, a)
     p.gira(p.tronco, 'y', (recoge * 0.4 - e * 0.35) * a)
     p.gira(p.tronco, 'x', -(0.12 + e * 0.25) * a)
@@ -149,6 +149,18 @@ export const ATAQUES = {
     p.gira(p.tronco, 'y', -0.25 * a)
     p.mueve((0.06 + e * 0.14 + tiembla * 0.4) * a, 0)
   }
+}
+
+// Con qué brazo da cada uno (0 izquierdo, 1 derecho), hacia dónde cae el golpe
+// (altura: 0 al frente, negativo hacia abajo) y con cuánta fuerza en este momento.
+// Algunos andan tan encorvados que el tronco arrastraba el brazo hacia ATRÁS
+// justo al pegar: en la descarga, el brazo se lleva al rival de verdad.
+export const DESCARGA = {
+  walker: (f, lado) => ({ con: [lado ? 1 : 0], alto: -0.1, k: empuje(f) }),
+  runner: f => ({ con: [0, 1], alto: -0.05, k: empuje(f) }),
+  tank: f => ({ con: [0, 1], alto: -0.55, k: empuje(f) }),
+  leaper: f => ({ con: [f < 0.5 ? 0 : 1], alto: -0.05, k: empuje((f * 2) % 1) }),
+  healer: f => ({ con: [1], alto: 0.05, k: empuje(f) })
 }
 
 // El andar de cada forma, encima de su ciclo de Meshy. Cada individuo lo lleva a
@@ -173,69 +185,5 @@ export const PASOS = {
   burrower: { inclina: 0.24, balanceo: 0.05, bote: 0.02, cabeza: 0.07 }
 }
 
-// Cómo cae cada uno. `c` es el cadáver ({ mesh, t, lado, y0, z0, s0 }; `lado` es -1 o 1, al azar) y `dt` el
-// paso; cada función coloca la malla para el instante `c.t` (en segundos desde
-// que murió). A los 1,2 s todos empiezan a hundirse y a los 2,1 se retiran: eso
-// lo lleva quien llama. `rotation.x` positivo es hacia delante (hacia la base).
-const cae = (t, dura) => { const k = Math.min(1, t / dura); return 1 - (1 - k) * (1 - k) }
-export const MUERTES = {
-  // De espaldas, hacia donde venía: el de siempre.
-  walker (c) { c.mesh.rotation.x = -1.5 * cae(c.t, 0.55) },
-  // Venía lanzado: da de bruces y resbala un trecho.
-  runner (c) {
-    const k = cae(c.t, 0.5)
-    c.mesh.rotation.x = 1.5 * k
-    c.mesh.position.z = c.z0 + 1.5 * cae(c.t, 0.8)
-  },
-  // Primero cede de rodillas y luego cae de frente, despacio, como una losa.
-  armored (c) {
-    const k1 = cae(c.t, 0.35)
-    const k2 = cae(Math.max(0, c.t - 0.35), 0.6)
-    c.mesh.position.y = c.y0 - 0.32 * k1 * (1 - k2)
-    c.mesh.rotation.x = 0.22 * k1 + 1.3 * k2
-  },
-  // Se desploma de lado, con el saco por delante.
-  spitter (c) { c.mesh.rotation.z = c.lado * 1.5 * cae(c.t, 0.6) },
-  // Se tambalea medio segundo, y cuando cae tiembla el suelo (lo pone main.js en `golpea`).
-  tank (c) {
-    const antes = Math.min(1, c.t / 0.5)
-    const k = cae(Math.max(0, c.t - 0.5), 0.55)
-    c.mesh.rotation.z = Math.sin(c.t * 13) * 0.1 * (1 - antes)
-    c.mesh.rotation.x = 0.12 * antes + 1.38 * k
-    return c.t >= 1.0 && !c.golpeado ? (c.golpeado = true) : false
-  },
-  // Sale despedido hacia atrás dando una vuelta en el aire.
-  leaper (c) {
-    const k = Math.min(1, c.t / 0.6)
-    c.mesh.rotation.x = -(Math.PI * 2 + 1.5) * (1 - (1 - k) * (1 - k))
-    c.mesh.position.y = c.y0 + Math.sin(k * Math.PI) * 1.3
-    c.mesh.position.z = c.z0 - 1.6 * k
-  },
-  // Se hincha un instante y revienta: no queda cuerpo.
-  bloater (c) {
-    const k = Math.min(1, c.t / 0.14)
-    c.mesh.scale.setScalar(c.s0 * (1 + 0.5 * k))
-    if (c.t > 0.14) c.mesh.visible = false
-  },
-  // Gira sobre sí misma, cada vez más despacio, mientras se le doblan las piernas.
-  healer (c) {
-    const k = cae(c.t, 0.8)
-    c.mesh.rotation.y = Math.PI + c.lado * 7 * k
-    c.mesh.rotation.x = 1.4 * cae(Math.max(0, c.t - 0.35), 0.5)
-    c.mesh.position.y = c.y0 - 0.2 * k
-  },
-  // Se lo traga la tierra por donde vino.
-  burrower (c) {
-    const k = cae(c.t, 0.9)
-    c.mesh.position.y = c.y0 - 2.1 * k
-    c.mesh.rotation.y = Math.PI + c.lado * 2.2 * k
-  },
-  // LA MADRE: se viene abajo despacio, de frente, con sacudidas.
-  boss (c) {
-    const k = cae(c.t, 1.1)
-    c.mesh.rotation.x = 0.9 * k
-    c.mesh.rotation.z = Math.sin(c.t * 9) * 0.07 * (1 - k)
-    c.mesh.position.y = c.y0 - 0.5 * k
-    return c.t >= 0.9 && !c.golpeado ? (c.golpeado = true) : false
-  }
-}
+// (Cómo cae cada uno está en caida.js desde el 29/12: antes eran giros de la
+// figura entera, tiesa, y se quedaba medio enterrada.)

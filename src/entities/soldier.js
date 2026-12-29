@@ -365,6 +365,8 @@ export async function createSoldier (key, spec, lane, row) {
     gestureT: 0,
     gestureCd: 2 + Math.random() * 7,
     flinch: 0,                         // encogimiento al recibir un mordisco
+    flinchLado: 0,
+    golpea: null,                      // el culatazo o la patada en curso (`lucha` en main.js)
     spawnT: 1,                         // aterriza al colocarlo, no aparece de golpe
 
     // Ancla real de la figura en el suelo. Casi siempre es la casilla, pero
@@ -438,6 +440,7 @@ export async function createSoldier (key, spec, lane, row) {
       this.gesture = null
       this.asiento = 0
       this.mismoObjetivo = null
+      this.golpea = null
     },
 
     upgrade () {
@@ -454,7 +457,9 @@ export async function createSoldier (key, spec, lane, row) {
       this.bar.set(this.hp / this.maxHp)
     },
 
-    hurt (amount) {
+    // `lado`: de qué costado le viene (positivo, su derecha).
+    hurt (amount, lado = 0) {
+      this.flinchLado = Math.max(-1, Math.min(1, lado))
       this.hp -= amount
       this.bar.set(this.hp / this.maxHp)
       // El respingo va con lo que pega: un zarpazo de Portador lo encoge, el puño
@@ -760,7 +765,9 @@ export async function createSoldier (key, spec, lane, row) {
         this.flinch = Math.max(0, this.flinch - dt * 4)
         const f = this.flinch * this.flinch
         backOff += f * 0.14
-        this.mesh.rotation.x = f * 0.18
+        // Las de Meshy lo acusan con el cuerpo (cuerpo.js: da un paso atrás y se le
+        // tuerce el tronco); volcada entera se quedaba de puntillas.
+        this.mesh.rotation.x = ud.cuerpo ? 0 : f * 0.18
         if (ud.head) ud.head.rotation.x += f * 0.3
         if (limbs) {
           limbs.armL.rotation.x -= f * 0.4
@@ -867,7 +874,11 @@ export async function createSoldier (key, spec, lane, row) {
           andando: this.andando && this.espera <= 0 && !this.trabado,
           velocidad: this.andando && this.espera <= 0 && !this.trabado ? PASO * (VELOCIDAD_PASO[this.modoPaso] ?? 1) * this.ritmo : 0,
           modo: this.modoPaso,
-          forzarPie: this.enAsalto || this.andando,
+          // Con uno encima, el Tirador se levanta: tumbado no se pelea.
+          forzarPie: this.enAsalto || this.andando || !!this.golpea ||
+            (!!this.targetPos && Math.hypot(this.targetPos.x - this.px, this.targetPos.z - this.pz) < 2.6),
+          golpe: this.golpea ? { tipo: this.golpea.tipo, avance: this.golpea.avance, k: Math.min(1, this.golpea.t / 0.62) } : null,
+          encogidoLado: this.flinchLado,
           apuntar: this.aim,
           objetivo: this.targetPos,
           retroceso: this.recoil,

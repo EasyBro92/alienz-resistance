@@ -3,7 +3,7 @@ import { brilla, apagarEmision } from './systems/resplandor.js'
 import { cargadorGLTF, enDecimales } from './gltf.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { crearCuerpo, crearManosDePiezas } from './entities/cuerpo.js'
-import { ATAQUES, PASOS } from './entities/gestos.js'
+import { ATAQUES, DESCARGA, PASOS, empuje, golpe as golpeDe } from './entities/gestos.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clone as clonarConHuesos } from 'three/examples/jsm/utils/SkeletonUtils.js'
@@ -2951,6 +2951,7 @@ async function alienDeMeshy (key, spec) {
 
   if (esMadre) {
     const base = B.cuerpo.position.y
+    const zBase = B.cuerpo.position.z
     const eje = new THREE.Vector3()
     const qa = new THREE.Quaternion()
     const qb = new THREE.Quaternion()
@@ -2962,6 +2963,9 @@ async function alienDeMeshy (key, spec) {
       ultimo = t
       ataque = lerp(ataque, g.userData.andando === false ? 1 : 0, Math.min(1, dt * 5))
       const paso = g.userData.fasePaso ?? (t * ritmo + fase)
+      const f = g.userData.ataqueFase ?? (((paso / (Math.PI * 2)) % 1) + 1) % 1
+      const turno = g.userData.ataqueLado ?? 0
+      const encima = empuje(f) * ataque
       for (let k = 0; k < 8; k++) {
         const a = plano[2 + k].angulo
         // Cuatro patas en el aire y cuatro en el suelo, con una onda que recorre
@@ -2969,8 +2973,10 @@ async function alienDeMeshy (key, spec) {
         const q = paso + (k % 2 ? Math.PI : 0) + k * 0.35
         const alza = Math.max(0, Math.sin(q))
         const delante = Math.sin(a) < -0.2
-        const golpe = delante ? Math.max(0, Math.sin(paso * 1.3 + k)) : 0
-        const lift = lerp(alza * 0.32, 0.12 + golpe * 0.75, ataque)
+        // Las dos de delante suben despacio y las clava al pegar, con el daño
+        // (`ataqueFase`), una vez cada una más arriba; las demás la sostienen.
+        const golpe = delante ? Math.max(0, golpeDe(f)) * (k % 2 === turno ? 1 : 0.55) : 0
+        const lift = lerp(alza * 0.32, 0.12 + golpe * 0.85 - (delante ? empuje(f) * 0.1 : 0), ataque)
         const yaw = -Math.cos(q) * 0.28 * Math.cos(a) * (1 - ataque)
         eje.set(-Math.sin(a), 0, Math.cos(a))
         qa.setFromAxisAngle(arriba, yaw)
@@ -2980,8 +2986,28 @@ async function alienDeMeshy (key, spec) {
         B['rodilla' + k].quaternion.setFromAxisAngle(eje, -lift * 0.9 + alza * 0.12 * (1 - ataque) - golpe * 0.3 * ataque)
       }
       const s = Math.sin(paso * 2)
-      B.cuerpo.position.y = base + s * 0.025 * (1 - ataque) - ataque * 0.04
-      B.cuerpo.rotation.set(-ataque * 0.12 + Math.sin(paso) * 0.02, Math.sin(paso * 0.5) * 0.05, Math.sin(paso) * 0.035)
+      const anda = 1 - ataque
+      B.cuerpo.position.y = base + s * 0.025 * anda - ataque * 0.04
+      B.cuerpo.position.z = zBase - encima * 0.12
+      B.cuerpo.rotation.set(Math.max(0, golpeDe(f)) * ataque * 0.16 - encima * 0.16 + Math.sin(paso) * 0.02 * anda, Math.sin(paso * 0.5) * 0.05 * anda, Math.sin(paso) * 0.035 * anda)
+    }
+    // Al morir (caida.js): las patas ceden y se encogen, como las de una araña, y
+    // el cuerpo baja con ellas hasta dar con la barriga en el suelo.
+    const de = {}
+    g.userData.alCaer = (k, t) => {
+      for (let i = 0; i < 8; i++) {
+        const a = plano[2 + i].angulo
+        const p = B['pata' + i]
+        const r = B['rodilla' + i]
+        de[i] ??= [p.quaternion.clone(), r.quaternion.clone()]
+        const c = Math.min(1, Math.max(0, k * 1.5 - (i % 3) * 0.2))
+        const e = c * c * (3 - 2 * c)
+        const tiembla = Math.sin(t * 17 + i * 2) * 0.05 * (1 - k)
+        eje.set(-Math.sin(a), 0, Math.cos(a))
+        p.quaternion.copy(de[i][0]).slerp(qa.setFromAxisAngle(eje, 0.85 + (i % 3) * 0.12 + tiembla), e)
+        r.quaternion.copy(de[i][1]).slerp(qb.setFromAxisAngle(eje, 0.1 - (i % 2) * 0.35 + tiembla), e)
+      }
+      B.cuerpo.rotation.set(0.24 * k, 0, Math.sin(t * 9) * 0.05 * (1 - k) + 0.16 * k * k)
     }
   } else {
     const A = ANDARES[key] ?? ANDARES.walker
@@ -3246,6 +3272,28 @@ const ADORNOS = {
   taladro: { crear: taladro, huesos: ['RightHand'], desde: 'RightForeArm', desplaza: [0, 0, 0], adelanta: 0.05, gira: true }
 }
 
+// Cuánto de lo que le falta para tocar al soldado lo pone echándose encima: los
+// que ya embisten con el cuerpo entero, poco o nada; el que escupe, nada.
+const ALCANZA = { runner: 0, armored: 0.4, bloater: 0.5, spitter: 0, burrower: 0.6 }
+const alEncuentro = f => f > 0.68 ? suave(0.68, 0.98, f) : 1 - suave(0.04, 0.4, f)
+
+// Gira el hueso `b` para que `punta` quede hacia `rumbo` (en el mundo), en la
+// medida de `k`.
+const rumbo = new THREE.Vector3()
+const _pa = new THREE.Vector3()
+const _pb = new THREE.Vector3()
+const _qa = new THREE.Quaternion()
+const _qb = new THREE.Quaternion()
+const _qc = new THREE.Quaternion()
+function apunta (b, punta, rumbo, k) {
+  b.updateWorldMatrix(true, true)
+  _pa.setFromMatrixPosition(b.matrixWorld)
+  _pb.setFromMatrixPosition(punta.matrixWorld).sub(_pa).normalize()
+  _qa.identity().slerp(_qb.setFromUnitVectors(_pb, rumbo), Math.min(1, k))
+  b.parent.getWorldQuaternion(_qb)
+  b.quaternion.premultiply(_qc.copy(_qb).invert().multiply(_qa).multiply(_qb))
+}
+
 async function alienAnimado (key, spec) {
   const def = ALIEN_ANIMADOS[key]
   const gltf = await cargarGLTF(def.archivo)
@@ -3291,6 +3339,11 @@ async function alienAnimado (key, spec) {
       codo: codo.quaternion.clone()
     }
   })
+  // Las piernas enteras, también en reposo: al pelear se plantan (ver más abajo).
+  const patas = ['Left', 'Right'].map(l => ['UpLeg', 'Leg', 'Foot'].map(n => modelo.getObjectByName(l + n)))
+    .filter(p => p.every(Boolean)).map(p => ({ muslo: p[0], rodilla: p[1], pie: p[2], reposo: p.map(b => b.quaternion.clone()) }))
+  const cajaReposo = new THREE.Box3().setFromObject(modelo)
+  const altoPie = patas.length ? Math.min(...patas.map(p => p.pie.getWorldPosition(new THREE.Vector3()).y)) - cajaReposo.min.y : 0
   const mixer = new THREE.AnimationMixer(modelo)
   const accion = mixer.clipAction(clip)
   accion.play()
@@ -3388,6 +3441,13 @@ async function alienAnimado (key, spec) {
   const fase = Math.random() * 10
   let ultimo = -1
   let ataque = 0
+  let espera = 0
+  const alcanza = ALCANZA[key] ?? 1
+  // El Portador ya trae las patas dobladas de por sí: con la guardia entera peleaba en cuclillas.
+  const guardia = key === 'walker' ? 0.45 : 1
+  const pisa = new THREE.Vector3()
+  g.userData.gesto = gesto
+  g.userData.colocarAdornos = colocarAdornos     // al caer los sigue moviendo caida.js
   piel.onBeforeRender = () => {
     const t = performance.now() / 1000
     if (t === ultimo) return
@@ -3397,8 +3457,9 @@ async function alienAnimado (key, spec) {
     ataque = lerp(ataque, atacando ? 1 : 0, dt ? Math.min(1, dt * 6) : 1)
     // Fuera de la partida (retratos, cartas) va con la hora.
     const paso = g.userData.fasePaso ?? (t * 5 + fase)
-    // Atacando, las piernas casi se paran: pisotea en el sitio.
-    const vueltas = paso / (Math.PI * 2) * def.ciclos * (1 - ataque * 0.7)
+    espera = lerp(espera, g.userData.esperando ? 1 : 0, dt ? Math.min(1, dt * 5) : 1)
+    const quieto = Math.max(ataque, espera)
+    const vueltas = paso / (Math.PI * 2) * def.ciclos
     mixer.setTime(((vueltas % 1) + 1) % 1 * clip.duration)
     for (const p of piernas) p.b.quaternion.slerp(p.reposo, 1 - def.piernas)
 
@@ -3409,7 +3470,7 @@ async function alienAnimado (key, spec) {
     ejes.z.crossVectors(ejes.y, ejes.x)
 
     // --- su forma de andar, encima del ciclo de Meshy (ver `PASOS` en gestos.js) ---
-    const anda = 1 - ataque
+    const anda = 1 - quieto
     if (anda > 0.01) {
       const zancada = vueltas * Math.PI * 2
       gira(gesto, 'x', -(andar.inclina ?? 0) * anda)
@@ -3418,6 +3479,47 @@ async function alienAnimado (key, spec) {
       gira(gesto, 'y', yo.torcido * anda)
       mueve(0, (andar.bote ?? 0) * yo.amp * Math.abs(Math.sin(zancada)) * anda)
       gira(cabeza, 'y', (andar.cabeza ?? 0) * Math.sin(t * 1.3 + yo.compas) * anda)
+    }
+
+    // --- plantado (29/12): peleando o haciendo cola -----------------------------
+    // Antes el ciclo de andar se quedaba congelado donde le pillara: peleaban
+    // medio arrodillados o con un pie en el aire. Ahora abre las piernas, una
+    // delante y otra detrás con las rodillas flojas, y se apoya en el pie más bajo.
+    const f = g.userData.ataqueFase ?? (((paso / (Math.PI * 2)) % 1) + 1) % 1
+    const tumbo = g.userData.tumbo ?? 0
+    if (quieto > 0.01 && patas.length) {
+      const e = empuje(f) * ataque
+      patas.forEach((p, i) => {
+        p.muslo.quaternion.slerp(p.reposo[0], quieto)
+        p.rodilla.quaternion.slerp(p.reposo[1], quieto)
+        p.pie.quaternion.slerp(p.reposo[2], quieto)
+        const delante = (i === 0) === (yo.lado > 0)
+        const muslo = (delante ? 0.42 + e * 0.3 : -0.22 - e * 0.22 - tumbo * 0.4) * guardia
+        const rodilla = (delante ? -0.6 - e * 0.1 : -0.42 + e * 0.2) * guardia
+        gira(p.muslo, 'x', muslo * quieto)
+        gira(p.rodilla, 'x', rodilla * quieto)
+        gira(p.pie, 'x', -(muslo + rodilla) * quieto)
+      })
+      gesto.updateMatrixWorld(true)
+      const bajo = Math.min(...patas.map(p => p.pie.getWorldPosition(pisa).y))
+      const escala = pivote.getWorldScale(pisa).y
+      g.getWorldPosition(pisa)
+      mueve(0, (pisa.y + altoPie * escala - bajo) / talla * quieto)
+    }
+    // Esperando turno: se mece, amaga con los brazos y busca por dónde entrar.
+    if (espera > 0.01) {
+      const a = espera * (1 - ataque)
+      const s = Math.sin(t * 2.3 * yo.amp + yo.compas)
+      for (let i = 0; i < 2; i++) {
+        if (!colgando[i]) continue
+        brazos[i]?.quaternion.slerp(colgando[i].brazo, a)
+        antebrazos[i]?.quaternion.slerp(colgando[i].codo, a)
+        gira(brazos[i], 'x', (0.45 + Math.sin(t * 3.1 + yo.compas + i * 2.2) * 0.22) * a)
+        gira(antebrazos[i], 'x', 0.9 * a)
+      }
+      gira(gesto, 'z', s * 0.06 * a)
+      gira(tronco, 'x', -(0.2 + Math.sin(t * 1.7 + yo.compas) * 0.06) * a)
+      gira(cabeza, 'y', Math.sin(t * 1.1 + yo.compas * 2) * 0.45 * a)
     }
 
     // --- su ataque (ver `ATAQUES` en gestos.js), al compás del mordisco de verdad ---
@@ -3429,8 +3531,31 @@ async function alienAnimado (key, spec) {
         brazos[i]?.quaternion.slerp(colgando[i].brazo, ataque)
         antebrazos[i]?.quaternion.slerp(colgando[i].codo, ataque)
       }
-      const f = g.userData.ataqueFase ?? (((paso / (Math.PI * 2)) % 1) + 1) % 1
-      coreografia(pose, f, g.userData.ataqueLado ?? 0, ataque, t)
+      const a = ataque * (1 - tumbo * 0.8)
+      coreografia(pose, f, g.userData.ataqueLado ?? 0, a, t)
+      const da = DESCARGA[key]?.(f, g.userData.ataqueLado ?? 0)
+      if (da && da.k > 0.01) {
+        rumbo.copy(ejes.z).addScaledVector(ejes.y, da.alto).normalize()
+        for (const i of da.con) {
+          if (!brazos[i] || !antebrazos[i]?.children[0]) continue
+          apunta(brazos[i], antebrazos[i], rumbo, da.k * a)
+          apunta(antebrazos[i], antebrazos[i].children[0], rumbo, da.k * a)
+        }
+      }
+      // Y se echa encima lo que le falte para TOCAR al soldado: los zarpazos se
+      // quedaban a medio metro y parecía que peleaban con el aire.
+      const falta = Math.max(0, g.userData.falta ?? 0) * alcanza
+      if (falta) mueve(falta / talla * alEncuentro(f) * a, 0)
+    }
+    // El culatazo de un soldado: la cabeza y el cuerpo se van atrás.
+    if (tumbo > 0.01) {
+      const k = tumbo * tumbo * (3 - 2 * tumbo)
+      mueve(-0.3 * k, 0)
+      gira(gesto, 'x', 0.3 * k)
+      gira(tronco, 'x', 0.35 * k)
+      gira(tronco, 'y', yo.lado * 0.4 * k)
+      gira(cabeza, 'x', 0.5 * k)
+      for (const b of brazos) gira(b, 'x', 0.7 * k)
     }
     colocarAdornos(t)
   }

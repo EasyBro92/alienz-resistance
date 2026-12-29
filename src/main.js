@@ -5,7 +5,7 @@ import { createWorld, rowZ, laneX } from './world.js'
 import { createSoldier, upgradeCost, NIVEL_MAXIMO, muzzleWorld, ejectorWorld, ponerVecinos, ponerEnemigos, ponerSuelo } from './entities/soldier.js'
 // El invitado del cooperativo crea copias de los huéspedes que le manda el
 // anfitrión; la campaña los crea dentro del director de oleadas.
-import { createZombie } from './entities/zombie.js'
+import { createZombie, alcanceDe } from './entities/zombie.js'
 import { createEconomy } from './systems/economy.js'
 import { createWaveDirector } from './systems/waves.js'
 import { createDropship } from './entities/dropship.js'
@@ -24,7 +24,7 @@ import { createUI, devolucion } from './ui.js'
 import { crearGuia } from './guia.js'
 import { renderPortraits } from './portraits.js'
 import { marcarVisto, formasVistas } from './systems/vistos.js'
-import { MUERTES } from './entities/gestos.js'
+import { crearCaida, crearDerretido, crearDesvanecido, crearArmaSuelta } from './entities/caida.js'
 import { pintarMapa } from './mapa.js'
 import { montarZoomMapa } from './mapaZoom.js'
 import { cargarCartera, sumarBilletes, sumarMonedas, PRECIOS, MONEDAS_POR_DOLAR, PREMIOS_UNIDAD, ponerSinMejoras, factorMejora } from './systems/cartera.js'
@@ -926,49 +926,74 @@ const tmpA = new THREE.Vector3()
 const tmpB = new THREE.Vector3()
 const tmpC = new THREE.Vector3()
 
-// Los caídos no se esfuman: se desploman, ruedan un poco y se hunden. Es lo
-// que convierte una baja en algo que pasa, en vez de en un objeto que
-// desaparece del tablero.
+// Los caídos no se esfuman: se desploman y quedan tendidos un rato (29/12, ver
+// `caida.js`: antes caían tiesos y al segundo se hundían en el suelo). Al final
+// los alienz se deshacen en su charco y los soldados se desvanecen.
 const corpses = []
-// `clave`: de qué forma de alien es el cuerpo. Cada una cae a su manera
-// (`MUERTES` en gestos.js: el Corredor da de bruces y resbala, el Saltador sale
-// dando una vuelta, al Escarbador se lo traga la tierra…); los soldados, y lo
-// que no tenga la suya, de lado o de espaldas como siempre.
-function dropCorpse (mesh, hint = 0, clave = null) {
-  const tilt = hint || (Math.random() < 0.5 ? -1 : 1)
-  // La figura deja de andar y de atacar: se queda con el último gesto.
-  mesh.userData.ataqueFase = null
-  corpses.push({
-    mesh, t: 0, tilt, yaw: (Math.random() - 0.5) * 2.4, clave,
-    lado: Math.random() < 0.5 ? -1 : 1,
-    y0: mesh.position.y, z0: mesh.position.z, s0: mesh.scale.x
-  })
+const TENDIDO = 2.3            // segundos en el suelo antes de irse
+const SE_VA = 0.9
+// Con la horda encima, los cuerpos de más se van antes: cada uno son llamadas de dibujo.
+const CUERPOS_MAX = 16
+
+// `clave`: de qué forma de alien es el cuerpo ('soldado', los nuestros; 'defensa',
+// lo que se desmorona en vez de caer).
+function dropCorpse (mesh, clave, { suelo = 0, pegado = false, arma = null } = {}) {
+  const c = { mesh, t: 0, clave, suelo, s0: mesh.scale.x, seVa: TENDIDO, caida: null, fin: null, arma: null }
+  // El arma, antes que el cuerpo: si no, se mediría como parte de él al apoyarlo.
+  if (arma) c.arma = crearArmaSuelta(arma, scene, suelo)
+  if (clave !== 'defensa' && clave !== 'bloater') {
+    c.caida = crearCaida(mesh, { clave, suelo, pegado })
+    c.seVa += c.caida.acaba
+  }
+  corpses.push(c)
+  let sobran = corpses.length - CUERPOS_MAX
+  for (const o of corpses) {
+    if (sobran <= 0) break
+    if (!o.caida || o.t >= o.seVa) continue
+    o.seVa = Math.max(o.caida.acaba + 0.2, o.t)
+    sobran--
+  }
+}
+
+function quitarCuerpo (c) {
+  c.mesh.removeFromParent()
+  c.fin?.objeto?.removeFromParent()
+  c.fin?.soltar?.()
+  c.arma?.objeto.removeFromParent()
 }
 
 function updateCorpses (dt) {
   for (let i = corpses.length - 1; i >= 0; i--) {
     const c = corpses[i]
     c.t += dt
-    const suya = c.clave && MUERTES[c.clave]
-    if (suya) {
-      // Su caída (parte siempre de su altura), y encima el hundirse de todos
-      // pasado un segundo largo.
-      c.mesh.position.y = c.y0
-      if (suya(c, dt)) {
-        // Los grandes, al dar en el suelo: tiembla y levanta polvo.
-        temblar(c.clave === 'boss' ? 0.5 : 0.25)
-        effects.burst(tmpB.set(c.mesh.position.x, 0.2, c.mesh.position.z), 0xb8a888, 16, 2.2)
-        audio.thud()
-      }
-      c.mesh.position.y -= Math.max(0, c.t - 1.2) * 1.4
-    } else {
-      const k = Math.min(1, c.t / 0.55)
-      const ease = 1 - (1 - k) * (1 - k)              // cae acelerando y frena al tocar
-      c.mesh.rotation.x = c.tilt * ease * 1.5
-      c.mesh.rotation.y += c.yaw * dt * (1 - k)
-      c.mesh.position.y = c.y0 - Math.max(0, c.t - 1.2) * 1.4
+    c.arma?.poner(c.t)
+    if (c.clave === 'bloater') {
+      // Se hincha un instante y revienta: no queda cuerpo.
+      c.mesh.scale.setScalar(c.s0 * (1 + 0.5 * Math.min(1, c.t / 0.14)))
+      if (c.t > 0.14) { quitarCuerpo(c); corpses.splice(i, 1) }
+      continue
     }
-    if (c.t > 2.1) { scene.remove(c.mesh); corpses.splice(i, 1) }
+    if (c.clave === 'defensa') {
+      // Unos sacos no se tumban de espaldas: se vienen abajo donde están.
+      const k = Math.min(1, c.t / 0.35)
+      const fuera = Math.min(1, Math.max(0, (c.t - 1.4) / 0.6))
+      c.mesh.scale.set(c.s0 * (1 + 0.18 * k) * (1 - fuera), c.s0 * Math.max(0.02, (1 - 0.72 * k * k) * (1 - fuera)), c.s0 * (1 + 0.18 * k) * (1 - fuera))
+      if (c.t > 2) { quitarCuerpo(c); corpses.splice(i, 1) }
+      continue
+    }
+    if (c.t < c.seVa) {
+      if (c.caida.poner(c.t)) {
+        // Al dar en el suelo, polvo; los grandes, además, lo hacen temblar.
+        const grande = c.clave === 'boss' || c.clave === 'tank'
+        tmpB.set(c.mesh.position.x, c.suelo + 0.15, c.mesh.position.z)
+        effects.burst(tmpB, 0xb8a888, grande ? 16 : 4, grande ? 2.2 : 0.8)
+        if (grande) { temblar(c.clave === 'boss' ? 0.5 : 0.25); audio.thud() }
+      }
+      continue
+    }
+    c.fin ??= c.clave === 'soldado' ? crearDesvanecido([c.mesh, ...(c.arma ? [c.arma.objeto] : [])]) : crearDerretido(c.mesh, scene, c.suelo)
+    const k = (c.t - c.seVa) / SE_VA
+    if (k >= 1) { quitarCuerpo(c); corpses.splice(i, 1) } else c.fin.poner(k)
   }
 }
 
@@ -1475,7 +1500,10 @@ function killZombie (z, index) {
   // El charco que deja al caer. Se borra solo a los pocos segundos: ver por
   // dónde han caído ayuda, tener el asfalto alfombrado de manchas, no.
   if (!z.bajoTierra) marcas.poner(z.mesh.position.x, z.mesh.position.z, 'icor', 1.1 * (z.spec.scale ?? 1))
-  dropCorpse(z.mesh, -1, z.key)   // cada forma cae a su manera (`MUERTES`)
+  z.mesh.userData.ataqueFase = null
+  if (z.aura) z.aura.visible = false
+  // Cada forma cae a su manera (`CAIDAS` en caida.js).
+  dropCorpse(z.mesh, z.key, { suelo: z.suelo ?? 0, pegado: z.mesh.userData.andando === false })
   economy.drop(z.mesh.position, Math.max(1, Math.round(z.spec.coins * (z.premio ?? 1) * (nivelActivo().botin ?? ECONOMY.botinHuesped))))
   effects.burst(z.mesh.position, 0x8fbf4a, z.spec.boss ? 30 : 8, z.spec.boss ? 2.4 : 1)
   audio.groan(z.spec.boss || (z.spec.scale ?? 1) > 1.5)
@@ -1487,6 +1515,121 @@ function killZombie (z, index) {
     habla(tirador, 'baja', { prob: gordo ? 0.9 : 0.22, hueco: gordo ? 3 : 8 })
   }
   if (z.spec.boss) ui.banner('NIDO PURGADO')
+}
+
+// --- hacer cola (29/12) --------------------------------------------------------
+// Isidro: «cuando se encuentran parece que choquen entre ellos, parecen un
+// glitch». Los de detrás no sabían que delante había una pelea: seguían andando
+// contra las espaldas de los otros y los empujones los devolvían, corriendo en
+// el sitio. Ahora quien se topa con uno PARADO (peleando, o esperando a su vez)
+// intenta rodearlo para llegar también al soldado y, si no hay hueco, espera su
+// turno, que tiene su propia postura (`espera` en assets.js).
+const RADIO_HUESPED = 0.45
+function colaDelante (z) {
+  let libre = Infinity
+  let quien = null
+  const r = RADIO_HUESPED * (z.spec.scale ?? 1)
+  const { x, z: zz } = z.mesh.position
+  for (const o of zombies) {
+    if (o === z || !o.parado || o.dead || o.intocable) continue
+    const dz = o.mesh.position.z - zz
+    if (dz <= 0) continue
+    const dx = o.mesh.position.x - x
+    const min = (r + RADIO_HUESPED * (o.spec.scale ?? 1)) * 0.96
+    if (Math.abs(dx) >= min) continue
+    const l = dz - Math.sqrt(min * min - dx * dx)
+    if (l < libre) { libre = l; quien = o }
+  }
+  return { libre, quien }
+}
+
+function avanzar (z, dt) {
+  const paso = z.velocidad * dt
+  const p = z.mesh.position
+  const { libre, quien } = colaDelante(z)
+  if (libre >= paso) {
+    p.z += paso
+    if (libre > 0.35) z.rodeo = null
+    // Al que esperaba le cuesta un instante arrancar, a cada uno el suyo: si no,
+    // la cola entera echaba a andar a la vez.
+    if (z.esperando && (z.tEspera -= dt) <= 0) z.esperando = false
+    return
+  }
+  // Lo que quede por arrimarse, sin apurar: apurándolo, los empujones de vuelta
+  // lo tenían temblando.
+  if (libre > 0.08) p.z += Math.min(paso, libre - 0.06)
+  // Por dónde rodearlo: por el lado en que ya está y, si por ahí no cabe, por el otro.
+  z.rodeo ??= { lado: Math.sign(p.x - quien.mesh.position.x) || (Math.random() < 0.5 ? -1 : 1), pegas: 0, t: 0 }
+  // Y no lo intenta para siempre: un segundo largo empujando de lado es otro temblor.
+  z.rodeo.t += dt
+  if (z.rodeo.pegas < 2 && z.rodeo.t < 1.3) {
+    const nx = p.x + z.rodeo.lado * z.velocidad * 0.5 * dt
+    const r = RADIO_HUESPED * (z.spec.scale ?? 1)
+    const cabe = Math.abs(nx - laneX(z.lane) - (z.desvioRuina ?? 0)) <= FIELD.laneWidth * 0.5 &&
+      !zombies.some(o => o !== z && o !== quien && o.parado && !o.dead && !o.intocable &&
+        Math.sign(o.mesh.position.x - p.x) === z.rodeo.lado &&
+        Math.hypot(o.mesh.position.x - nx, o.mesh.position.z - p.z) < (r + RADIO_HUESPED * (o.spec.scale ?? 1)) * 0.97)
+    if (cabe) {
+      p.x = nx
+      z.repartiendo = false
+      z.esperando = false
+      return
+    }
+    z.rodeo.lado *= -1
+    z.rodeo.pegas++
+  }
+  z.esperando = true
+  z.tEspera = 0.08 + Math.random() * 0.25
+}
+
+// --- cuerpo a cuerpo (29/12) -----------------------------------------------------
+// Isidro: «no hay animaciones de lucha». El soldado al que le estaban mordiendo
+// seguía apuntando como si nada. Ahora, con uno encima, cada poco le suelta un
+// culatazo o una patada (`cuerpo.js`), y el alien lo acusa: se va atrás
+// (`tumbo`). El equilibrio no cambia: el golpe se da mientras recarga o entre
+// dos tiros; y quien dispara tan seguido que no tiene hueco cambia las balas que
+// deja de tirar por el daño del golpe, el mismo.
+const GOLPE_DE_SOLDADO = 0.62
+const GOLPE_PEGA = 0.45          // en qué parte del gesto da
+// Lo que cuenta cada mordisco de cerca. Hasta el 29/12 los alienz entraban y
+// salían de su alcance a empujones y perdían parte de los mordiscos; plantados no
+// pierden ninguno, y medido caían medio más de soldados. Esto lo deja como estaba.
+const MORDISCO = 0.72
+function lucha (s, dt) {
+  if (s.golpea) {
+    const g = s.golpea
+    g.t += dt
+    if (!g.dado && g.t >= GOLPE_DE_SOLDADO * GOLPE_PEGA) {
+      g.dado = true
+      const z = g.a
+      if (!z.dead && !z.intocable) {
+        const talla = z.spec.scale ?? 1
+        z.tumbo = z.tumboF = Math.min(1, 1.15 / (talla * talla))
+        // Y el golpe le corta el suyo: tiene que volver a tomar impulso.
+        z.attackCd = Math.min(1 / z.spec.attackRate, z.attackCd + 0.45 * z.tumboF)
+        z.golpeNuevo = true
+        z.golpeFuerza = Math.max(z.golpeFuerza, 0.6)
+        if (g.balas) { z.tirador = s; z.hurt(s.damage * (s.spec.pellets ?? 1) * g.balas, s.spec.armorPierce ?? 0) }
+        audio.mordisco('peso', s.px / 7)
+      }
+    }
+    if (g.t >= GOLPE_DE_SOLDADO) { s.golpea = null; s.golpeCd = 1.3 + Math.random() * 1.5 }
+    return !!g.balas
+  }
+  s.golpeCd = (s.golpeCd ?? 0.5 + Math.random()) - dt
+  if (s.golpeCd > 0 || s.spec.fija || !s.mesh.userData.cuerpo || (s.andando && !s.trabado)) return false
+  const z = s.masCerca
+  if (!z || z.dead || !z.peleando || z.spec.rangedAttack || z.spec.boss) return false
+  if (Math.hypot(z.mesh.position.x - s.px, z.z - s.pz) > alcanceDe(z.spec) + 0.45) return false
+  // Tumbado o de rodillas no se pega: el Tirador se pone de pie primero.
+  const hueco = s.reloading > GOLPE_DE_SOLDADO || (!s.busy && s.cooldown > GOLPE_DE_SOLDADO)
+  const seguido = !s.busy && !s.spec.flame && !s.spec.mortarShot && !s.spec.misilShot && s.fireRate > 1.6
+  if (!hueco && !seguido) return false
+  // Cuánto se echa encima: lo que haya hasta el bicho, que no se le meta dentro.
+  const d = Math.hypot(z.mesh.position.x - s.px, z.z - s.pz)
+  const avance = Math.min(1, Math.max(0.15, (d - 0.5 - 0.5 * (z.spec.scale ?? 1)) / 0.4))
+  s.golpea = { t: 0, a: z, dado: false, avance, tipo: Math.random() < 0.38 ? 'patada' : 'culatazo', balas: hueco ? 0 : s.fireRate * (1 + (s.asiento ?? 0)) * GOLPE_DE_SOLDADO }
+  return !hueco
 }
 
 // Los huéspedes ocupan sitio: si dos se pisan, se apartan. Antes se atravesaban
@@ -1502,7 +1645,8 @@ function separarHuespedes () {
     if (a.dead || a.intocable) continue
     const ra = 0.45 * (a.spec.scale ?? 1)
     // El peso va con el cuadrado del tamaño: al Coloso se le aparta uno, no al revés.
-    const ma = ra * ra
+    // Y al que está peleando no lo mueve la cola que viene detrás.
+    const ma = ra * ra * (a.peleando ? 25 : 1)
 
     for (let j = i + 1; j < zombies.length; j++) {
       const b = zombies[j]
@@ -1513,8 +1657,11 @@ function separarHuespedes () {
       let dz = b.mesh.position.z - a.mesh.position.z
       const d2 = dx * dx + dz * dz
       if (d2 >= min * min) continue
+      // Los que están plantados se aguantan un roce: corregirlo a cada fotograma
+      // los hacía temblar.
+      if (a.parado && b.parado && d2 > min * min * 0.72) continue
 
-      const mb = rb * rb
+      const mb = rb * rb * (b.peleando ? 25 : 1)
       let d = Math.sqrt(d2)
       if (d < 1e-4) {
         // Exactamente encima: se les da un empujón lateral cualquiera, porque
@@ -1651,7 +1798,7 @@ function simulate (dt) {
         soldiers.splice(i, 1)
         occupied.delete(slotKey(s.lane, s.row))
         s.bar.group.visible = false
-        dropCorpse(s.mesh, 1)          // cae hacia delante, sobre lo que le mordía
+        dropCorpse(s.mesh, s.spec.fija ? 'defensa' : 'soldado', { arma: s.mesh.userData.cuerpo?.arma ?? null })
         effects.burst(s.mesh.position, 0xd8d8d8, 6, 1)
         if (!s.spec.fija) voces.mando('caido', { prioridad: 2, prob: 0.7, hueco: 12 })
         if (ui.inspected === s) ui.closeInspector()
@@ -1663,6 +1810,10 @@ function simulate (dt) {
       const target = pickTarget(s)
       s.hasTarget = !!target
       s.targetPos = target ? target.mesh.position : null
+      s.masCerca = target
+      const pegando = lucha(s, dt)
+      if (s.golpea) s.targetPos = s.golpea.a.mesh.position
+      if (pegando) continue
 
       // Fusilero: se asienta. Mientras siga con el mismo delante, va cogiendo
       // el punto y dispara más rápido; en cuanto cambia de objetivo, vuelve a
@@ -1838,9 +1989,17 @@ function simulate (dt) {
 
       erizosAl(z, dt)
       const blocker = blockerAhead(z)
-      const reach = (z.spec.rangedAttack ?? 1.1) + (z.spec.scale ?? 1) * 0.35
+      const reach = alcanceDe(z.spec)
       const gap = blocker ? blocker.pz - z.z : Infinity
-      const attacking = !!blocker && gap <= reach
+      // Con el que ya está peleando se es más generoso: un empujón de unos
+      // centímetros le hacía soltar el golpe, dar un paso y volver a empezar.
+      const attacking = !!blocker && gap <= reach + (z.peleando ? 0.4 : 0)
+      z.peleando = attacking
+      z.parado = attacking || z.esperando
+      // Se encara con quien pelea, que casi nunca lo tiene justo delante, y sabe
+      // cuánto le falta para tocarlo: el golpe se alarga hasta ahí.
+      z.encara = attacking && !z.spec.boss ? Math.atan2(blocker.px - z.mesh.position.x, Math.max(0.3, gap)) : null
+      z.mesh.userData.falta = attacking ? Math.hypot(blocker.px - z.mesh.position.x, gap) - 0.35 - 0.5 * (z.spec.scale ?? 1) : 0
 
       // Antes de morder, el Saltador prueba a saltárselo. Con recarga: si
       // pudiera saltar siempre, ninguna barrera valdría nada nunca.
@@ -1865,6 +2024,8 @@ function simulate (dt) {
             const z0 = z.mesh.position.z
             let tope = Math.min(blocker ? blocker.pz - reach - 0.3 : Infinity, FIELD.baseZ - 0.6)
             if (ruina && !z.saltoRuina && z0 < ruina.z && Math.abs(z.xCarril - ruina.x) < ruina.radio) tope = Math.min(tope, ruina.z - ruina.radio - 1.4)
+            // Ni cae encima de los que hacen cola.
+            tope = Math.min(tope, z0 + colaDelante(z).libre - 0.1)
             const largo = Math.min(z.spec.salta.brinco ?? 4.4, tope - z0)
             if (largo >= 2.4) {
               z.brincoCd = 2.2 + Math.random() * 1.2
@@ -1954,7 +2115,7 @@ function simulate (dt) {
           z.attackCd = 1 / z.spec.attackRate
           z.escupido = false
           figura.ataqueLado = figura.ataqueLado ? 0 : 1
-          blocker.hurt(z.spec.damage)
+          blocker.hurt(z.spec.damage * (z.spec.rangedAttack ? 1 : MORDISCO), z.mesh.position.x - blocker.px)
           // La carga enterrada no muere: detona. Se mira DESPUÉS del mordisco,
           // que es cuando puede haber bajado a cero, y antes de que el bucle la
           // retire — si no, se la llevaría la limpieza sin haber estallado.
@@ -1975,7 +2136,7 @@ function simulate (dt) {
       } else {
         z.sinAtacar = (z.sinAtacar ?? 9) + dt
         if (z.sinAtacar > 0.15) z.mesh.userData.ataqueFase = null
-        z.mesh.position.z += z.velocidad * dt
+        avanzar(z, dt)
         if (z.z >= FIELD.baseZ) {
           damageBase(z.spec.damage)
           effects.floatText(z.mesh.position, `-${z.spec.damage}`, '#ff5a4d', 56)
@@ -3249,7 +3410,7 @@ function limpiarPartida () {
   partidaAcabada = false
   for (const s of soldiers) scene.remove(s.mesh)
   for (const z of zombies) scene.remove(z.mesh)
-  for (const c of corpses) scene.remove(c.mesh)
+  for (const c of corpses) quitarCuerpo(c)
   grietas.limpiar()
   marcas.limpiar()
   for (const o of ondasJefe) scene.remove(o.malla)

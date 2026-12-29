@@ -5,6 +5,13 @@ import { FIELD, CORAZA } from '../config.js'
 
 let nextId = 1
 
+// A qué distancia se planta a pegar. LA MADRE, más lejos (29/12): con la cuenta de
+// los demás se metía encima del soldado, que quedaba debajo de su barriga; sus
+// patas de delante llegan de sobra.
+// El Saltador y el Encostrado abultan mucho por delante: con lo de los demás, el
+// soldado se les metía dentro al dar el culatazo.
+export const alcanceDe = spec => (spec.rangedAttack ?? (spec.boss ? 2.9 : spec.salta || spec.armor ? 1.25 : (spec.scale ?? 1) > 1.15 ? 1.1 : 0.95)) + (spec.scale ?? 1) * 0.35
+
 // Lo que dura el respingo del golpe. Más largo se convierte en un baile y tapa
 // el ciclo de andar; más corto no llega a verse en un móvil.
 const GOLPE_DURA = 0.18
@@ -100,6 +107,15 @@ export async function createZombie (key, spec, lane, waveScale = 1) {
     bajoTierra: false,
     rastro: null,
     walkPhase: Math.random() * Math.PI * 2,
+    // La pelea (main.js): si está pegando, si hace cola sin sitio para pegar
+    // (`parado`, cualquiera de las dos), hacia dónde se encara y el tumbo que le
+    // da un culatazo.
+    peleando: false,
+    esperando: false,
+    parado: false,
+    encara: null,
+    tumbo: 0,
+    tumboF: 0,
 
     get z () { return this.mesh.position.z },
 
@@ -234,7 +250,10 @@ export async function createZombie (key, spec, lane, waveScale = 1) {
       // El paso va con lo que de verdad anda (también lo que se abre de lado al
       // bajar de la nave o lo que le empujan), no solo con su avance: si no, al
       // repartirse a su carril los pies iban más despacio que el cuerpo y patinaba.
-      const marcha = Math.max(this.velocidad, Math.min(this.vReal ?? 0, this.velocidad * 2))
+      // Quien hace cola no anda: sin esto corría en el sitio contra la espalda
+      // del de delante.
+      const marcha = this.esperando ? Math.min(this.vReal ?? 0, this.velocidad)
+        : Math.max(this.velocidad, Math.min(this.vReal ?? 0, this.velocidad * 2))
       if (walking) this.walkPhase += dt * marcha * (rig ? 2.6 / (this.spec.scale ?? 1) : 3.4)
       else this.walkPhase += dt * 5   // al atacar, zarpazos rápidos
 
@@ -243,6 +262,11 @@ export async function createZombie (key, spec, lane, waveScale = 1) {
       // `alienDeMeshy` en assets.js): solo necesitan saber esto.
       this.mesh.userData.andando = walking
       this.mesh.userData.fasePaso = this.walkPhase
+      this.mesh.userData.esperando = this.esperando && walking
+      this.tumbo = Math.max(0, this.tumbo - dt * 2.4)
+      // Sube en una décima y vuelve despacio: de golpe, la figura daba un salto.
+      const ido = this.tumbo / (this.tumboF || 1)
+      this.mesh.userData.tumbo = this.tumboF * (ido > 0.75 ? (1 - ido) / 0.25 : ido / 0.75)
       const limbs = this.mesh.userData.limbs
       if (limbs) {
         const lag = Math.sin(this.walkPhase - 0.7)   // la rodilla va con retraso
@@ -350,6 +374,7 @@ export async function createZombie (key, spec, lane, waveScale = 1) {
         this.vReal = v
         let rumbo = 0
         if (walking && !salto && !this.bajoTierra && v > 0.15) rumbo = Math.max(-0.75, Math.min(0.75, Math.atan2(this.vxS, Math.max(0.35, this.vzS))))
+        if (!walking && this.encara != null) rumbo = Math.max(-1, Math.min(1, this.encara))
         this.giroRuina = (this.giroRuina ?? 0) + (rumbo - (this.giroRuina ?? 0)) * Math.min(1, dt * 6)
         if (Math.abs(this.giroRuina) > 0.002 || this.girado) {
           this.girado = Math.abs(this.giroRuina) > 0.002
