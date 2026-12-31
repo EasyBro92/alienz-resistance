@@ -136,6 +136,7 @@
     <symbol id="i-billete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5v5M18 9.5v5"/></symbol>
     <symbol id="i-moneda" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></symbol>
     <symbol id="i-enemigos" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-4.4 0-7.5 3.3-7.5 7.6 0 3.6 3 6.4 5 8.6.8.9 1.6 1.8 2.5 1.8s1.7-.9 2.5-1.8c2-2.2 5-5 5-8.6C19.5 6.3 16.4 3 12 3Z"/><path stroke="var(--u-tint)" d="M8.2 11.2c1.2.2 2.1.9 2.5 2M15.8 11.2c-1.2.2-2.1.9-2.5 2"/></symbol>
+    <symbol id="i-salir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4H6v16h8M10 12h11M17 8l4 4-4 4"/></symbol>
     <symbol id="i-atras" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></symbol>
     <symbol id="i-recargar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 12a8.4 8.4 0 1 1-2.5-6"/><path d="M20.6 3.6v5.1h-5.1"/></symbol>
     <symbol id="i-iman" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 20V11a6 6 0 0 1 12 0v9"/><path stroke="var(--u-tint)" d="M6 17.4v2.6M18 17.4v2.6"/></symbol>
@@ -453,9 +454,12 @@
         <h2>En pausa</h2>
         <p>La contención está detenida. Nadie avanza.</p>
         <button id="pausa-seguir" class="big-btn">SEGUIR AGUANTANDO</button>
-        <button id="pausa-reiniciar" class="chip">Reiniciar el tramo</button>
-        <button id="pausa-ajustes" class="chip">Sonido y ajustes</button>
-        <button id="pausa-salir" class="chip chip-ghost">Abandonar y volver al informe</button>
+        <!-- Placas de chapa (31/12): Isidro mezcló dos de las cinco propuestas. -->
+        <div class="placas">
+          <button id="pausa-reiniciar" class="placa" type="button"><svg aria-hidden="true"><use href="#i-recargar"/></svg>Reiniciar</button>
+          <button id="pausa-ajustes" class="placa" type="button"><svg aria-hidden="true"><use href="#i-ajustes"/></svg>Ajustes</button>
+          <button id="pausa-salir" class="placa placa-salir" type="button"><svg aria-hidden="true"><use href="#i-salir"/></svg><span aria-live="polite">Salir de la partida</span></button>
+        </div>
       </div>
     </div>
 

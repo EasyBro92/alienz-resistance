@@ -424,7 +424,7 @@ export function createUI ({ onSelect, onUpgrade, onRetirar, onDeselect, onArrast
     get inspected () { return inspected },
 
     showOverlay (html) {
-      el.overlay.innerHTML = `<div class="panel">${html}</div>`
+      el.overlay.innerHTML = `<div class="panel panel-fin">${html}</div>`
       el.overlay.classList.remove('hidden')
     },
 

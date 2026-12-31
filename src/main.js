@@ -3568,6 +3568,17 @@ function start (indice = nivelActual) {
 const elPausaCapa = document.getElementById('pausa-capa')
 const elPausa = document.getElementById('pausa')
 
+const elSalir = document.getElementById('pausa-salir')
+let salirDesde = 0
+let relojSalir = 0
+function dudarSalir (si) {
+  clearTimeout(relojSalir)
+  salirDesde = si ? performance.now() : 0
+  elSalir.classList.toggle('confirmar', si)
+  elSalir.querySelector('span').innerHTML = si ? '¿Seguro?<small>Pulsa otra vez para salir</small>' : 'Salir de la partida'
+  if (si) relojSalir = setTimeout(dudarSalir, 3000, false)
+}
+
 function pausar (v) {
   // Solo tiene sentido con una partida en curso: en el menú no hay nada que
   // detener, y el botón está tapado por el propio informe.
@@ -3580,6 +3591,7 @@ function pausar (v) {
   // sigue corriendo.
   pausado = v && !dueloEnCurso
   elPausaCapa.classList.toggle('hidden', !v)
+  dudarSalir(false)
   // Reiniciar solo en la campaña: un duelo o un reto no se pueden repetir así.
   document.getElementById('pausa-reiniciar').hidden = !!dueloEnCurso || !!retoEnCurso
   elPausa.setAttribute('aria-pressed', v ? 'true' : 'false')
@@ -3664,7 +3676,12 @@ document.getElementById('pausa-reiniciar').addEventListener('click', () => {
   pausar(false)
   volverA('jugar:' + nivelActual)
 })
-document.getElementById('pausa-salir').addEventListener('click', () => {
+// Salir pide dos toques (31/12, Isidro): el primero pone la placa en rojo y
+// pregunta; si no llega el segundo en tres segundos, vuelve a como estaba.
+elSalir.addEventListener('click', () => {
+  if (!salirDesde) { vibrar(20); return dudarSalir(true) }
+  // Un doble toque sin querer no es una respuesta.
+  if (performance.now() - salirDesde < 300) return
   pausar(false)
   // Salir de un duelo es rendirse: cuenta como derrota.
   if (dueloEnCurso) return duelo.abandonar()
