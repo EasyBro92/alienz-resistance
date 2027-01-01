@@ -315,6 +315,9 @@
       </button>
     </header>
 
+    <!-- Solo en los mapas de prueba: cambia entre el mapa de siempre y el mejorado. -->
+    <button class="compara" id="compara" type="button" aria-pressed="true" hidden><small>Toca para comparar</small><b>MEJORADO</b></button>
+
     <!-- Atrás: siempre arriba a la izquierda, en todas las pantallas. -->
     <button class="icon-btn atras hidden" id="atras" aria-label="Atrás" type="button">
       <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-atras"/></svg>
@@ -890,6 +893,12 @@
           <span class="ajuste-tit">Guía de la primera partida</span>
           <div class="ajuste-ops"><button id="guia-repetir" class="chip" type="button">Volver a enseñarla</button></div>
           <p class="ajuste-pie" id="guia-pie">Los avisos que explican cómo colocar, cobrar y mover a la tropa.</p>
+        </div>
+        <!-- Mapas a medio decidir: se juegan aparte y no cuentan (MAPAS_PRUEBA en main.js). -->
+        <div class="ajuste">
+          <span class="ajuste-tit">Mapas de prueba</span>
+          <div class="ajuste-ops"><button class="chip" type="button" data-mapa-prueba="roma">Roma mejorada</button></div>
+          <p class="ajuste-pie">Para probar cómo quedan antes de cambiarlos en la campaña. No dan estrellas ni billetes.</p>
         </div>
         <div class="ajuste">
           <span class="ajuste-tit">Progreso</span>

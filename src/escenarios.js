@@ -362,6 +362,49 @@ function romaColiseo () {
   return g
 }
 
+// MAPA DE PRUEBA (01/01/2027): la misma Roma, con el mismo modelo y la misma luz, y
+// encima el «realce» (relieve, brillo, sombras, grano, color y cielo: ver
+// src/systems/realce.js). La de la campaña no cambia. Se juega desde Ajustes.
+function romaPrueba () {
+  const g = romaColiseo()
+  g.name = 'lugar:romaPrueba'
+  g.userData.realce = {
+    lugar: 'roma',
+    // El mismo sol con el que se horneó (SOL en lugar_roma.py).
+    sol: [0.55, 0.72, -0.25],
+    solTropa: [0.55, 0.72, 0.16],
+    colorSol: [1, 0.9, 0.72],
+    colorCielo: [0.5, 0.64, 0.82],
+    tonoSol: [1, 0.92, 0.78],
+    fuerzaSol: 3.3,
+    ambiente: 1,
+    cielo: 1.15,
+    // La luz horneada a la que se está a la sombra y al sol.
+    umbral: [0.2, 0.62],
+    relieve: 1,
+    brillo: 1,
+    curva: { contraste: 0.3, viveza: 1.1, sombras: [-0.012, -0.002, 0.014], luces: [0.016, 0.006, -0.014] },
+    // Rayos de sol entre los arcos: x, z (donde tocan el suelo), ancho y largo.
+    rayos: [[-3, -14, 1.5, 30], [4.5, -24, 1.1, 30], [-5, -36, 1.9, 34], [5.5, -46, 1.3, 34], [-1, -52, 1.6, 34]],
+    materiales: {
+      podio: { textura: 'podio' },
+      cavea: { textura: 'cavea' },
+      arcos: { textura: 'arcos' },
+      atico: { textura: 'atico' },
+      ladrillo: { textura: 'ladrillo' },
+      'ladrillo-oscuro': { textura: 'ladrillo' },
+      'ladrillo-hipogeo': { textura: 'ladrillo-hipogeo' },
+      'travertino-sillar': { textura: 'travertino-sillar' },
+      'marmol-roto': { textura: 'marmol-roto' },
+      arcada: { textura: 'arcada' },
+      fuste: { textura: 'fuste' },
+      pista: { textura: 'pista', mismoColor: true, suelo: true },
+      'tierra-pista': { textura: 'tierra-pista', suelo: true }
+    }
+  }
+  return g
+}
+
 // Atenas: arriba, en la Acrópolis, con el Partenón de frente al fondo del campo,
 // al atardecer (herramientas/blender/lugar_atenas.py, 06/10). Isidro: «hay muchas
 // columnas en una zona alta» y «salen del Partenón». Los alienz nacen dentro del
@@ -1037,4 +1080,4 @@ function nuevaYorkPortaaviones () {
   return g
 }
 
-export const ESCENARIOS = { nuevaYorkPortaaviones, nuevaYorkTimes, vladivostokPuente, estadio, saoPauloInterlagos, milanDuomo, tarragonaMiracle, valenciaArtes, marsellaPuerto, lyonSaona, parisMarte, napolesLungomare, romaColiseo, atenasAcropolis, salonicaPaseo, heraclionCnosos, alejandriaQaitbay, luxorEsfinges, gizehEsfinge, lagosPuente, bombayPuerta, agraTaj, calcutaMemorial, pekinMuralla, shanghaiYuyuan, chongqingHongya, moscuPlaza, novosibirskObi, anchorageSeward, seattlePike, monterreyMacroplaza, guadalajaraCatedral, cdmxReforma, puntaCanaBavaro, santoDomingoAlcazar, puertoPlataFortaleza, rioCorcovado, manaosTeatro, ...LUGARES }
+export const ESCENARIOS = { nuevaYorkPortaaviones, nuevaYorkTimes, vladivostokPuente, estadio, saoPauloInterlagos, milanDuomo, tarragonaMiracle, valenciaArtes, marsellaPuerto, lyonSaona, parisMarte, napolesLungomare, romaColiseo, romaPrueba, atenasAcropolis, salonicaPaseo, heraclionCnosos, alejandriaQaitbay, luxorEsfinges, gizehEsfinge, lagosPuente, bombayPuerta, agraTaj, calcutaMemorial, pekinMuralla, shanghaiYuyuan, chongqingHongya, moscuPlaza, novosibirskObi, anchorageSeward, seattlePike, monterreyMacroplaza, guadalajaraCatedral, cdmxReforma, puntaCanaBavaro, santoDomingoAlcazar, puertoPlataFortaleza, rioCorcovado, manaosTeatro, ...LUGARES }

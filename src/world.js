@@ -2283,6 +2283,13 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
             // un momento solo para esto.
             const ciudad = g.userData.ciudad
             if (ciudad?.isObject3D) ciudad.visible = true
+            // El relieve, el brillo y las sombras de los mapas de prueba. El módulo
+            // solo se baja si el escenario lo pide: los demás siguen igual.
+            if (crudo.userData.realce) {
+              const { crearRealce } = await import('./systems/realce.js')
+              g.userData.realce = await crearRealce({ cfg: crudo.userData.realce, raiz: g, renderer, scene, sun, baseUrl: import.meta.env.BASE_URL, anisotropia: ANISO() })
+              if (g === escenarioVisto) g.userData.realce.poner(true)
+            }
             g.traverse(o => {
               for (const m of [o.material ?? []].flat()) {
                 for (const t of [m.map, m.lightMap, m.emissiveMap]) if (t) renderer.initTexture(t)
@@ -2299,6 +2306,7 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
           })
       }
     }
+    escenarioVisto?.userData.realce?.poner(false)
     escenarioVisto = nombre ? escenariosHechos.get(nombre) ?? null : null
     // Al cambiar de escenario la ciudad se apaga siempre: solo la enciende el
     // vuelo de llegada, y solo en la historia.
@@ -2704,6 +2712,7 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
   function animarArena (dt) {
     escenarioVisto?.userData.humo?.userData.animar(Math.min(dt, 0.1))
     escenarioVisto?.userData.nevada?.userData.animar(Math.min(dt, 0.1))
+    escenarioVisto?.userData.realce?.paso(Math.min(dt, 0.1))
     reloj.value += Math.min(dt, 0.1)
     const sitio = escenarioVisto
     if (sitio && sitio.userData.listo !== false) {
@@ -2961,6 +2970,9 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
       return true
     },
     // Si el modelo del sitio (y sus mapas de luz) ya han llegado.
+    // El realce de los mapas de prueba: lo que hay (o nulo), para encenderlo y
+    // apagarlo en plena partida y comparar con el de siempre.
+    realce: () => escenarioVisto?.userData.realce ?? null,
     escenarioListo: () => escenarioVisto?.userData.listo !== false,
     // La altura del suelo dentro del `hueco` de un escenario (el túnel de París):
     // negativa, de `-hondo` al fondo a cero en el borde de la rampa. Cero fuera.

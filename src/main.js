@@ -4647,8 +4647,9 @@ document.getElementById('mapa-tienda').addEventListener('click', () => { audio.u
 let cuentas = null
 function cerrarCuentas () {
   if (cuentas) return cuentas
-  const sobran = Math.max(0, Math.floor(economy.coins))
-  sumarMonedas(sobran)
+  // Un mapa de prueba no deja nada: ni las monedas que sobren.
+  const sobran = retoEnCurso?.prueba ? 0 : Math.max(0, Math.floor(economy.coins))
+  if (sobran) sumarMonedas(sobran)
   cuentas = { sobran, guardadas: cargarCartera().monedas }
   pintarBilletes()
   return cuentas
@@ -4694,6 +4695,8 @@ try {
   // Los «Volver» de la Guerra civil vuelven al menú Multijugador, que es de donde
   // se fue (antes caían en la portada). En diferido: la capa se declara abajo.
   else if (destino === 'multi') { abrirMapa(); setTimeout(() => abrirMulti()) }
+  // Un mapa de prueba, desde Ajustes. En diferido, por lo mismo que los demás.
+  else if (destino?.startsWith('prueba:')) { ui.hideOverlay(); setTimeout(() => empezarPrueba(destino.slice(7))) }
   // Reintentar y Reiniciar: el mismo tramo otra vez, sin pasar por país ni parte
   // (antes «REINTENTAR» llevaba al país y eran cuatro toques hasta volver a jugar).
   else if (destino?.startsWith('jugar:')) {
@@ -4727,6 +4730,7 @@ if (import.meta.env.DEV) {
       empezarReto({ codigo: 'PRUEB', alias: 'Prueba', composicion, escenario: nivelActual }, oleadasDeReto(composicion))
     },
     render: () => resplandor.render(),
+    prueba: empezarPrueba,
     niveles: NIVELES,
     ambiente: () => ambient.estado(),
     avesDePrueba: ambient.aves,
@@ -5048,12 +5052,55 @@ function empezarReto (reto, waves) {
   start(nivelActual)
 }
 
+// Un MAPA DE PRUEBA: el tramo de la campaña con otro escenario. Va por el camino de
+// los retos, que es lo que hace que ni desbloquee, ni dé estrellas, ni billetes.
+const MAPAS_PRUEBA = {
+  roma: { tramo: 'Roma', escenario: 'romaPrueba' }
+}
+function empezarPrueba (clave) {
+  const p = MAPAS_PRUEBA[clave]
+  const indice = NIVELES.findIndex(n => n.name === p?.tramo)
+  if (indice < 0) return
+  retoEnCurso = { prueba: clave, nivel: { ...NIVELES[indice], escenario: p.escenario } }
+  elCompara.hidden = false
+  pintarCompara(true)
+  start(indice)
+}
+// El botón que enseña el mapa de siempre y el mejorado sin salir de la partida.
+const elCompara = document.getElementById('compara')
+function pintarCompara (mejorado) {
+  elCompara.setAttribute('aria-pressed', String(mejorado))
+  elCompara.querySelector('b').textContent = mejorado ? 'MEJORADO' : 'EL DE SIEMPRE'
+}
+elCompara.addEventListener('click', () => {
+  const r = world.realce()
+  if (!r) return
+  r.poner(!r.puesto)
+  pintarCompara(r.puesto)
+  vibrar(12)
+})
+for (const b of document.querySelectorAll('[data-mapa-prueba]')) {
+  b.addEventListener('click', () => window.volverA('prueba:' + b.dataset.mapaPrueba))
+}
+function finPrueba (reto, ganado) {
+  elCompara.hidden = true
+  ui.banner(ganado ? 'ZONA LIMPIA' : 'DESBORDADOS')
+  setTimeout(() => {
+    ui.showOverlay(`
+    <h1 class="${ganado ? '' : 'lost'}">MAPA DE PRUEBA</h1>
+    <p>Esta partida no cuenta: ni estrellas ni billetes.</p>
+    <button class="big-btn" onclick="volverA('prueba:${reto.prueba}')">OTRA VEZ</button>
+    <button class="chip chip-ghost" onclick="volverA('mapa')">Volver al mapa</button>`)
+  }, 1600)
+}
+
 // Al acabar un reto: se apunta la marca, se piden los intentos de todos y se
 // enseña la tabla. Aquí es donde el reto deja de ser una partida suelta.
 async function finReto (ganado) {
   const reto = retoEnCurso
   retoEnCurso = null
   ponerSinMejoras(false)
+  if (reto.prueba) return finPrueba(reto, ganado)
   if (reto.mando) return finRetoMando(reto, ganado)
   const porcentaje = ganado ? Math.round(baseHp / BASE.hp * 100) : 0
   ui.banner(ganado ? 'RETO SUPERADO' : 'DESBORDADOS')
