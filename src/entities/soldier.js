@@ -382,6 +382,7 @@ export async function createSoldier (key, spec, lane, row) {
     // costaba cinco segundos de figura cruzando el asfalto sin disparar.
     entrando: false,
     modoPaso: 'correr',
+    marcha: 0,
     // En el asalto final todos van de pie, también el tirador.
     enAsalto: false,
     destX: laneX(lane),
@@ -435,6 +436,7 @@ export async function createSoldier (key, spec, lane, row) {
       this.destX = laneX(newLane)
       this.destZ = rowZ(newRow)
       this.ruta = null
+      if (!this.andando) this.marcha = 0
       this.andando = true
       this.entrando = entrando
       this.gesture = null
@@ -499,8 +501,18 @@ export async function createSoldier (key, spec, lane, row) {
         const dx = this.destX - this.px
         const dz = this.destZ - this.pz
         const falta = Math.hypot(dx, dz)
-        const vel = PASO * (VELOCIDAD_PASO[this.modoPaso] ?? (this.entrando ? 2 : 1)) * this.ritmo
+        // Primero se gira y luego anda: arrancaba en el acto y los primeros pasos iban
+        // de lado o de espaldas. `marcha` (0-1) es lo encarado que va ya; un giro
+        // grande lo para, uno pequeño solo lo frena.
+        const quiere = Math.atan2(-dx, -dz)
+        const torcido = Math.cos(quiere - this.aimYaw)
+        const gira = Math.max(0, Math.min(1, (torcido - 0.3) / 0.55))
+        this.marcha += (gira - this.marcha) * Math.min(1, dt * (gira < this.marcha ? 16 : 9))
+        const vel = PASO * (VELOCIDAD_PASO[this.modoPaso] ?? (this.entrando ? 2 : 1)) * this.ritmo * this.marcha *
+          // Y los últimos pasos, frenando: no se clava en seco.
+          (this.ruta?.length ? 1 : Math.max(0.4, Math.min(1, falta / 0.6)))
         const avance = vel * dt
+        rumbo = quiere
         if ((falta <= avance || falta < 1e-4) && this.ruta?.length) {
           // Un punto de paso del camino (el asalto los da para rodear lo que
           // estorba): se sigue hacia el siguiente sin pararse.
@@ -514,6 +526,8 @@ export async function createSoldier (key, spec, lane, row) {
           this.pz = this.destZ
           this.andando = false
           this.entrando = false
+          this.marcha = 0
+          rumbo = null
         } else {
           // Cerca del final ya no se esquiva: es su casilla y nadie la ocupa.
           let r = falta > 0.6 || this.ruta?.length ? rumboConEsquiva(this, dx, dz, falta) : { x: dx / falta, z: dz / falta }
@@ -585,8 +599,13 @@ export async function createSoldier (key, spec, lane, row) {
         const respiro = ud.cuerpo ? 1 : 1 + breath * 0.02
         this.mesh.scale.setScalar(k * (ud.build ?? 1) * respiro)
         // El peso se desplaza de verdad: el cuerpo se va de lado, no solo se inclina.
-        this.mesh.position.x = this.px + shift * 0.05 * (0.5 + relax * this.manera.peso)
-        this.mesh.rotation.z = shift * 0.06 * (0.4 + relax * this.manera.peso)
+        // Con esqueleto se va la CADERA y los pies se quedan (`peso`, en cuerpo.js):
+        // moviendo la figura entera patinaba hasta quince centímetros a cada lado
+        // (Isidro, 01/01/2027: «es como si se los llevara el viento para un lado»).
+        const peso = shift * (0.018 + relax * 0.022 * this.manera.peso)
+        this.peso = peso
+        this.mesh.position.x = this.px
+        this.mesh.rotation.z = ud.cuerpo ? 0 : peso * 0.6
 
         // Encarar al objetivo. Antes el soldado miraba siempre al frente y la
         // trazadora salía igual hacia el lado correcto: se veía disparar de
@@ -612,7 +631,8 @@ export async function createSoldier (key, spec, lane, row) {
         let d = this.wantYaw - this.aimYaw
         while (d > Math.PI) d -= Math.PI * 2
         while (d < -Math.PI) d += Math.PI * 2
-        this.aimYaw += d * Math.min(1, dt * 7)
+        // Con tope: media vuelta cuesta medio segundo, no un parpadeo.
+        this.aimYaw += Math.max(-7.5 * dt, Math.min(7.5 * dt, d * Math.min(1, dt * (rumbo !== null ? 11 : 7))))
         this.mesh.rotation.y = this.aimYaw + drift * 0.09 * (0.3 + relax)
 
         // Encarado: arma arriba y brazos cerrados. Relajado: arma colgando y
@@ -839,8 +859,9 @@ export async function createSoldier (key, spec, lane, row) {
       }
 
       // Retroceso a lo largo de su propia mirada.
-      this.mesh.position.x += Math.sin(this.aimYaw) * backOff
-      this.mesh.position.z = this.pz + Math.cos(this.aimYaw) * backOff
+      // Con esqueleto lo encaja el cuerpo y los pies se quedan plantados.
+      this.mesh.position.x += ud.cuerpo ? 0 : Math.sin(this.aimYaw) * backOff
+      this.mesh.position.z = this.pz + (ud.cuerpo ? 0 : Math.cos(this.aimYaw) * backOff)
 
       // El acero se enfría solo, y despacio: si bajara rápido el cañón
       // parpadearía entre disparo y disparo en vez de mantener el rojo.
@@ -871,8 +892,11 @@ export async function createSoldier (key, spec, lane, row) {
         ud.cuerpo.actualizar(dt, {
           // Mientras espera para arrancar no anda en el sitio: solo se pone de pie
           // (`forzarPie`), que es lo que le da tiempo al tirador a levantarse.
-          andando: this.andando && this.espera <= 0 && !this.trabado,
-          velocidad: this.andando && this.espera <= 0 && !this.trabado ? PASO * (VELOCIDAD_PASO[this.modoPaso] ?? 1) * this.ritmo : 0,
+          andando: this.andando && this.espera <= 0 && !this.trabado && this.marcha > 0.12,
+          velocidad: this.andando && this.espera <= 0 && !this.trabado ? PASO * (VELOCIDAD_PASO[this.modoPaso] ?? 1) * this.ritmo * this.marcha : 0,
+          peso: this.peso,
+          atras: backOff,
+          yaw: this.mesh.rotation.y,
           modo: this.modoPaso,
           // Con uno encima, el Tirador se levanta: tumbado no se pelea.
           forzarPie: this.enAsalto || this.andando || !!this.golpea ||

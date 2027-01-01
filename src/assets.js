@@ -3,6 +3,7 @@ import { brilla, apagarEmision } from './systems/resplandor.js'
 import { cargadorGLTF, enDecimales } from './gltf.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { crearCuerpo, crearManosDePiezas } from './entities/cuerpo.js'
+import { avancePorCiclo, amplificar } from './entities/zancada.js'
 import { ATAQUES, DESCARGA, PASOS, empuje, golpe as golpeDe } from './entities/gestos.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -3294,6 +3295,39 @@ function apunta (b, punta, rumbo, k) {
   b.quaternion.premultiply(_qc.copy(_qb).invert().multiply(_qa).multiply(_qb))
 }
 
+// Cuántos ciclos da cada alien por vuelta de la fase de `zombie.js` y cuánto abre la
+// zancada para que el pie que pisa no resbale (ver `zancada.js`). Andan deprisa
+// para lo que mide un ciclo de ANDAR: solo con más pasos por segundo serían muñecos
+// de cuerda, así que se abre algo el paso (con un 38 % más daban zancadas de
+// vallista: 14 % como mucho) y el ritmo sube hasta `RITMO_MAX` ciclos por segundo,
+// menos en los grandes. Lo que aún falte, una quinta parte en los más rápidos, no se
+// ve. Se mide una vez por forma: todos sus ejemplares son el mismo modelo.
+const ABRE_EL_PASO = 1.14
+const RITMO_MAX = 1.7
+const pasosDeAlien = new Map()
+function pasoDeAlien (key, def, spec, { modelo, mixer, clip, puntas, patas, piernas, k }) {
+  if (pasosDeAlien.has(key)) return pasosDeAlien.get(key)
+  const corre = /correr/.test(def.archivo)
+  const talla = spec.scale ?? 1
+  const abre = corre || patas.length < 2 || talla > 1.5 ? 1 : ABRE_EL_PASO
+  const avance = puntas.length === 2 ? avancePorCiclo(puntas, u => {
+    mixer.setTime(u * clip.duration)
+    for (const p of piernas) p.b.quaternion.slerp(p.reposo, 1 - def.piernas)
+    if (abre > 1) for (const p of patas) amplificar(p.muslo, p.reposo[0], abre)
+    modelo.updateMatrixWorld(true)
+  }, new THREE.Vector3(0, 0, 1)) * k : 0
+  mixer.setTime(0)
+  modelo.updateMatrixWorld(true)
+  // `zombie.js` suma 2,6 de fase por metro (a talla uno): lo que falta para que una
+  // vuelta entera sean `avance` metros. Si no se ha podido medir, el de la tabla.
+  const tope = corre ? Infinity : RITMO_MAX / Math.sqrt(talla) * Math.PI * 2 * talla / (2.6 * spec.speed)
+  // (A los que corren, un cuarto más: en el aire no se mide y el pie llegaba tarde.)
+  const ciclos = avance > 0.5 ? Math.min(tope, Math.PI * 2 * (corre ? 1.25 : 1) / (2.6 * avance)) : def.ciclos
+  const r = { ciclos, abre, corre }
+  pasosDeAlien.set(key, r)
+  return r
+}
+
 async function alienAnimado (key, spec) {
   const def = ALIEN_ANIMADOS[key]
   const gltf = await cargarGLTF(def.archivo)
@@ -3344,6 +3378,9 @@ async function alienAnimado (key, spec) {
     .filter(p => p.every(Boolean)).map(p => ({ muslo: p[0], rodilla: p[1], pie: p[2], reposo: p.map(b => b.quaternion.clone()) }))
   const cajaReposo = new THREE.Box3().setFromObject(modelo)
   const altoPie = patas.length ? Math.min(...patas.map(p => p.pie.getWorldPosition(new THREE.Vector3()).y)) - cajaReposo.min.y : 0
+  // Las puntas de los pies: andando, la más baja es la que se apoya en el suelo.
+  const puntas = ['Left', 'Right'].map(l => modelo.getObjectByName(l + 'ToeBase') ?? modelo.getObjectByName(l + 'Foot')).filter(Boolean)
+  const altoPunta = puntas.length ? Math.min(...puntas.map(b => b.getWorldPosition(new THREE.Vector3()).y)) - cajaReposo.min.y : 0
   const mixer = new THREE.AnimationMixer(modelo)
   const accion = mixer.clipAction(clip)
   accion.play()
@@ -3352,6 +3389,7 @@ async function alienAnimado (key, spec) {
   const caja = new THREE.Box3().setFromObject(modelo)
   const pivote = new THREE.Group()
   const k = ALTO_HUESPED / Math.max(caja.max.y - caja.min.y, 1e-3)
+  const { ciclos, abre, corre } = pasoDeAlien(key, def, spec, { modelo, mixer, clip, puntas, patas, piernas, k })
   pivote.scale.setScalar(k)
   pivote.rotation.y = Math.PI
   modelo.position.y = -caja.min.y
@@ -3459,9 +3497,10 @@ async function alienAnimado (key, spec) {
     const paso = g.userData.fasePaso ?? (t * 5 + fase)
     espera = lerp(espera, g.userData.esperando ? 1 : 0, dt ? Math.min(1, dt * 5) : 1)
     const quieto = Math.max(ataque, espera)
-    const vueltas = paso / (Math.PI * 2) * def.ciclos
+    const vueltas = paso / (Math.PI * 2) * ciclos
     mixer.setTime(((vueltas % 1) + 1) % 1 * clip.duration)
     for (const p of piernas) p.b.quaternion.slerp(p.reposo, 1 - def.piernas)
+    if (abre > 1.01) for (const p of patas) amplificar(p.muslo, p.reposo[0], abre)
 
     // Los gestos suman sobre cero: la figura entera vuelve a su sitio cada fotograma.
     gesto.position.set(0, 0, 0)
@@ -3477,6 +3516,15 @@ async function alienAnimado (key, spec) {
       gira(gesto, 'z', ((andar.balanceo ?? 0) * yo.amp * Math.sin(zancada) +
         (andar.cojera ?? 0) * 0.06 * Math.max(0, Math.sin(zancada)) * yo.lado) * anda)
       gira(gesto, 'y', yo.torcido * anda)
+      // Con la zancada más abierta la cadera baja lo justo para que el pie que pisa
+      // llegue al suelo (corriendo no: ahí hay un momento con los dos en el aire).
+      if (!corre && puntas.length === 2) {
+        gesto.updateMatrixWorld(true)
+        const bajo = Math.min(puntas[0].getWorldPosition(pisa).y, puntas[1].getWorldPosition(pisa).y)
+        const escala = pivote.getWorldScale(pisa).y
+        g.getWorldPosition(pisa)
+        mueve(0, Math.max(-0.22, Math.min(0.12, (pisa.y + altoPunta * escala - bajo) / talla)) * anda)
+      }
       mueve(0, (andar.bote ?? 0) * yo.amp * Math.abs(Math.sin(zancada)) * anda)
       gira(cabeza, 'y', (andar.cabeza ?? 0) * Math.sin(t * 1.3 + yo.compas) * anda)
     }

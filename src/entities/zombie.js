@@ -119,6 +119,16 @@ export async function createZombie (key, spec, lane, waveScale = 1) {
 
     get z () { return this.mesh.position.z },
 
+    // Cuánto (0-1) puede moverse YA hacia un lado: lo que se haya girado hacia él.
+    // Primero vuelve el cuerpo y luego va; al revés, los primeros pasos eran de
+    // costado (01/01/2027). Apunta además hacia dónde quiere ir, que es lo que gira.
+    deLado (dx) {
+      if (Math.abs(dx) < 1e-5) return 1
+      this.quiereX = Math.sign(dx) * this.velocidad * 0.5
+      const g = (this.giroRuina ?? 0) * Math.sign(dx)
+      return Math.max(0.12, Math.min(1, g / 0.3))
+    },
+
     // Velocidad real de este fotograma, con el lastre aplicado. Bajo tierra va
     // más rápido: es lo que hace que el Escarbador sorprenda de verdad y no dé
     // tiempo a recolocar media línea antes de que asome.
@@ -304,7 +314,7 @@ export async function createZombie (key, spec, lane, waveScale = 1) {
         const dx = this.xCarril - this.mesh.position.x
         // Se abre a la mitad de lo que avanza: el desvío queda en diagonal
         // suave, no en un giro de noventa grados nada más pisar el suelo.
-        const paso = this.velocidad * 0.5 * dt
+        const paso = this.velocidad * 0.5 * dt * this.deLado(dx)
         if (Math.abs(dx) <= paso) {
           this.mesh.position.x = this.xCarril
           this.repartiendo = false
@@ -342,9 +352,11 @@ export async function createZombie (key, spec, lane, waveScale = 1) {
         }
         if (ruina && !this.spec.salta) apartar(ruina)
         if (columnas) for (const c of columnas) apartar(c)
-        const lado = desvio - (this.desvioRuina ?? 0)
+        // Lo que no quepa aún (está girando) se queda a deber para el siguiente.
+        const debe = desvio - (this.desvioRuina ?? 0)
+        const lado = debe * this.deLado(debe)
         this.mesh.position.x += lado
-        this.desvioRuina = desvio
+        this.desvioRuina = (this.desvioRuina ?? 0) + lado
       }
 
       // --- mirar hacia donde va ----------------------------------------------
@@ -366,16 +378,21 @@ export async function createZombie (key, spec, lane, waveScale = 1) {
         // centímetros de un fotograma a otro y, sin esto, en plena horda cada uno
         // cabeceaba a izquierda y derecha.
         if (!salto) {
-          const k = Math.min(1, dt * 4)
+          const k = Math.min(1, dt * 6)
           this.vxS = (this.vxS ?? 0) + (vx - (this.vxS ?? 0)) * k
           this.vzS = (this.vzS ?? vz) + (vz - (this.vzS ?? vz)) * k
         }
         const v = Math.hypot(this.vxS ?? 0, this.vzS ?? 0)
         this.vReal = v
         let rumbo = 0
-        if (walking && !salto && !this.bajoTierra && v > 0.15) rumbo = Math.max(-0.75, Math.min(0.75, Math.atan2(this.vxS, Math.max(0.35, this.vzS))))
+        // De lado se vuelve casi del todo (75°): al rodear a uno que pelea iba de
+        // costado mirando al frente. Despacio, menos: un roce no es cambiar de rumbo.
+        if (walking && !salto && !this.bajoTierra && v > 0.15) {
+          rumbo = Math.max(-1.3, Math.min(1.3, Math.atan2(this.quiereX || this.vxS, Math.max(0.12, this.vzS)))) * Math.min(1, v / 0.5)
+        }
+        this.quiereX = 0
         if (!walking && this.encara != null) rumbo = Math.max(-1, Math.min(1, this.encara))
-        this.giroRuina = (this.giroRuina ?? 0) + (rumbo - (this.giroRuina ?? 0)) * Math.min(1, dt * 6)
+        this.giroRuina = (this.giroRuina ?? 0) + (rumbo - (this.giroRuina ?? 0)) * Math.min(1, dt * 8)
         if (Math.abs(this.giroRuina) > 0.002 || this.girado) {
           this.girado = Math.abs(this.giroRuina) > 0.002
           this.mesh.rotation.y = Math.PI + this.giroRuina

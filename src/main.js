@@ -1563,7 +1563,7 @@ function avanzar (z, dt) {
   // Y no lo intenta para siempre: un segundo largo empujando de lado es otro temblor.
   z.rodeo.t += dt
   if (z.rodeo.pegas < 2 && z.rodeo.t < 1.3) {
-    const nx = p.x + z.rodeo.lado * z.velocidad * 0.5 * dt
+    const nx = p.x + z.rodeo.lado * z.velocidad * 0.5 * dt * z.deLado(z.rodeo.lado)
     const r = RADIO_HUESPED * (z.spec.scale ?? 1)
     const cabe = Math.abs(nx - laneX(z.lane) - (z.desvioRuina ?? 0)) <= FIELD.laneWidth * 0.5 &&
       !zombies.some(o => o !== z && o !== quien && o.parado && !o.dead && !o.intocable &&

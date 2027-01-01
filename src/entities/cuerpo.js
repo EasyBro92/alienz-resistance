@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { avancePorCiclo, amplificar } from './zancada.js'
 
 // El cuerpo de las figuras de Meshy.
 //
@@ -198,19 +199,6 @@ function mirarHacia (hueso, adelanteLocal, deseado, cuanto) {
   girarEnMundo(hueso, _q)
 }
 
-// Estira un giro del ciclo de andar: un poco más de zancada al correr. Solo en
-// el muslo y poco: estirar también la rodilla dejaba los pies de gelatina.
-function amplificar (hueso, reposo, k) {
-  _q.copy(reposo).invert().multiply(hueso.quaternion)
-  if (_q.w < 0) _q.set(-_q.x, -_q.y, -_q.z, -_q.w)
-  const s = Math.sqrt(Math.max(0, 1 - _q.w * _q.w))
-  if (s < 1e-4) return
-  const angulo = 2 * Math.acos(Math.min(1, _q.w))
-  _eje.set(_q.x / s, _q.y / s, _q.z / s)
-  _q.setFromAxisAngle(_eje, angulo * k)
-  hueso.quaternion.copy(reposo).multiply(_q)
-}
-
 // --- figuras de piezas ------------------------------------------------------------
 // Arquero, ametrallador, mortero (y cualquier soldado cuyo modelo no cargue) no
 // tienen esqueleto, pero sí brazos de dos tramos: aquí se llevan las manos al
@@ -352,24 +340,18 @@ export function crearCuerpo ({ figure, cuerpo, arma, key, clips = [] }) {
   // A qué velocidad avanza el ciclo tal cual, medido sobre el propio pie: con eso
   // el ritmo sale de la velocidad de verdad y los pies no patinan.
   const medirPaso = (a, c, defecto) => {
-    let paso = defecto
+    const puntas = [hueso('LeftToeBase') ?? b.pieL, hueso('RightToeBase') ?? b.pieR]
+    if (!puntas[0] || !puntas[1]) return defecto
     a.play()
     a.setEffectiveWeight(1)
-    if (b.pieL && b.cadera) {
-      let min = Infinity
-      let max = -Infinity
-      for (let i = 0; i < 24; i++) {
-        a.time = (i / 24) * c.duration
-        mixer.update(0)
-        cuerpo.updateMatrixWorld(true)
-        const dz = b.pieL.getWorldPosition(_a).z - b.cadera.getWorldPosition(_b).z
-        min = Math.min(min, dz)
-        max = Math.max(max, dz)
-      }
-      if (max - min > 0.05) paso = (max - min) / (c.duration * 0.5)
-    }
+    const marcha = new THREE.Vector3(0, 0, -1).transformDirection(figure.matrixWorld)
+    const avance = Math.abs(avancePorCiclo(puntas, u => {
+      a.time = u * c.duration
+      mixer.update(0)
+      cuerpo.updateMatrixWorld(true)
+    }, marcha))
     a.setEffectiveWeight(0)
-    return paso
+    return avance > 0.2 ? avance / c.duration : defecto
   }
   let pasoNatural = 1.2
   let pasoCorrer = 3.2
@@ -386,6 +368,37 @@ export function crearCuerpo ({ figure, cuerpo, arma, key, clips = [] }) {
       o.position.copy(r.p)
     }
     cuerpo.updateMatrixWorld(true)
+  }
+
+  // Quieto, los pies se quedan donde están (01/01/2027): el cuerpo se balancea y gira
+  // por encima, y cuando ya va torcido da un pasito con cada pie para ponerse a
+  // derechas. Antes giraba y se mecía la figura entera, pies incluidos, y parecía que
+  // se la llevaba el viento. Hacia dónde mira cada pie (izquierdo, derecho) y el paso
+  // que está dando.
+  const miraPie = [null, null]
+  let girando = null                    // { i, t, de }
+  const altoPaso = [0, 0]
+  const corto = d => Math.atan2(Math.sin(d), Math.cos(d))
+  function pasitos (dt, yaw, anda) {
+    altoPaso[0] = altoPaso[1] = 0
+    if (yaw === undefined || anda || miraPie[0] === null) {
+      miraPie[0] = miraPie[1] = yaw ?? null
+      girando = null
+      return
+    }
+    if (!girando) {
+      const d = miraPie.map(m => Math.abs(corto(yaw - m)))
+      const i = d[0] > d[1] ? 0 : 1
+      // El segundo pie sigue al primero aunque le falte poco: nadie se queda con los
+      // pies cruzados.
+      if (d[i] > 0.4 || (d[i] > 0.14 && d[1 - i] < 0.06)) girando = { i, t: 0, de: miraPie[i] }
+      else return
+    }
+    girando.t = Math.min(1, girando.t + dt / 0.2)
+    const k = girando.t * girando.t * (3 - 2 * girando.t)
+    miraPie[girando.i] = girando.de + corto(yaw - girando.de) * k
+    altoPaso[girando.i] = Math.sin(girando.t * Math.PI) * 0.075
+    if (girando.t >= 1) girando = null
   }
 
   // Mezclas de postura, de 0 a 1.
@@ -521,11 +534,20 @@ export function crearCuerpo ({ figure, cuerpo, arma, key, clips = [] }) {
       // Se echa encima con el culatazo; con la patada, menos; y si le pegan, atrás.
       cuerpo.position.z += -da * (culatazo ? 0.46 : 0.26) * (e.golpe?.avance ?? 1) + carga * 0.08 + acusa * 0.12
       cuerpo.position.y -= da * culatazo * 0.05 + acusa * 0.04
+      // El peso de una pierna a otra y el culatazo del arma: se mueve la cadera, no
+      // los pies, que los planta el paso 5.
+      const quieto = 1 - andar
+      cuerpo.position.x += (e.peso ?? 0) * quieto
+      cuerpo.position.z += (e.atras ?? 0) * quieto
+      cuerpo.rotation.z = -(e.peso ?? 0) * 0.35 * quieto
       if (gateo > 0.01) {
         faseGateo += dt * 5
         cuerpo.rotation.z = Math.sin(faseGateo) * 0.08 * gateo
       }
       figure.rotation.y = -0.38 * apunta * (1 - tumbado) * (1 - enGolpe)
+      // Hacia dónde mira la figura en el mundo, con la postura de tiro incluida.
+      const yaw = e.yaw === undefined ? undefined : e.yaw + figure.rotation.y
+      pasitos(dt, yaw, moviendose || tumbado > 0.3)
       figure.updateMatrixWorld(true)
       // El ciclo de andar de Meshy va con las rodillas dobladas: medido, la
       // pierna que pisa a 150° de mediana (130° en lo peor) y la cadera 8 cm
@@ -561,11 +583,20 @@ export function crearCuerpo ({ figure, cuerpo, arma, key, clips = [] }) {
         // atrás y ellos no resbalan. Al dar, el izquierdo pisa delante; al
         // encajar, el derecho da un paso atrás.
         const planta = (enGolpe + Math.min(1, acusa)) * (1 - andar)
-        if (agachado + deRodilla + abre + planta > 0.01) {
+        if (agachado + deRodilla + abre + planta + quieto > 0.01) {
           for (const [lado, muslo, rod, pie, pie0] of [[-1, b.musloL, b.rodillaL, b.pieL, pieL0], [1, b.musloR, b.rodillaR, b.pieR, pieR0]]) {
             // Donde pisa ahora el pie (lo que haya dejado el ciclo de andar),
             // devuelto al suelo lo que haya bajado la cadera.
             figure.worldToLocal(pie.getWorldPosition(pieActual))
+            if (quieto > 0.01) {
+              // Su sitio de siempre, girado hacia donde mira ese pie.
+              const i = lado < 0 ? 0 : 1
+              const g = miraPie[i] === null || yaw === undefined ? 0 : corto(miraPie[i] - yaw)
+              const c = Math.cos(g); const s = Math.sin(g)
+              pieActual.x += (pie0.x * c + pie0.z * s - pieActual.x) * quieto
+              pieActual.z += (pie0.z * c - pie0.x * s - pieActual.z) * quieto
+              pieActual.y += altoPaso[i] * quieto
+            }
             sitioPie.set(pieActual.x, Math.max(pieActual.y + BAJADA_AGACHADO * agachado + BAJADA_RODILLA * deRodilla, pie0.y), pieActual.z)
             // Plantado: pies separados y el izquierdo adelantado.
             sitioPie.x += lado * abre
