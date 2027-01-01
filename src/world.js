@@ -5,6 +5,7 @@ import { FIELD, carrilAbierto, estrecharCampo } from './config.js'
 import { texturasDelSuelo } from './systems/texturas.js'
 import { bake } from './assets.js'
 import { BIOMAS, FLORA, HITOS, RESTOS, baseAlien } from './biomas.js'
+import { torreAlien } from './entities/torre.js'
 import { cargadorGLTF } from './gltf.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { apagarEmision, brilla } from './systems/resplandor.js'
@@ -1379,8 +1380,9 @@ export function createWorld (canvas) {
   // empezar cada nivel costaría la misma pausa que costaba generar las texturas,
   // y ya sabemos lo que se nota eso en un móvil viejo.
   const bosques = new Map()
-  // Las bases alienígenas del fondo: tres modelos, uno visible cada vez.
-  const bases = new Map()
+  // La torre alien del fondo (`src/entities/torre.js`): una sola, que cambia de
+  // tono y de lado en cada tramo. Se carga al vestir el primero.
+  let torre = null
   let baseVisible = null
   let sinModelo = null
   let pisableHecho = null
@@ -2786,13 +2788,16 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
     let semilla = 7
     for (const c of llave) semilla = (semilla * 31 + c.charCodeAt(0)) >>> 0
     const variante = semilla % 3
-    if (!bases.has(variante)) {
-      const base = baseAlien(variante)
-      scene.add(base)
-      bases.set(variante, base)
+    if (!torre) {
+      torre = torreAlien({
+        cargar: () => cargadorArenas.loadAsync(`${import.meta.env.BASE_URL}models/torre-alien.glb`),
+        respaldo: () => baseAlien(variante)
+      })
+      scene.add(torre)
     }
-    for (const [v, base] of bases) base.visible = v === variante
-    baseVisible = bases.get(variante)
+    torre.userData.vestir(variante)
+    torre.visible = true
+    baseVisible = torre
     // Dónde se planta. Ya no al fondo del todo: ahí estaba TAPADA.
     //
     // Isidro, 27/09/2026: «gran parte de las veces la torre que se destruye al

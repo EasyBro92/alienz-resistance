@@ -3533,3 +3533,8 @@ button.taller-mejora:active { transform: translateY(1px); }
 
 /* El premio del tramo, en amarillo sobre crema, no se leía en el tema claro. */
 :root[data-tema="claro"] .premio-tramo { color: #7a5200; background: rgba(214, 150, 20, 0.2); }
+
+/* El asalto final se ve sin mandos: ni marcador ni cartas, que ya no hacen nada y
+   tapaban la torre cayendo. Vuelven al empezar la partida siguiente. */
+#hud, .armory-rail { transition: opacity .5s ease; }
+body.en-asalto #hud, body.en-asalto .armory-rail { opacity: 0; pointer-events: none; }

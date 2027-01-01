@@ -53,6 +53,7 @@ function estrellitas (n, clase = '') {
 import { crearResplandor, marcarBrillo } from './systems/resplandor.js'
 import { crearGolpes } from './systems/golpes.js'
 import { crearFuego } from './systems/fuego.js'
+import { PLANOS_ASALTO } from './planos-asalto.js'
 import { crearCalidad, NIVELES as CALIDADES, leerPreferencia } from './systems/calidad.js'
 
 const canvas = document.getElementById('scene')
@@ -3055,6 +3056,39 @@ const ASALTO = { andar: 9.5, fuego: 7.6, trasExplosion: 2.6 }
 const tmpObjetivo = new THREE.Vector3()
 const tmpChispa = new THREE.Vector3()
 
+// La cámara del asalto (01/01/2027). Jugando está clavada en su sitio, y en media
+// campaña la torre va a un lado, medio fuera del cuadro: el final de la partida
+// —la torre viniéndose abajo— pasaba donde no se veía. Ahora, mientras la tropa
+// marcha, la cámara baja hacia la torre en UN movimiento lento y sin balanceos
+// (a Isidro le marean) y se queda ahí. Desde dónde se mira lo trae cada sitio.
+const MARCHA_CAMARA = { espera: 0.5, dura: 6 }
+const camMira = new THREE.Vector3()
+const camGiro = new THREE.Matrix4()
+function planoDeAsalto (base, [az, el] = [Math.abs(base.position.x) < 4 ? 14 : base.position.x > 0 ? -40 : 40, 22]) {
+  const alto = 33 * base.scale.x
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)
+  // Que quepan unos doce metros de ancho y que la torre no pase de media pantalla:
+  // la otra media es para la tropa, que queda entre la cámara y ella, de espaldas.
+  const lejos = Math.max(6.4 / (tanV * camera.aspect), (alto + 2) / (2 * tanV * 0.44))
+  const a = THREE.MathUtils.degToRad(az)
+  const e = THREE.MathUtils.degToRad(el)
+  const mira = new THREE.Vector3(base.position.x + Math.sin(a) * 2.4, alto * 0.34, base.position.z + Math.cos(a) * 2.4)
+  const pos = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(lejos).add(mira)
+  return { pos, mira, rot: new THREE.Quaternion().setFromRotationMatrix(camGiro.lookAt(pos, mira, camera.up)) }
+}
+function moverCamaraDeAsalto (a, dt) {
+  const c = a.camara
+  if (!c) return
+  c.t += dt
+  const k = THREE.MathUtils.clamp((c.t - MARCHA_CAMARA.espera) / MARCHA_CAMARA.dura, 0, 1)
+  const s = k * k * (3 - 2 * k)
+  // Y una vez allí se arrima muy despacio, lo justo para que no parezca una foto.
+  const arrima = Math.max(0, Math.min(1, (c.t - MARCHA_CAMARA.espera - MARCHA_CAMARA.dura) / 12)) * 0.07
+  camMira.lerpVectors(c.fin.pos, c.fin.mira, arrima)
+  camera.position.lerpVectors(c.desde, camMira, s)
+  camera.quaternion.slerpQuaternions(c.rot, c.fin.rot, s)
+}
+
 function empezarAsalto () {
   if (!running) return
   // Las monedas que quedan por el suelo se cobran ANTES de cerrar la partida:
@@ -3068,6 +3102,12 @@ function empezarAsalto () {
   const base = world.baseActual()
   const tiradores = soldiers.filter(s => !s.dead && !s.spec.fija)
   asalto = { t: 0, fase: 'andar', base, tiradores, sitio: base ? base.position.clone() : null, andar: ASALTO.andar }
+  document.body.classList.add('en-asalto')
+  if (base) {
+    // Con la cámara en marcha hace falta el sitio entero, no solo lo que asomaba.
+    world.soloLoVisible(false)
+    asalto.camara = { t: 0, desde: camera.position.clone(), rot: camera.quaternion.clone(), fin: planoDeAsalto(base, PLANOS_ASALTO[nivelActivo().escenario]) }
+  }
   // 18/12: con la base y el suelo del sitio medidos, cada uno busca su sitio
   // para tirar y el camino hasta él (`repartirAlrededor` en navegacion.js).
   const G = base ? world.pisable() : null
@@ -3127,7 +3167,7 @@ function empezarAsalto () {
 
 function dispararALaBase (s, objetivo) {
   const from = muzzleWorld(s, tmpA)
-  const to = tmpB.set(objetivo.x + (Math.random() - 0.5) * 6, objetivo.y + (Math.random() - 0.5) * 3, objetivo.z)
+  const to = tmpB.set(objetivo.x + (Math.random() - 0.5) * 5, objetivo.y + (Math.random() - 0.35) * 4, objetivo.z + 1)
   s.onFire()
   audio.shot(s.spec.arma ?? s.key, from.x / 7)
   if (s.spec.projectile === 'arrow') effects.arrow(from, to)
@@ -3138,19 +3178,23 @@ function dispararALaBase (s, objetivo) {
 function reventarBase (objetivo) {
   const a = asalto
   const centro = objetivo.clone()
+  const alto = a.base ? a.base.userData.altoNucleo * a.base.scale.y : 3
+  // La bola de fuego, a la altura del corazón y otra al pie.
+  fuego.explosion(centro.x, Math.max(0, alto - 3.4), centro.z + 0.6, 9)
+  fuego.explosion(centro.x, 0, centro.z + 1.2, 6)
+  temblar(1)
   // Varios golpes seguidos —fogonazo, bola de fuego, llamarada y humo negro—:
   // uno solo se leía como un disparo más.
-  ;[[0xffffff, 30, 5], [0xffb03a, 44, 6.5], [0xff5a2a, 32, 5], [0x2e2e2e, 26, 4]].forEach(([color, n, fuerza], i) => {
+  for (let i = 0; i < 4; i++) {
     setTimeout(() => {
-      effects.burst(tmpChispa.set(centro.x + (Math.random() - 0.5) * 4, centro.y + i * 0.8, centro.z), color, n, fuerza)
+      if (i) fuego.explosion(centro.x + (Math.random() - 0.5) * 5, Math.max(0, alto - 3 - i), centro.z + Math.random() * 1.6, 3.5 + Math.random() * 2)
       audio.boom()
-    }, i * 150)
-  })
+    }, i * 170)
+  }
   effects.smoke(centro, 10, 0x2a2a2a)
   if (a.base) {
-    // Antes se escondía y la base desaparecía de golpe. Se queda: apagada,
-    // chamuscada y con la antena tronchada, que es lo que uno quiere ver
-    // después de haberse peleado toda la partida por llegar hasta ella.
+    // Antes se escondía y la base desaparecía de golpe. Ahora se viene abajo a
+    // trozos y la ruina se queda humeando (`src/entities/torre.js`).
     a.base.position.copy(a.sitio)
     a.base.userData.arruinar?.()
   }
@@ -3162,9 +3206,16 @@ function reventarBase (objetivo) {
 function actualizarAsalto (dt) {
   const a = asalto
   a.t += dt
+  moverCamaraDeAsalto(a, dt)
   const objetivo = a.sitio
-    ? tmpObjetivo.set(a.sitio.x, 2.2, a.sitio.z)
+    ? tmpObjetivo.set(a.sitio.x, 2.6, a.sitio.z)
     : tmpObjetivo.set(0, 2, FIELD.spawnZ - 60)
+  // Los trozos que van cayendo: cada uno levanta su polvo y suena al dar en el
+  // suelo; los gordos hacen temblar.
+  for (const g of a.base?.userData.paso?.(dt) ?? []) {
+    if (g.fuerza > 0.45 && Math.abs(a.t - (a.golpe ?? -1)) > 0.16) { a.golpe = a.t; audio.thud(); temblar(0.18 + g.fuerza * 0.25) }
+    effects.smoke(g.donde, 2, 0x8d8576)
+  }
 
   for (const s of a.tiradores) {
     if (a.fase === 'fuego' && !s.andando) {
@@ -3195,12 +3246,22 @@ function actualizarAsalto (dt) {
     // La base encaja: tiembla cada vez más y le saltan chispas por todas partes.
     const k = Math.min(1, a.t / ASALTO.fuego)
     if (a.base) {
-      a.base.position.set(a.sitio.x + (Math.random() - 0.5) * 0.6 * k, a.sitio.y, a.sitio.z + (Math.random() - 0.5) * 0.4 * k)
+      // Tiembla con cada trozo que pierde, no todo el rato: temblando sin parar
+      // parecía un fallo.
+      a.sacude = Math.max(0, (a.sacude ?? 0) - dt * 2.4)
+      a.base.position.set(a.sitio.x + Math.sin(a.t * 61) * 0.14 * a.sacude, a.sitio.y, a.sitio.z + Math.sin(a.t * 47) * 0.1 * a.sacude)
+      for (const p of a.base.userData.dano?.(k) ?? []) {
+        a.sacude = 1
+        fuego.explosion(p.x, Math.max(0, p.y - 1.4), p.z + 0.4, 3.6)
+        audio.boom()
+        temblar(0.3)
+      }
     }
     if (Math.random() < dt * (4 + k * 10)) {
-      const p = tmpChispa.set(objetivo.x + (Math.random() - 0.5) * 9, 0.5 + Math.random() * 4, objetivo.z + (Math.random() - 0.5) * 3)
-      effects.burst(p, Math.random() < 0.5 ? 0xffb03a : 0x7dffe4, 8, 2.4)
-      if (Math.random() < 0.3) effects.smoke(p, 2, 0x3a3a3a)
+      const p = tmpChispa.set(objetivo.x + (Math.random() - 0.5) * 7, 0.5 + Math.random() * 6, objetivo.z + 1 + Math.random() * 2)
+      if (a.base?.userData.impacto) a.base.userData.impacto(p)
+      else effects.burst(p, Math.random() < 0.5 ? 0xffb03a : 0x7dffe4, 8, 2.4)
+      if (Math.random() < 0.2) effects.smoke(p, 2, 0x3a3a3a)
     }
     if (a.t > ASALTO.fuego) {
       reventarBase(objetivo)
@@ -3514,15 +3575,16 @@ function start (indice = nivelActual) {
   pintarBilletes()
   cuentas = null
   asalto = null
+  document.body.classList.remove('en-asalto')
   // Ojo: cerrarlo, no tirarlo. Si se empieza un nivel con el plano anterior a
   // medias (reintentar, o salir al mapa y entrar en otro sitio), poniendo
   // `vuelo = null` se quedaba sin deshacer lo que ese plano había tocado: el de
   // Madrid le abre a la cámara el corte de lejos y la niebla, y se quedaban
   // abiertos en TODO lo que viniera detrás.
   if (vuelo) terminarVuelo()
-  // El asalto de la partida anterior dejó la base reventada.
+  // El asalto de la partida anterior dejó la torre reventada.
   const baseFondo = world.baseActual()
-  if (baseFondo) baseFondo.visible = true
+  if (baseFondo) { baseFondo.visible = true; baseFondo.userData.rehacer?.() }
   ui.hideOverlay()
   // Las pantallas de campaña van en capas propias y no las cierra hideOverlay.
   document.getElementById('mapa-capa')?.classList.add('hidden')
@@ -4805,6 +4867,9 @@ if (import.meta.env.DEV) {
     // a que salga en una oleada: __zr.meter('leaper', 2)
     meter: (clave, lane = 2) => createZombie(clave, ZOMBIES[clave], lane, 1).then(z => { if (running) alAparecer(z); else scene.remove(z.mesh); return z }),
     asaltarYa: () => { if (running) empezarAsalto() },
+    asalto: () => asalto && { fase: asalto.fase, t: asalto.t },
+    planoDeAsalto: p => planoDeAsalto(world.baseActual(), p),
+    nivel: () => nivelActivo(),
     // Para ver un mapa como lo ve un móvil justo (el automático baja solo).
     ponerCalidad: v => { calidad.elegir(v); return calidad.nivel },
     sinVuelo: () => { if (vuelo) terminarVuelo() },
