@@ -185,7 +185,7 @@ const ui = createUI({
     soldier.upgrade()
     soldier.invertido = (soldier.invertido ?? soldier.spec.cost ?? 0) + cost   // lo que devuelve retirarlo
     audio.place()
-    if (!soldier.spec.fija) habla(soldier, 'mejora', { prioridad: 2 })
+    if (!soldier.spec.fija) habla(soldier, 'mejora', { prioridad: 2, prob: 0.5 })
     effects.floatText(soldier.mesh.position, `NV ${soldier.level}`, '#5fd97a', 52)
     ui.refreshInspector(soldier, economy.coins)
   },
@@ -430,7 +430,7 @@ async function place (item, lane, row) {
   if (!spec.fija) usadosPartida.set(item.key, (usadosPartida.get(item.key) ?? 0) + 1)
   audio.place()
   // Se presenta al salir: es su frase de siempre (las barreras no hablan).
-  if (!spec.fija) habla(s, 'sale', { prioridad: 2 })
+  if (!spec.fija) habla(s, 'sale', { prioridad: 2, prob: 0.4 })
   guia.hecho('carta')
 
   if (!economy.canAfford(item.cost)) { ui.clearSelection(); world.setSlotsVisible(false) }
@@ -503,7 +503,7 @@ function useStrike (item, point) {
   if ((recargas.get(item.key)?.resto ?? 0) > 0) return audio.denied()
   if (!economy.spend(item.cost)) return audio.denied()
   guia.hecho('apoyo')
-  voces.apoyo(item.key)
+  voces.apoyo(item.key, { prob: 0.35, hueco: 40 })
   const total = (spec.recarga ?? 0) * factorMejora(item.key, 'recarga')
   if (total > 0) {
     recargas.set(item.key, { resto: total, total })
@@ -1452,7 +1452,8 @@ function alMorder (z, blocker) {
   const p = blocker.mesh.position
   // Con menos de un tercio de vida pide ayuda, una vez por soldado.
   if (!blocker.spec.fija && !blocker.pidioAyuda && blocker.hp > 0 && blocker.hp < blocker.maxHp * 0.35) {
-    blocker.pidioAyuda = habla(blocker, 'herido', { prioridad: 2, hueco: 9 })
+    blocker.pidioAyuda = true
+    habla(blocker, 'herido', { prioridad: 2, prob: 0.5 })
   }
   const fuerza = Math.min(1, z.spec.damage / 70)
   tmpB.set(p.x, blocker.spec.fija ? 0.6 : 1.05, p.z)
@@ -1512,7 +1513,7 @@ function killZombie (z, index) {
   const tirador = z.tirador
   if (tirador && !tirador.dead && !tirador.spec.fija && running) {
     const gordo = (z.spec.scale ?? 1) > 1.5
-    habla(tirador, 'baja', { prob: gordo ? 0.9 : 0.22, hueco: gordo ? 3 : 8 })
+    habla(tirador, 'baja', { prob: gordo ? 0.5 : 0.08 })
   }
   if (z.spec.boss) ui.banner('NIDO PURGADO')
 }
@@ -1712,7 +1713,7 @@ function damageBase (amount) {
   vibrar(40)
   audio.thud()
   if (baseHp <= 0) return lose()
-  voces.mando(baseHp < BASE.hp * 0.35 ? 'apurada' : 'base', { hueco: 14 })
+  voces.mando(baseHp < BASE.hp * 0.35 ? 'apurada' : 'base', { prob: 0.6, hueco: 60 })
 }
 
 // ---------------------------------------------------------------------------
@@ -1800,7 +1801,7 @@ function simulate (dt) {
         s.bar.group.visible = false
         dropCorpse(s.mesh, s.spec.fija ? 'defensa' : 'soldado', { arma: s.mesh.userData.cuerpo?.arma ?? null })
         effects.burst(s.mesh.position, 0xd8d8d8, 6, 1)
-        if (!s.spec.fija) voces.mando('caido', { prioridad: 2, prob: 0.7, hueco: 12 })
+        if (!s.spec.fija) voces.mando('caido', { prioridad: 2, prob: 0.25, hueco: 60 })
         if (ui.inspected === s) ui.closeInspector()
         continue
       }
@@ -3062,7 +3063,7 @@ function empezarAsalto () {
   pintarAtras()
   ui.closeInspector()
   ui.banner('¡A POR LA BASE!')
-  voces.mando('asalto')
+  voces.mando('asalto', { prob: 0.5 })
   const base = world.baseActual()
   const tiradores = soldiers.filter(s => !s.dead && !s.spec.fija)
   asalto = { t: 0, fase: 'andar', base, tiradores, sitio: base ? base.position.clone() : null, andar: ASALTO.andar }
@@ -3249,7 +3250,7 @@ function win () {
   if (coop?.esAnfitrion) coop.transporte.mandar('fin', { gano: true, t: Date.now() })
   running = false
   audio.stopMusic()
-  voces.mando('victoria')
+  voces.mando('victoria', { prob: 0.6 })
   cerrarCuentas()
   vibrar([50, 40, 50])
   // Un reto no es una misión de campaña: no desbloquea nada, no da estrellas y
@@ -3368,7 +3369,7 @@ function lose () {
   if (coop?.esAnfitrion) coop.transporte.mandar('fin', { gano: false, t: Date.now() })
   running = false
   audio.stopMusic()
-  voces.mando('derrota')
+  voces.mando('derrota', { prob: 0.6 })
   // En el duelo, caer es perder contra el otro: ni monedas a la cartera ni
   // cofre de consolación.
   if (dueloEnCurso) { ui.banner('DESBORDADOS'); return duelo.perdi() }
@@ -3452,8 +3453,8 @@ function alAparecer (z) {
     barajaVieja = true
     // La primera vez que se ve una forma, el mando avisa (menos del jefe, que
     // ya tiene su aviso, y de las dos con las que se empieza).
-    if (!z.spec.boss && z.key !== 'walker' && z.key !== 'runner') voces.mando('nuevo', { prioridad: 2, hueco: 6, cola: true })
-  } else if (z.key === 'tank') voces.mando('grande', { prioridad: 2, hueco: 25, cola: true })
+    if (!z.spec.boss && z.key !== 'walker' && z.key !== 'runner') voces.mando('nuevo', { prioridad: 2, prob: 0.7, hueco: 30, cola: true })
+  } else if (z.key === 'tank') voces.mando('grande', { prioridad: 2, prob: 0.2, hueco: 120, cola: true })
   // Con los pies puestos desde el primer fotograma: si no, el que nace en lo
   // alto del graderío aparece un instante hundido en la piedra.
   z.suelo = alturaBajoElPie(z)
@@ -3545,8 +3546,12 @@ function start (indice = nivelActual) {
       // El mando la canta: la primera, la del jefe y la última tienen la suya.
       // La del jefe corta a quien esté hablando; las demás esperan a que acabe
       // (las frases son chistes de dos segundos, y cortados a medias no hacen gracia).
+      // Y no todas: con diez oleadas por tramo y cientos de partidas, cantarlas
+      // siempre cansa. El rótulo ya lo dice por escrito.
       if (boss) voces.mando('jefe')
-      else voces.mando(n === 1 ? 'inicio' : n === total ? 'ultima' : 'oleada', { prioridad: 2, cola: true })
+      else if (n === 1) voces.mando('inicio', { prioridad: 2, prob: 0.35, cola: true })
+      else if (n === total) voces.mando('ultima', { prioridad: 2, prob: 0.5, cola: true })
+      else voces.mando('oleada', { prioridad: 2, prob: 0.12, hueco: 90, cola: true })
     },
     // En el duelo la horda no se acaba (y si alguien la vaciara, sigue ahí).
     () => { if (!dueloEnCurso) setTimeout(empezarAsalto, 1200) },
@@ -3558,6 +3563,7 @@ function start (indice = nivelActual) {
   )
   running = true
   charlas.limpiar()
+  voces.empezar()
   last = performance.now()
   empezarVuelo()
   pintarAtras()
@@ -4732,6 +4738,8 @@ if (import.meta.env.DEV) {
     render: () => resplandor.render(),
     prueba: empezarPrueba,
     niveles: NIVELES,
+    // (importarlo aparte puede dar OTRA copia del módulo si Vite lo ha recargado)
+    FIELD,
     ambiente: () => ambient.estado(),
     avesDePrueba: ambient.aves,
     corroDePrueba: ambient.corro,

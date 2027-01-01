@@ -3,7 +3,9 @@
 // Isidro: «cuando salga la rata, que algún personaje lo mencione; haz que tengan
 // algo de personalidad». Qué dice cada uno está en `src/personalidad.js`; aquí se
 // decide CUÁNDO y quién, y se pinta. Reglas para que no estorbe:
-//   · habla uno cada vez, dos segundos y pico, y luego hay silencio un buen rato;
+//   · como mucho UNA charla por partida, y en más de la mitad, ninguna (01/01/2027:
+//     salían cada veinte segundos y cansaban); cada pique se guarda y no vuelve
+//     hasta que han salido casi todos los demás;
 //   · las charlas a solas y los piques solo salen en calma: nadie cuenta un
 //     chiste con un alien a cinco metros;
 //   · no recoge toques: por debajo se sigue pudiendo cobrar y arrastrar.
@@ -12,6 +14,7 @@
 // los diálogos»). Apagado, lo que no puede sonar (sin sonido, sin grabar) no se dice.
 import * as THREE from 'three'
 import { DIALOGOS, HABLAN, fraseDe } from '../personalidad.js'
+import { escoger, esDeDinero } from './memoria-voces.js'
 
 // Clave nueva a propósito: la de antes encendía y apagaba las charlas enteras, y un
 // «sí» guardado entonces dejaría el texto puesto.
@@ -32,10 +35,9 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
 
   let ahora = null               // { s, resto }
   let cola = []                  // lo que falta por decir: { s, frase, espera, mira }
-  let calma = 14                 // segundos hasta la próxima charla
+  let calma = Infinity           // segundos hasta la charla de esta partida, si la hay
   let reloj = 0
   const ultimo = {}              // momento → cuándo
-  let porContar = []             // los piques, barajados: no se repite ninguno hasta gastarlos
 
   const vivo = s => s && !s.dead && soldados().includes(s)
   const puede = s => vivo(s) && !s.spec.fija && HABLAN.includes(s.key)
@@ -94,10 +96,10 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
     const hay = soldados().filter(puede)
     if (!hay.length) return
     if (hay.length > 1 && Math.random() < 0.7) {
-      if (!porContar.length) porContar = [...DIALOGOS].sort(() => Math.random() - 0.5)
-      const i = porContar.findIndex(d => d.every(([k]) => hay.some(s => s.key === k)))
-      if (i >= 0) {
-        const [d] = porContar.splice(i, 1)
+      // Los que se pueden dar con quien hay. La memoria va por pique, no por orden.
+      const caben = DIALOGOS.filter(d => d.every(([k]) => hay.some(s => s.key === k)))
+      if (caben.length) {
+        const d = caben[escoger('pique:' + caben.map(c => DIALOGOS.indexOf(c)).join(','), caben.length, i => caben[i].some(([, f]) => esDeDinero(f)))]
         const quien = {}
         for (const [k] of d) quien[k] ??= azar(hay.filter(s => s.key === k))
         cola = d.map(([k, frase], n) => {
@@ -122,7 +124,7 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
       cola = [{ s: hay[0], frase: fraseDe(hay[0].key, 'rataVe'), espera: 0.25, mira: donde }]
       const otro = hay.find(s => s.key !== hay[0].key)
       if (otro) cola.push({ s: otro, frase: fraseDe(otro.key, 'rataSigue'), espera: 0.4, mira: donde })
-      calma = 20
+      calma = Infinity             // con esto, por esta partida ya han hablado bastante
     },
     // Lo del combate (sale, baja, herido, mejora), para quien no tiene voz grabada.
     momento (s, momento, { prob = 1, hueco = 0 } = {}) {
@@ -133,7 +135,7 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
     },
     // Uno grande se acerca y quien lo tiene delante lo comenta.
     grande (z) {
-      if (ahora || cola.length || voces.estado().hablando || reloj - (ultimo.grande ?? -99) < 25) return
+      if (ahora || cola.length || voces.estado().hablando || voces.descansan() || Math.random() > 0.35) return
       const hay = soldados().filter(puede)
       const s = hay.sort((a, b) => Math.abs(a.mesh.position.x - z.mesh.position.x) - Math.abs(b.mesh.position.x - z.mesh.position.x))[0]
       if (s && decir(s, fraseDe(s.key, 'grande'), null, true)) ultimo.grande = reloj
@@ -165,11 +167,12 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
       if (gordo) { gordo.comentado = true; if (!voces.estado().hablando) this.grande(gordo); return }
       calma -= dt
       if (calma > 0) return
-      if (peligro() || voces.estado().hablando) { calma = 2; return }
-      calma = 17 + Math.random() * 14
+      if (peligro() || voces.estado().hablando || voces.descansan()) { calma = 4; return }
+      calma = Infinity
       charlar()
     },
-    limpiar () { quitar(); cola = []; calma = 12 + Math.random() * 6 },
+    // Empieza otra partida: en dos de cada cinco habrá una charla, y no al principio.
+    limpiar () { quitar(); cola = []; calma = Math.random() < 0.4 ? 50 + Math.random() * 90 : Infinity },
     // Para las pruebas.
     charlar,
     estado: () => ({ dice: ahora ? { quien: ahora.s.key, frase: texto.textContent } : null, cola: cola.length, calma: +calma.toFixed(1) })

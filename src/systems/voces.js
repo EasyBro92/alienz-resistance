@@ -11,13 +11,26 @@
 // y la paja de fondo—, que es además lo que le quita a la voz lo que tiene de
 // lector de pantalla.
 //
+// Desde el 01/01/2027, MUY de tarde en tarde (Isidro: «que sea mucho más
+// esporádico, que la gente tiene que jugar cientos de partidas, eso haría que
+// canse»): entre comentario y comentario de la tropa pasan de uno a dos minutos
+// (`DESCANSO`), sea quien sea y diga lo que diga. Solo se salta ese turno lo que
+// manda la radio, y también ella calla casi siempre (las `prob` de main.js).
+//
 // Tres reglas para que no canse:
 //   · habla UNO cada vez. Lo que manda más (el final, el jefe, la oleada) corta
 //     a quien esté hablando; un comentario se calla si hay alguien al aparato;
 //   · cada momento tiene su descanso (`hueco`): nadie celebra cada baja;
-//   · nadie repite la frase que acaba de decir.
+//   · nadie repite hasta gastar casi toda su lista, ni de una partida a otra
+//     (`memoria-voces.js`), y lo del sueldo sale una de cada diez.
 import INDICE from '../voces.json'
-import { senaDe } from '../personalidad.js'
+import { guionDe, senaDe } from '../personalidad.js'
+import { escoger, esDeDinero } from './memoria-voces.js'
+
+// Segundos entre dos comentarios de la tropa, y lo que tarda el primero.
+const DESCANSO = [60, 120]
+const PRIMERO = [12, 50]
+const entre = ([a, b]) => a + Math.random() * (b - a)
 
 // Lo que se decodifica nada más bajar el archivo. Lo demás (charlas, piques, la
 // rata) se decodifica cuando se va a decir: a 16 kHz cada frase ocupa unos 130 KB
@@ -39,7 +52,8 @@ export function crearVoces (audio, { sexoDe = () => 1 } = {}) {
   // frase ocuparía el triple de memoria para sonar igual, que la voz ya viene a 16.
   let taller = null
   const paquetes = new Map()        // hablante → { frases, promesa }
-  const anterior = new Map()        // hablante|momento → la última que dijo
+  const dinero = new Map()          // hablante → las frases suyas que hablan del sueldo
+  let turno = 0                     // hasta cuándo no comenta nadie de la tropa
   const ultimo = {}                 // momento → cuándo sonó por última vez
   let hablando = null               // { hasta, prioridad, corte }
   let enCola = null
@@ -193,6 +207,24 @@ export function crearVoces (audio, { sexoDe = () => 1 } = {}) {
     hablando = null
   }
 
+  // Las frases de `quien` que van de dinero, por «momento|número». Se buscan por el
+  // texto, que es como las guarda el índice.
+  function deDinero (quien, clave) {
+    if (!dinero.has(quien)) {
+      const s = new Set()
+      if (clave) {
+        for (const textos of Object.values(guionDe(clave))) {
+          for (const t of textos) if (esDeDinero(t) && INDICE[quien].t?.[senaDe(t)]) s.add(INDICE[quien].t[senaDe(t)].join('|'))
+        }
+      }
+      // La radio no lleva textos en el índice: «a ganarse el sueldo» es la tercera
+      // de `inicio` y «nos vamos al paro», la segunda de `apurada`.
+      if (quien === 'mando') { s.add('inicio|2'); s.add('apurada|1') }
+      dinero.set(quien, s)
+    }
+    return dinero.get(quien)
+  }
+
   // Alguien dice algo. Devuelve si ha llegado a sonar.
   //   prioridad  3 manda (corta a los demás y, si hay otro 3 hablando, espera su turno),
   //              2 un soldado que sale o pide ayuda, 1 un comentario
@@ -201,13 +233,15 @@ export function crearVoces (audio, { sexoDe = () => 1 } = {}) {
   //   cola       si hay alguien hablando, espera a que acabe en vez de callarse
   //              (un sitio solo: el aviso de una forma nueva llega justo cuando
   //              se está cantando la oleada, y si no, no sonaría nunca)
-  function decir (quien, momento, { x = 0, prioridad = 1, hueco = 0, prob = 1, radio = 1, cola = false } = {}) {
+  //   tropa      la clave del soldado que comenta: espera su turno (`DESCANSO`)
+  function decir (quien, momento, { x = 0, prioridad = 1, hueco = 0, prob = 1, radio = 1, cola = false, tropa = null } = {}) {
     const ficha = INDICE[quien]
     if (!ficha?.f[momento] || audio.muted || volumen <= 0) return false
     if (prob < 1 && Math.random() > prob) return false
     if (!enchufar() || ctx.state !== 'running') return false
     const t = ctx.currentTime
     if (t - (ultimo[momento] ?? -99) < hueco) return false
+    if (tropa && t < turno) return false
     const p = paquetes.get(quien)
     if (!p?.frases) { cargar(quien); return false }      // aún bajando: esta vez se queda callado
     if (hablando && t < hablando.hasta) {
@@ -221,12 +255,11 @@ export function crearVoces (audio, { sexoDe = () => 1 } = {}) {
       callar()
     }
     const lista = p.frases[momento]
-    let i = Math.floor(Math.random() * lista.length)
-    const clave = quien + '|' + momento
-    if (lista.length > 1 && i === anterior.get(clave)) i = (i + 1) % lista.length
-    anterior.set(clave, i)
+    const caras = deDinero(quien, tropa)
+    const i = escoger(quien + '|' + momento, lista.length, n => caras.has(momento + '|' + n))
     hablando = { ...sonar(lista[i], { x, radio }), prioridad }
     ultimo[momento] = t
+    if (tropa) turno = t + entre(DESCANSO)
     dichas.push({ t: +t.toFixed(2), quien, momento, i, dura: +lista[i].dura.toFixed(2) })
     if (dichas.length > 80) dichas.shift()
     audio.agachar(lista[i].dura + 0.15)
@@ -250,6 +283,7 @@ export function crearVoces (audio, { sexoDe = () => 1 } = {}) {
     try { lista = f.buf ? f : medir(await decodificar(f.bytes.slice(0))) } catch { return 0 }
     if (ocupado()) return 0                       // mientras se preparaba, habló otro
     hablando = { ...sonar(lista, { x, radio: 0.5 }), prioridad: 1 }
+    turno = ctx.currentTime + entre(DESCANSO)
     dichas.push({ t: +ctx.currentTime.toFixed(2), quien, momento, i, dura: +lista.dura.toFixed(2) })
     if (dichas.length > 80) dichas.shift()
     audio.agachar(lista.dura + 0.15)
@@ -263,7 +297,11 @@ export function crearVoces (audio, { sexoDe = () => 1 } = {}) {
     mudo: clave => !INDICE[hablante(clave)] || audio.muted || volumen <= 0,
     // Un soldado, por su clave de unidad (`rifle`, `jill`…): con su voz y por la
     // radio de su casco.
-    soldado: (clave, momento, opciones = {}) => decir(hablante(clave), momento, { radio: 0.5, ...opciones }),
+    soldado: (clave, momento, opciones = {}) => decir(hablante(clave), momento, { radio: 0.5, tropa: clave, ...opciones }),
+    // Si a la tropa le toca callar todavía (lo miran las charlas antes de empezar).
+    descansan: () => !!ctx && ctx.currentTime < turno,
+    // Empieza una partida: el primer comentario tampoco llega enseguida.
+    empezar () { turno = (ctx?.currentTime ?? 0) + entre(PRIMERO) },
     // Lo mismo fuera de una partida (la tienda), donde su archivo aún no ha
     // bajado: lo trae y entonces habla.
     async presentar (clave, momento = 'sale') {

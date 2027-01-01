@@ -314,11 +314,10 @@ export const PAISES = [
         // el muelle norte mirando al fondo del puerto, con la bocana a la
         // espalda: los barcos a la derecha y los soportales a la izquierda, por
         // la mañana.
-        rata: true,                                  // la primera pasa pronto (ambient.js)
         escenario: 'marsellaPuerto', suelo: 'losas', tonoSuelo: 0xc9c2b2, hitos: [],
         // Desembarcan: nacen dentro de las barcazas varadas en la dársena del
         // fondo, junto al Quai des Belges, y bajan por la rampa al muelle (z = -124), deprisa hasta -74.
-        entrada: { z: -130, fondo: 7 },
+        entrada: { z: -130, fondo: 7, abanico: { ancho: 1.3, hasta: -121 } },
         fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 140, nieblaLejos: 460 },
         sinNubes: true,
         resumen: 'Los primeros con caparazón: las balas les rebotan.',
@@ -347,6 +346,7 @@ export const PAISES = [
         // El Campo de Marte hecho en Blender (herramientas/blender/lugar_paris.py):
         // el paseo de gravilla entre los céspedes, los castaños y la torre al
         // fondo, de día. La torre va dentro del modelo.
+        rata: true,                                  // la única ciudad con rata (ambient.js)
         escenario: 'parisMarte', palomas: true, suelo: 'tierra', tonoSuelo: 0xc4b79c, hitos: [],
         // Salen del túnel de debajo de la torre: nacen dentro de la boca, bajo
         // el suelo, y suben por la rampa (el `hueco` de parisMarte).

@@ -12,7 +12,7 @@ export default async ({ evaluar, espera }) => {
     await z.voces.precargar(p.HABLAN)
     for (const k of p.HABLAN) {
       const g = p.guionDe(k)
-      z.voces.callar(); if (!z.voces.soldado(k, 'sale')) malas.push(k + ' sale')
+      z.voces.callar(); if (!z.voces.soldado(k, 'sale', { tropa: null })) malas.push(k + ' sale')
       z.voces.callar()
       const s = await z.voces.frase(k, g.rataVe[0]); if (!(s > 0.4)) malas.push(k + ' rata ' + s)
       z.voces.callar(); await esp(60)

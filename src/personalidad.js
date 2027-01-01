@@ -18,6 +18,8 @@
 //   eficaz y con prisa · Carla, alegre y granadera · Duke, cuatro palabras al
 //   día · Rita, médica con guasa · Shani, la calma · Ballestera, no se ríe nunca.
 
+import { escoger, esDeDinero } from './systems/memoria-voces.js'
+
 // --- cómo está de pie -------------------------------------------------------------
 // Lo usa soldier.js cuando no apunta ni anda. `mira`: cada cuántos segundos cambia
 // de sitio la vista [min, max]; `barre`: cuánto gira la cabeza (1 = lo normal);
@@ -236,17 +238,12 @@ const DEL_COMBATE = {
   }
 }
 
-// Una frase de `clave` para ese momento, sin repetir la última.
-const ultima = new Map()
+// Una frase de `clave` para ese momento, sin repetir hasta gastar casi todas.
 const DE = { rataVe: k => RATA[k]?.ve, rataSigue: k => RATA[k]?.sigue, solo: k => A_SOLAS[k], grande: k => GRANDE[k] }
 export function fraseDe (clave, momento) {
   const lista = DE[momento]?.(clave) ?? DEL_COMBATE[clave]?.[momento]
   if (!lista?.length) return null
-  const llave = clave + '|' + momento
-  let i = Math.floor(Math.random() * lista.length)
-  if (lista.length > 1 && i === ultima.get(llave)) i = (i + 1) % lista.length
-  ultima.set(llave, i)
-  return lista[i]
+  return lista[escoger('t:' + clave + '|' + momento, lista.length, i => esDeDinero(lista[i]))]
 }
 export const HABLAN = Object.keys(RATA)
 

@@ -483,15 +483,15 @@ export function createAmbient (scene) {
   function soltarRata () {
     if (!rata.lista) { bicho.timer = 2; return }
     const G = pisableDe?.()
-    // El cruce, delante de la tropa: la primera vez siempre, y luego una de cada
-    // dos. Sin nadie en el campo se espera, que es a quien le hace gracia.
-    if (cruces === 0 || Math.random() < 0.5) {
+    // UNA vez por partida y solo donde es del lugar (Isidro, 01/01/2027: «la gracia
+    // de la rata es solo para París, no quiero que salga cada rato»). Cruza delante
+    // de la tropa; sin nadie en el campo se espera, que es a quien le hace gracia.
+    if (cruces === 0) {
       const hayTropa = cuerposDe?.()[0]?.some(s => !s.dead && !s.spec?.fija)
       if (!hayTropa) { bicho.timer = 1.5; return }
       if (rata.cruzar(G, (FIELD.frontRowZ + FIELD.baseZ) / 2 + 0.1, half + 0.4)) { cruces++; return }
     }
-    const tramo = elegirTramo(half + 1.2, half + 9, 1, 8)
-    if (!tramo || !rata.porElCostado(tramo)) bicho.timer = rand(10, 20)
+    bicho.timer = Infinity
   }
 
   function soltarBicho () {
@@ -529,7 +529,7 @@ export function createAmbient (scene) {
 
   function moverBicho (dt) {
     if (rata.activa) {
-      if (!rata.mover(dt)) bicho.timer = rand(30, 75)
+      if (!rata.mover(dt)) bicho.timer = Infinity
       return
     }
     if (!bicho.active) {
@@ -645,8 +645,10 @@ export function createAmbient (scene) {
 
       // El bicho de tierra de cada sitio. En la zona volcánica no vive nada.
       let animal = 'liebre'
-      if (suelo === 'playa') animal = 'cangrejo'
-      else if (conAvenida || bioma === 'ciudad' || suelo === 'losas' || suelo === 'adoquin') animal = 'rata'
+      const urbano = suelo !== 'playa' && (conAvenida || bioma === 'ciudad' || suelo === 'losas' || suelo === 'adoquin')
+      if (destino.rata) animal = 'rata'
+      else if (suelo === 'playa') animal = 'cangrejo'
+      else if (urbano) animal = null
       else if (bioma === 'desierto' || bioma === 'altiplano' || suelo === 'arena') animal = 'lagartija'
       else if (bioma === 'volcanico' || bioma === 'artico') animal = null
       {
@@ -657,12 +659,13 @@ export function createAmbient (scene) {
         rata.recoger()
         cruces = 0
         if (animal === 'rata') rata.preparar()
-        // Donde es del lugar (Marsella), la primera pasa pronto.
-        bicho.timer = destino.rata ? rand(6, 12) : rand(15, 60)
+        // La rata, en poco más de la mitad de las partidas: si saliera siempre, a la
+        // décima ya no la mira nadie.
+        bicho.timer = animal !== 'rata' ? rand(15, 60) : Math.random() < 0.55 ? rand(35, 110) : Infinity
       }
       // Palomas en las ciudades; junto al agua, gaviotas.
       const conMar = suelo === 'playa' || /muelle|puerto|paseo mar|malec|playa|bah[ií]a|espig/i.test(destino.lugar ?? '')
-      corro.vestir(destino.arena ? null : conMar ? 'gaviota' : animal === 'rata' || suelo === 'parque' || destino.palomas ? 'paloma' : null)
+      corro.vestir(destino.arena ? null : conMar ? 'gaviota' : urbano || suelo === 'parque' || destino.palomas ? 'paloma' : null)
       if (alturaEn) {
         // El carril con el decorado más bajo, y por encima de él. En una ciudad
         // de rascacielos eso las saca del encuadre: mejor que verlas atravesar

@@ -3048,6 +3048,8 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
       const m = escenarioVisto?.getObjectByName('vert-ascensor')
       if (m) m.position.y = 0
     },
+    // El modelo del sitio, para las herramientas de medida.
+    sitio: () => escenarioVisto,
     estadoAscensor: () => ({ estado: asc.estado, y: asc.y }),
     // En calidad baja, fuera los adornos de más (las mallas `…-extra`).
     quietud (si) { relojQuieto = !!si },
