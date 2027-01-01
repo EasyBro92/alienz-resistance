@@ -5,6 +5,7 @@ import { fieldWidth } from '../world.js'
 import { crearAves } from './aves.js'
 import { tramoLibre, sePisa, alturaSuelo } from './navegacion.js'
 import { crearRata } from './rata.js'
+import { crearFauna } from './fauna.js'
 import { HECHURAS, crearCorro } from './bichos.js'
 
 // Vida del escenario. Nada de esto toca la partida: son cosas que pasan por su
@@ -478,6 +479,8 @@ export function createAmbient (scene) {
   const bicho = { mesh: null, timer: rand(14, 50), active: false, vz: 0, fase: 'para', t: 0, base: 0 }
   // La rata va aparte: tiene modelo, animaciones y su manera de moverse (rata.js).
   const rata = crearRata(scene, { algunCuerpo, sePisa, alturaSuelo })
+  // Y el animal típico de cada país, que hace las veces de la rata donde toca (fauna.js).
+  const fauna = crearFauna(scene, { algunCuerpo, sePisa, alturaSuelo, half })
   const corro = crearCorro(scene, { algunCuerpo, sePisa, alturaSuelo })
   let cruces = 0
   function soltarRata () {
@@ -494,8 +497,20 @@ export function createAmbient (scene) {
     bicho.timer = Infinity
   }
 
+  // Igual que la rata: una vez por partida, con alguien a quien hacerle gracia. Y sin
+  // alienz encima, que con uno a tres metros nadie se para a charlar con una vaca.
+  function soltarFauna () {
+    bicho.timer = 1.5
+    if (!fauna.lista || document.body.classList.contains('en-asalto')) return
+    const [tropa, alienz] = cuerposDe?.() ?? [[], []]
+    if (!tropa.some(s => !s.dead && !s.spec?.fija && !s.ruta?.length) || alienz.some(z => !z.dead && z.mesh?.position.z > -24)) return
+    fauna.soltar(pisableDe?.())
+    bicho.timer = Infinity
+  }
+
   function soltarBicho () {
     if (tipoBicho === 'rata') return soltarRata()
+    if (tipoBicho === 'fauna') return soltarFauna()
     if (!BICHOS[tipoBicho]) return
     if (!cacheBichos.has(tipoBicho)) {
       const m = BICHOS[tipoBicho]()
@@ -532,6 +547,7 @@ export function createAmbient (scene) {
       if (!rata.mover(dt)) bicho.timer = Infinity
       return
     }
+    if (fauna.activa) { fauna.mover(dt); return }
     if (!bicho.active) {
       bicho.timer -= dt
       if (bicho.timer <= 0) { bicho.timer = rand(38, 95); soltarBicho() }
@@ -647,6 +663,7 @@ export function createAmbient (scene) {
       let animal = 'liebre'
       const urbano = suelo !== 'playa' && (conAvenida || bioma === 'ciudad' || suelo === 'losas' || suelo === 'adoquin')
       if (destino.rata) animal = 'rata'
+      else if (destino.fauna) animal = 'fauna'
       else if (suelo === 'playa') animal = 'cangrejo'
       else if (urbano) animal = null
       else if (bioma === 'desierto' || bioma === 'altiplano' || suelo === 'arena') animal = 'lagartija'
@@ -659,9 +676,11 @@ export function createAmbient (scene) {
         rata.recoger()
         cruces = 0
         if (animal === 'rata') rata.preparar()
+        fauna.recoger()
+        if (animal === 'fauna') fauna.preparar(destino.fauna)
         // La rata, en poco más de la mitad de las partidas: si saliera siempre, a la
         // décima ya no la mira nadie.
-        bicho.timer = animal !== 'rata' ? rand(15, 60) : Math.random() < 0.55 ? rand(35, 110) : Infinity
+        bicho.timer = animal !== 'rata' && animal !== 'fauna' ? rand(15, 60) : Math.random() < 0.55 ? rand(35, 110) : Infinity
       }
       // Palomas en las ciudades; junto al agua, gaviotas.
       const conMar = suelo === 'playa' || /muelle|puerto|paseo mar|malec|playa|bah[ií]a|espig/i.test(destino.lugar ?? '')
@@ -728,11 +747,13 @@ export function createAmbient (scene) {
     // función que da las listas (soldados y defensas, alienz).
     cuerpos (fn) { cuerposDe = fn },
     // Para las comprobaciones: soltar ya lo que rueda y el bicho, y dónde van.
-    soltarYa () { weeds.forEach(w => { if (!w.active) w.timer = 0 }); if (!bicho.active && !rata.activa) bicho.timer = 0 },
+    soltarYa () { weeds.forEach(w => { if (!w.active) w.timer = 0 }); if (!bicho.active && !rata.activa && !fauna.activa) bicho.timer = 0 },
     // Alguien ha visto a la rata: se para a mitad del cruce y avisa.
     alVerRata: fn => rata.alPararse(fn),
     rata,
+    fauna,
     rodando: () => [...weeds.filter(w => w.active).map(w => ({ que: tipoViento, x: w.mesh.position.x, y: w.mesh.position.y, z: w.mesh.position.z })),
+      ...(fauna.activa ? [{ que: fauna.estado().quien, x: fauna.posicion.x, y: fauna.posicion.y, z: fauna.posicion.z }] : []),
       ...(rata.activa ? [{ que: 'rata', cruce: rata.estado().cruce, x: rata.posicion.x, y: rata.posicion.y, z: rata.posicion.z }] : []),
       ...(bicho.active ? [{ que: tipoBicho, x: bicho.mesh.position.x, y: bicho.mesh.position.y, z: bicho.mesh.position.z }] : [])],
     update (dt) {

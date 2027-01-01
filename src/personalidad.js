@@ -67,6 +67,34 @@ const RATA = {
   ballestera: { ve: ['Rata. Ignoradla.', 'No me ha hecho gracia. Bueno. Un poco.'], sigue: ['Ya está. Cada uno a lo suyo.'] }
 }
 
+// --- el animal del país (01/01/2027) --------------------------------------------------
+// Isidro: «en algunos mapas cambia la rata por un animal típico de ese país y graba unas
+// diez frases muy graciosas para que el soldado que la vea interactúe con ese animal».
+// Uno le dice algo, el animal CONTESTA (su gesto y su voz, en fauna.js) y otro remata. En
+// cada sitio lo ve siempre alguien de los de toda la vida, el Arquero o el Fusilero.
+const FAUNA = {
+  gato: { archer: ['¡Un gato! En plena invasión, y el que le molesta soy yo.'], rifle: ['Ese gato nos mira como si los bichos fuéramos nosotros.'] },
+  cabra: { shotgun: ['¡Una cabra! ¡Con esos cuernos, a primera línea!'], archer: ['Esa cabra tiene más barba que yo. Y le queda mejor.'] },
+  dromedario: { rifle: ['Tranquilo, guapo, que somos los buenos.'], sniper: ['Un camello. Por fin alguien con más paciencia que yo.'] },
+  vaca: { mortar: ['Buenas, señora. ¿Es usted la última?'], archer: ['Aquí la vaca es sagrada. Nosotros, por lo visto, no.'] },
+  panda: { shotgun: ['¿Solo come caña y está así de fuerte? ¡Quiero su dieta!'], rifle: ['Ojeras, sueño y todo el día comiendo. Es mi animal interior.'] },
+  capibara: { archer: ['Se acaba el mundo y él, tan tranquilo. De mayor quiero ser eso.'], mortar: ['¡Madre mía, cómo ha crecido el hámster!'] },
+  alce: { gunner: ['¡Eh, tú! ¡El del perchero en la cabeza! ¡Que no nos dejas ver!'], rifle: ['Que nadie se mueva. A lo mejor piensa que somos árboles.'] }
+}
+// Valen para cualquiera: se dicen justo después de que conteste.
+const REMATE = {
+  sniper: ['Es lo más sensato que he oído en todo el día.'],
+  mortar: ['Pues tiene razón.'],
+  flamer: ['¡A mí que no me mire, que yo no he dicho nada de barbacoa!'],
+  gunner: ['¿Qué ha dicho? ¡Que no oigo nada!']
+}
+export const saludaA = (clave, animal) => FAUNA[animal]?.[clave]?.length > 0
+export function saludoDe (clave, animal) {
+  const lista = FAUNA[animal]?.[clave]
+  return lista?.length ? lista[escoger('t:' + clave + '|' + animal, lista.length)] : null
+}
+export const remata = clave => !!REMATE[clave]
+
 // --- a solas, cuando no pasa nada ----------------------------------------------------
 const A_SOLAS = {
   archer: ['Una flecha se recoge y se usa otra vez. Una bala, no. Pensadlo.', 'Mi abuelo cazaba con este arco. Bichos más guapos, eso sí.', 'Qué silencio. Me gusta. No durará.', 'Si alguien pisa una flecha, que la recoja.', 'A mí la pólvora me da alergia.'],
@@ -239,7 +267,7 @@ const DEL_COMBATE = {
 }
 
 // Una frase de `clave` para ese momento, sin repetir hasta gastar casi todas.
-const DE = { rataVe: k => RATA[k]?.ve, rataSigue: k => RATA[k]?.sigue, solo: k => A_SOLAS[k], grande: k => GRANDE[k] }
+const DE = { rataVe: k => RATA[k]?.ve, rataSigue: k => RATA[k]?.sigue, solo: k => A_SOLAS[k], grande: k => GRANDE[k], faunaRemate: k => REMATE[k] }
 export function fraseDe (clave, momento) {
   const lista = DE[momento]?.(clave) ?? DEL_COMBATE[clave]?.[momento]
   if (!lista?.length) return null
@@ -252,7 +280,7 @@ export const HABLAN = Object.keys(RATA)
 // para lo hablado, que con dos acababan diciendo cosas distintas.
 export function guionDe (clave) {
   const pique = [...new Set(DIALOGOS.flatMap(d => d.filter(([k]) => k === clave).map(([, frase]) => frase)))]
-  return { ...DEL_COMBATE[clave], rataVe: RATA[clave].ve, rataSigue: RATA[clave].sigue, solo: A_SOLAS[clave], grande: GRANDE[clave], pique }
+  return { ...DEL_COMBATE[clave], rataVe: RATA[clave].ve, rataSigue: RATA[clave].sigue, solo: A_SOLAS[clave], grande: GRANDE[clave], pique, fauna: Object.values(FAUNA).flatMap(a => a[clave] ?? []), faunaRemate: REMATE[clave] ?? [] }
 }
 
 // El nombre corto de una frase en `src/voces.json`: así el juego encuentra su

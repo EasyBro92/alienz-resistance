@@ -13,7 +13,7 @@
 // encima del que habla sigue existiendo, apagado, y se enciende en Ajustes («Texto de
 // los diálogos»). Apagado, lo que no puede sonar (sin sonido, sin grabar) no se dice.
 import * as THREE from 'three'
-import { DIALOGOS, HABLAN, fraseDe } from '../personalidad.js'
+import { DIALOGOS, HABLAN, fraseDe, saludaA, saludoDe, remata } from '../personalidad.js'
 import { escoger, esDeDinero } from './memoria-voces.js'
 
 // Clave nueva a propósito: la de antes encendía y apagaba las charlas enteras, y un
@@ -126,6 +126,24 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
       if (otro) cola.push({ s: otro, frase: fraseDe(otro.key, 'rataSigue'), espera: 0.4, mira: donde })
       calma = Infinity             // con esto, por esta partida ya han hablado bastante
     },
+    // El animal del país se ha parado: le habla el más cercano de los que tienen algo que
+    // decirle, el animal contesta (fauna.js) y otro remata. Si nadie tiene nada que
+    // decirle, lo miran y él hace lo suyo igual.
+    fauna (v) {
+      const lejos = s => Math.hypot(s.mesh.position.x - v.x, s.mesh.position.z - v.z)
+      const hay = soldados().filter(puede).sort((a, b) => lejos(a) - lejos(b))
+      const donde = { x: v.x, z: v.z, ...(v.y ? { y: v.y } : {}) }
+      const s = hay.find(t => saludaA(t.key, v.que)) ?? hay[0]
+      if (!s) { v.contesta(); return }
+      quitar()
+      v.mira(s.mesh.position)
+      for (const t of hay) if (t !== s) t.hablar?.(0.01, donde)
+      const frase = saludoDe(s.key, v.que)
+      cola = [...(frase ? [{ s, frase, espera: 0.7, mira: donde }] : []), { hace: () => v.contesta(s), espera: frase ? 0.15 : 1.4 }]
+      const otro = azar(hay.filter(t => t.key !== s.key && remata(t.key)))
+      if (frase && otro) cola.push({ s: otro, frase: fraseDe(otro.key, 'faunaRemate'), espera: 3.4, mira: donde })
+      calma = Infinity
+    },
     // Lo del combate (sale, baja, herido, mejora), para quien no tiene voz grabada.
     momento (s, momento, { prob = 1, hueco = 0 } = {}) {
       if (!puede(s) || ahora || Math.random() > prob || reloj - (ultimo[momento] ?? -99) < hueco) return false
@@ -153,6 +171,7 @@ export function crearCharlas ({ camara, soldados, alienz, voces }) {
         if (cola[0].espera <= 0) {
           // Si alguien habla por la radio, espera a que acabe: Isidro lo quiere
           // OÍDO, no solo escrito (25/12). A los seis segundos ya no viene a cuento.
+          if (cola[0].hace) { cola.shift().hace(); return }
           if (!voces.mudo(cola[0].s.key) && voces.estado().hablando) {
             if (cola[0].espera < -6) cola = []
             return

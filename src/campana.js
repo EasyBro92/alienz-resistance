@@ -390,6 +390,7 @@ export const PAISES = [
         name: 'Roma', llegada: 'roma', lugar: 'Dentro del Coliseo', mapa: sitio(41.90, 12.50), bioma: 'mediterraneo',
         // El Coliseo por dentro, como está hoy, hecho en Blender
         // (herramientas/blender/lugar_roma.py): la tarima sobre el hipogeo, de día.
+        fauna: 'gato',                               // su animal (systems/fauna.js)
         escenario: 'romaColiseo', suelo: 'losas', tonoSuelo: 0x86705a, hitos: [],
         // Las columnas caídas del medio (las mismas del guion de Blender): los
         // alienz las rodean.
@@ -487,6 +488,7 @@ export const PAISES = [
         name: 'Heraclión', llegada: 'cnosos', lugar: 'Palacio de Cnosos · el patio central', mapa: sitio(35.34, 25.14),
         // El palacio hecho en Blender (herramientas/blender/lugar_cnosos.py): el patio
         // central por la mañana temprano, con la boca del laberinto al fondo.
+        fauna: 'cabra',                               // su animal (systems/fauna.js)
         escenario: 'heraclionCnosos', suelo: 'losas', tonoSuelo: 0xb9a888, hitos: [],
         // Salen del laberinto: nacen dentro de la puerta, a oscuras, y suben la rampa
         // deprisa hasta el patio. LA MADRE también, por el centro.
@@ -549,6 +551,7 @@ export const PAISES = [
         // al atardecer, que es cuando la piedra tiene ese color.
         // `cupula` y `sol`: el cielo y la luz de esa hora, como en el vuelo.
         fondo: { hora: 'ocaso', cielo: 0xe9a367, niebla: 0xe4bb93, nieblaCerca: 260, nieblaLejos: 1500, cupula: [0x7d7fb0, 0xf2a878], sol: 0xffc890 },
+        fauna: 'dromedario',                               // su animal (systems/fauna.js)
         escenario: 'gizehEsfinge', suelo: 'arena', tonoSuelo: 0xd8bf92, hitos: [],
         // Salen de debajo de la Esfinge: nacen en la sala de abajo, a oscuras, y suben
         // la rampa deprisa hasta el patio. LA MADRE también, por el centro.
@@ -623,6 +626,7 @@ export const PAISES = [
         // rosada. Desde el 11/12 el Taj va a su tamaño: salen por el gran arco (13 m),
         // cruzan el zócalo y se abren al bajar la escalinata.
         fondo: { hora: 'manana', cielo: 0xe7b9a8, niebla: 0xeecbc0, nieblaCerca: 200, nieblaLejos: 900, cupula: [0x8fa0d8, 0xf3c0b0], sol: 0xffd9c4 },
+        fauna: 'vaca',                               // su animal (systems/fauna.js)
         escenario: 'agraTaj', suelo: 'losas', tonoSuelo: 0xc08468, hitos: [],
         entrada: { z: -110, fondo: 3, abanico: { ancho: 1.0, hasta: -86 } },
         sinNubes: true,
@@ -688,6 +692,7 @@ export const PAISES = [
         // Hecho en Blender (herramientas/blender/lugar_chongqing.py): de noche, que es
         // cuando Hongyadong se enciende. Los alienz llegan en nave.
         fondo: { hora: 'noche', cielo: 0x141228, niebla: 0x2a2036, nieblaCerca: 130, nieblaLejos: 460, ambiente: 0x2c2630, cupula: [0x060818, 0x3a2440], sol: 0xffd0a0 },
+        fauna: 'panda',                               // su animal (systems/fauna.js)
         escenario: 'chongqingHongya', suelo: 'losas', tonoSuelo: 0x55545c, hitos: [],
         sinNubes: true,
         resumen: 'El campamento más grande del mundo.',
@@ -772,6 +777,7 @@ export const PAISES = [
         // Hecho en Blender (herramientas/blender/lugar_anchorage.py): la carretera entre
         // el agua y la montaña, con el sol de medianoche. Los alienz llegan en nave.
         fondo: { hora: 'ocaso', cielo: 0xe6b27a, niebla: 0xe2c4a4, nieblaCerca: 160, nieblaLejos: 520, cupula: [0x6f86c0, 0xf6c088], sol: 0xffd09a },
+        fauna: 'alce',                               // su animal (systems/fauna.js)
         escenario: 'anchorageSeward', suelo: 'losas', tonoSuelo: 0x8a8782, hitos: [],
         sinNubes: true,
         resumen: 'Se curan, se blindan, y no viene nadie a relevarte.',
@@ -995,6 +1001,7 @@ export const PAISES = [
         // Hecho en Blender (herramientas/blender/lugar_manaos.py): al atardecer, con el
         // último sol entrando por debajo de una tormenta. Llegan en nave.
         fondo: { hora: 'ocaso', cielo: 0x8a5a52, niebla: 0xa87460, nieblaCerca: 140, nieblaLejos: 470, cupula: [0x1c1c34, 0xe07a44], sol: 0xffb47a },
+        fauna: 'capibara',                               // su animal (systems/fauna.js)
         escenario: 'manaosTeatro', suelo: 'losas', tonoSuelo: 0x8a8880, hitos: [],
         sinNubes: true,
         resumen: 'Todo a la vez, y al final no viene una MADRE: vienen dos.',

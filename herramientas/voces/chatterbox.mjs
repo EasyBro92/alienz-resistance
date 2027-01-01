@@ -40,7 +40,7 @@ export const BASES = {
 }
 // Cuánta emoción lleva cada momento, antes de lo que se altere cada cual.
 const EMOCION = {
-  sale: 0.95, baja: 1.15, herido: 1.35, mejora: 0.8, rataVe: 0.85, rataSigue: 0.75, solo: 0.6, grande: 1.1, pique: 0.75,
+  sale: 0.95, baja: 1.15, herido: 1.35, mejora: 0.8, rataVe: 0.85, rataSigue: 0.75, solo: 0.6, grande: 1.1, pique: 0.75, fauna: 0.85, faunaRemate: 0.75,
   inicio: 0.9, oleada: 1.2, ultima: 1.2, jefe: 1.3, nuevo: 0.9, base: 1.35, apurada: 1.4, caido: 1.2, asalto: 1.35, victoria: 1.2, derrota: 1.1
 }
 export const claveDe = quien => quien === 'ada-m' ? 'ada' : quien

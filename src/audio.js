@@ -498,6 +498,68 @@ export function createAudio () {
       })
     },
 
+    // Los animales de cada país (fauna.js). Una voz de animal es una garganta que zumba
+    // (diente de sierra, con su subida y bajada) y una boca que la filtra (dos o tres
+    // formantes que se mueven al abrirla); el balido, además, tiembla.
+    animal (que, x = 0) {
+      play(() => {
+        const s = voz(x, 0.3)
+        const t = ctx.currentTime + 0.01
+        if (que === 'escupe') {
+          soplo(s, t, { tipo: 'highpass', f0: 2600, pico: 0.3, ataque: 0.012, cae: 0.09 })
+          soplo(s, t + 0.44, { f0: 900, f1: 400, q: 1.2, pico: 0.28, cae: 0.12 })
+          return
+        }
+        if (que === 'panda') {           // masticando caña
+          for (let i = 0; i < 9; i++) soplo(s, t + i * 0.24 + Math.random() * 0.05, { f0: 2300 + Math.random() * 1500, f1: 900, q: 1.6, pico: 0.2 + Math.random() * 0.12, ataque: 0.003, cae: 0.07 })
+          return
+        }
+        const V = {
+          gato: { dura: 0.8, tono: [470, 760, 690, 430], bocas: [[700, 1500, 800], [1900, 2700, 1700]], q: 5, vol: 0.5 },
+          cabra: { dura: 1, tono: [330, 360, 340, 300], bocas: [[650, 800, 700], [1700, 1900, 1600]], q: 5, vol: 0.55, tiembla: [9.5, 0.75] },
+          dromedario: { dura: 1.15, tono: [95, 120, 105, 70], bocas: [[380, 620, 420], [1000, 1250, 900]], q: 3.5, vol: 0.75, tiembla: [21, 0.7] },
+          vaca: { dura: 1.9, tono: [98, 140, 150, 104], bocas: [[260, 620, 340], [720, 1050, 800]], q: 4, vol: 0.9 },
+          alce: { dura: 1.1, tono: [150, 175, 130, 92], bocas: [[330, 520, 300], [850, 1000, 700]], q: 4, vol: 0.85, tiembla: [15, 0.35] },
+          capibara: { dura: 0.5, tono: [620, 900, 980, 1250], bocas: [[900, 1200, 1500], [2000, 2400, 2600]], q: 3, vol: 0.28 }
+        }[que]
+        if (!V) return
+        const o = ctx.createOscillator()
+        o.type = 'sawtooth'
+        const v = 0.95 + Math.random() * 0.1
+        V.tono.forEach((f, i) => o.frequency[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](f * v, t + V.dura * [0, 0.25, 0.65, 1][i]))
+        const g = ctx.createGain()
+        g.gain.setValueAtTime(0.0001, t)
+        g.gain.linearRampToValueAtTime(V.vol, t + V.dura * 0.16)
+        g.gain.setValueAtTime(V.vol, t + V.dura * 0.6)
+        g.gain.exponentialRampToValueAtTime(0.0001, t + V.dura)
+        for (const b of V.bocas) {
+          const f = ctx.createBiquadFilter()
+          f.type = 'bandpass'
+          f.Q.value = V.q
+          f.frequency.setValueAtTime(b[0], t)
+          f.frequency.linearRampToValueAtTime(b[1], t + V.dura * 0.4)
+          f.frequency.linearRampToValueAtTime(b[2], t + V.dura)
+          o.connect(f).connect(g)
+        }
+        let fin = g
+        if (V.tiembla) {
+          const lfo = ctx.createOscillator()
+          const cuanto = ctx.createGain()
+          const tr = ctx.createGain()
+          lfo.frequency.value = V.tiembla[0]
+          cuanto.gain.value = V.tiembla[1] / 2
+          tr.gain.value = 1 - V.tiembla[1] / 2
+          lfo.connect(cuanto).connect(tr.gain)
+          lfo.start(t); lfo.stop(t + V.dura + 0.05)
+          g.connect(tr)
+          fin = tr
+        }
+        fin.connect(s)
+        o.start(t)
+        o.stop(t + V.dura + 0.05)
+      })
+    },
+
     // La rata: dos o tres chillidos cortos y muy agudos, que caen al final.
     chillido (x = 0) {
       play(() => {

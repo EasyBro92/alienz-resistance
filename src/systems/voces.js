@@ -35,7 +35,7 @@ const entre = ([a, b]) => a + Math.random() * (b - a)
 // Lo que se decodifica nada más bajar el archivo. Lo demás (charlas, piques, la
 // rata) se decodifica cuando se va a decir: a 16 kHz cada frase ocupa unos 130 KB
 // de memoria y son cuarenta por soldado; suena una cada medio minuto.
-const DE_CHARLA = new Set(['rataVe', 'rataSigue', 'solo', 'grande', 'pique'])
+const DE_CHARLA = new Set(['rataVe', 'rataSigue', 'solo', 'grande', 'pique', 'fauna', 'faunaRemate'])
 
 // Cuánto suenan sobre la mezcla. Medido con `guion-voces.mjs`: con 0,8 una frase
 // queda entre el fusil y la escopeta (pico a -8 dB); las monedas y los botones

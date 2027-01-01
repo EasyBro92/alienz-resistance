@@ -133,6 +133,22 @@ ambient.alVerRata(donde => {
   audio.chillido(donde.x / 7)
   charlas.rata(donde)
 })
+// El animal del país: le hablan, contesta y, si es el dromedario, escupe al que le habló.
+ambient.fauna.ponerCamara(camera)
+ambient.fauna.alVerlo(v => { if (running) charlas.fauna(v); else v.contesta() })
+ambient.fauna.alSonar((que, quien, boca, aQuien) => {
+  if (!running) return
+  if (que === 'voz') audio.animal(quien, boca.x / 7)
+  else if (que === 'topa') effects.smoke(new THREE.Vector3(boca.x, 0.15, boca.z), 3, 0xc9b79a)
+  else if (que === 'escupe') {
+    audio.animal('escupe', boca.x / 7)
+    if (!aQuien || aQuien.dead) return
+    const cara = aQuien.mesh.position.clone()
+    cara.y += 1.5
+    effects.escupir(new THREE.Vector3(boca.x, boca.y - 0.1, boca.z), cara, 0.42, 0xdfe6c0)
+    setTimeout(() => { if (!aQuien.dead) aQuien.flinch = 0.7 }, 420)
+  }
+})
 const occupied = new Map()            // "carril-fila" -> soldado
 const slotKey = (lane, row) => `${lane}-${row}`
 
