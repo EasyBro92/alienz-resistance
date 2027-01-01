@@ -315,9 +315,6 @@
       </button>
     </header>
 
-    <!-- Solo en los mapas de prueba: cambia entre el mapa de siempre y el mejorado. -->
-    <button class="compara" id="compara" type="button" aria-pressed="true" hidden><small>Toca para comparar</small><b>MEJORADO</b></button>
-
     <!-- Atrás: siempre arriba a la izquierda, en todas las pantallas. -->
     <button class="icon-btn atras hidden" id="atras" aria-label="Atrás" type="button">
       <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-atras"/></svg>
@@ -875,6 +872,11 @@
           <p class="ajuste-pie">Al recibir daño en la base, al reventar su base y al ganar.</p>
         </div>
         <div class="ajuste">
+          <span class="ajuste-tit">Mapas con relieve</span>
+          <div class="ajuste-ops" id="realce-ops"></div>
+          <p class="ajuste-pie">Piedra con relieve, sombras y mejor color. Quítalo si la partida va a tirones.</p>
+        </div>
+        <div class="ajuste">
           <span class="ajuste-tit">Contador de FPS</span>
           <div class="ajuste-ops" id="fps-ops"></div>
           <p class="ajuste-pie">Arriba en el centro, en pequeño: cuántas imágenes por segundo saca el móvil.</p>
@@ -893,12 +895,6 @@
           <span class="ajuste-tit">Guía de la primera partida</span>
           <div class="ajuste-ops"><button id="guia-repetir" class="chip" type="button">Volver a enseñarla</button></div>
           <p class="ajuste-pie" id="guia-pie">Los avisos que explican cómo colocar, cobrar y mover a la tropa.</p>
-        </div>
-        <!-- Mapas a medio decidir: se juegan aparte y no cuentan (MAPAS_PRUEBA en main.js). -->
-        <div class="ajuste">
-          <span class="ajuste-tit">Mapas de prueba</span>
-          <div class="ajuste-ops"><button class="chip" type="button" data-mapa-prueba="roma">Roma mejorada</button></div>
-          <p class="ajuste-pie">Para probar cómo quedan antes de cambiarlos en la campaña. No dan estrellas ni billetes.</p>
         </div>
         <div class="ajuste">
           <span class="ajuste-tit">Progreso</span>

@@ -1,7 +1,12 @@
 // El «realce» de un mapa hecho en Blender: más nitidez, relieve y brillo para sus
 // texturas SIN volver a hornearlo ni tocar su .glb.
 //
-//   node herramientas/realce.mjs roma
+//   node herramientas/realce.mjs comunes     lo que comparten TODOS los mapas
+//   node herramientas/realce.mjs roma        lo propio de un mapa
+//
+// «comunes» son siete granos (arena, tierra, piedra, asfalto, nieve, hierba y muro) y
+// los cielos de cada hora: con eso y el relieve que realce.js saca de la propia imagen
+// de cada mapa, los 38 van mejorados sin bajar casi nada más.
 //
 // Los mapas llevan una sola foto de color por material, de 256 px: de cerca se ven
 // borrosos y planos. De cada una salen aquí dos imágenes para `public/models/realce/`:
@@ -25,7 +30,7 @@ const SALIDA = 'public/models/realce'
 // estrías: lo oscuro está más hondo); `grano`, cuánto del relieve de la foto.
 const LUGARES = {
   roma: {
-    modelo: 'lugar-roma', cielo: 'colosseum', arena: ['dirt_floor', 'sandy_gravel_02'],
+    modelo: 'lugar-roma', cielo: 'colosseum',
     materiales: {
       podio: { foto: 'sandstone_blocks_08', hondo: 2.2, grano: 1.1 },
       cavea: { foto: 'red_brick', hondo: 1.4, grano: 1 },
@@ -44,9 +49,23 @@ const LUGARES = {
   }
 }
 
+// Las dos fotos de cada grano: se funden a manchas, para que no se note la cuadrícula.
+// `hondo` y `vivo`: cuánto relieve y cuánto contraste, medidos (desviación típica).
+const GRANOS = {
+  arena: { fotos: ['coast_sand_01', 'sand_01'], hondo: 0.2, vivo: 0.11 },
+  tierra: { fotos: ['dirt_floor', 'sandy_gravel_02'], hondo: 0.21, vivo: 0.16 },
+  piedra: { fotos: ['cracked_concrete_wall', 'cracked_concrete_wall'], hondo: 0.17, vivo: 0.12 },
+  asfalto: { fotos: ['asphalt_02', 'asphalt_02'], hondo: 0.22, vivo: 0.17 },
+  nieve: { fotos: ['snow_02', 'snow_02'], hondo: 0.2, vivo: 0.07 },
+  hierba: { fotos: ['leafy_grass', 'sparse_grass'], hondo: 0.25, vivo: 0.22 },
+  muro: { fotos: ['plastered_stone_wall', 'cracked_concrete_wall'], hondo: 0.17, vivo: 0.11 }
+}
+const CIELOS = { dia: 'kloofendal_48d_partly_cloudy_puresky', ocaso: 'venice_sunset', noche: 'shanghai_bund', nieve: 'snowy_field' }
+
 const lugar = process.argv[2]
-const cfg = LUGARES[lugar]
-if (!cfg) { console.error('Uso: node herramientas/realce.mjs <' + Object.keys(LUGARES).join('|') + '>'); process.exit(1) }
+const comunes = lugar === 'comunes'
+const cfg = comunes ? { materiales: {} } : LUGARES[lugar]
+if (!cfg) { console.error('Uso: node herramientas/realce.mjs <comunes|' + Object.keys(LUGARES).join('|') + '>'); process.exit(1) }
 fs.mkdirSync(SALIDA, { recursive: true })
 
 // --- imágenes como matrices ---------------------------------------------------
@@ -85,9 +104,9 @@ function pendientes (alto, w, h, k) {
 const deFoto = (nombre, que, lado) => leer(path.join(PH, 'texturas', nombre, `${nombre}_${que}_1k.jpg`), lado, lado)
 
 // --- el modelo: sus imágenes, por el nombre del material --------------------------
-const glb = fs.readFileSync(`public/models/${cfg.modelo}.glb`)
-const largo = glb.readUInt32LE(12)
-const j = JSON.parse(glb.subarray(20, 20 + largo))
+const glb = comunes ? null : fs.readFileSync(`public/models/${cfg.modelo}.glb`)
+const largo = glb?.readUInt32LE(12)
+const j = glb && JSON.parse(glb.subarray(20, 20 + largo))
 function imagenDe (material) {
   const t = j.materials.find(m => m.name === material)?.pbrMetallicRoughness?.baseColorTexture
   if (!t) throw new Error('sin imagen: ' + material)
@@ -142,8 +161,8 @@ for (const [nombre, m] of Object.entries(cfg.materiales)) {
 }
 
 // --- el grano del suelo: dos fotos fundidas, sin su color (solo más claro o más oscuro) ---
-{
-  const L = 512; const [a, b] = cfg.arena
+async function grano (salida, [a, b], hondo, vivo) {
+  const L = 512
   const [ca, cb, na, nb] = await Promise.all([deFoto(a, 'diff', L), deFoto(b, 'diff', L), deFoto(a, 'nor_gl', L), deFoto(b, 'nor_gl', L)])
   const plano = im => { const l = luz(im); const g = suave(suave(l, L, L, 40), L, L, 40); return Float32Array.from(l, (v, i) => v / g[i]) }
   const pa = plano(ca); const pb = plano(cb)
@@ -156,9 +175,9 @@ for (const [nombre, m] of Object.entries(cfg.materiales)) {
   // Las fotos de tierra son muy parejas: a la distancia del juego no se notaba nada.
   // Se les sube el contraste y el relieve hasta una medida fija, venga la foto que venga.
   const medir = a => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length)
-  const HONDO = 0.21 / medir(Float32Array.from({ length: L * L * 2 }, (_, i) => { const q = i >> 1; return ((i & 1 ? nb : na).d[q * 3] * 2 - 1) }))
-  const VIVO = 0.16 / medir(Float32Array.from({ length: L * L * 2 }, (_, i) => (i & 1 ? pb : pa)[i >> 1] - 1))
-  console.log('grano: relieve ×' + HONDO.toFixed(2), 'contraste ×' + VIVO.toFixed(2))
+  const HONDO = hondo / medir(Float32Array.from({ length: L * L * 2 }, (_, i) => { const q = i >> 1; return ((i & 1 ? nb : na).d[q * 3] * 2 - 1) }))
+  const VIVO = vivo / medir(Float32Array.from({ length: L * L * 2 }, (_, i) => (i & 1 ? pb : pa)[i >> 1] - 1))
+  console.log(path.basename(salida) + ': relieve ×' + HONDO.toFixed(2), 'contraste ×' + VIVO.toFixed(2))
   for (let i = 0; i < L * L; i++) {
     const k = Math.max(0, Math.min(1, (m[i] - lo) / (hi - lo)))
     const x = (na.d[i * 3] * 2 - 1) * (1 - k) + (nb.d[i * 3] * 2 - 1) * k
@@ -167,13 +186,15 @@ for (const [nombre, m] of Object.entries(cfg.materiales)) {
     o.d[i * 3] = lim(x); o.d[i * 3 + 1] = lim(y)
     o.d[i * 3 + 2] = Math.max(0, Math.min(1, (1 + (pa[i] * (1 - k) + pb[i] * k - 1) * VIVO) * 0.5))
   }
-  await guardar(o, `${SALIDA}/${lugar}-grano.webp`, 90)
-  console.log('grano del suelo', pesa(`${SALIDA}/${lugar}-grano.webp`))
+  await guardar(o, salida, 88)
+  console.log('  pesa', pesa(salida))
 }
+if (cfg.arena) await grano(`${SALIDA}/${lugar}-grano.webp`, cfg.arena, 0.21, 0.16)
+if (comunes) for (const [n, g] of Object.entries(GRANOS)) await grano(`${SALIDA}/grano-${n}.webp`, g.fotos, g.hondo, g.vivo)
 
 // --- el cielo: de 1024 a 128 de ancho, sin comprimir (solo sirve para reflejos) ---------
-if (cfg.cielo) {
-  const b = fs.readFileSync(`${PH}/cielos/${cfg.cielo}_1k.hdr`)
+function encogerCielo (nombre, salida) {
+  const b = fs.readFileSync(`${PH}/cielos/${nombre}_1k.hdr`)
   let p = 0; const linea = () => { const e = b.indexOf(10, p); const s = b.toString('latin1', p, e); p = e + 1; return s }
   while (linea() !== '');
   const [, H, , W] = linea().split(' ').map((v, i) => i % 2 ? +v : v)
@@ -193,7 +214,9 @@ if (cfg.cielo) {
       if (mx > 1e-32) { const e = Math.ceil(Math.log2(mx) + 1e-9); const f = 256 / 2 ** e; for (let c = 0; c < 3; c++) sal[i + c] = Math.min(255, t[c] * f); sal[i + 3] = e + 128 }
     }
   }
-  fs.writeFileSync(`${SALIDA}/${lugar}-cielo.hdr`, Buffer.concat([cab, sal]))
-  console.log('cielo', `${W}×${H} → ${w}×${h}`, pesa(`${SALIDA}/${lugar}-cielo.hdr`))
+  fs.writeFileSync(salida, Buffer.concat([cab, sal]))
+  console.log(path.basename(salida), `${W}×${H} → ${w}×${h}`, pesa(salida))
 }
+if (cfg.cielo) encogerCielo(cfg.cielo, `${SALIDA}/${lugar}-cielo.hdr`)
+if (comunes) for (const [n, c] of Object.entries(CIELOS)) encogerCielo(c, `${SALIDA}/cielo-${n}.hdr`)
 console.log('TOTAL', (total / 1048576).toFixed(2), 'MB')

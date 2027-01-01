@@ -10,6 +10,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { apagarEmision, brilla } from './systems/resplandor.js'
 import { crearRelieve } from './relieve.js'
 import { ESCENARIOS } from './escenarios.js'
+import { REALCES, conRealce } from './realces.js'
 import { medirSitio, sitioSinModelo, componer } from './systems/navegacion.js'
 
 export const laneX = i => (i - (FIELD.lanes - 1) / 2) * FIELD.laneWidth
@@ -2283,11 +2284,11 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
             // un momento solo para esto.
             const ciudad = g.userData.ciudad
             if (ciudad?.isObject3D) ciudad.visible = true
-            // El relieve, el brillo y las sombras de los mapas de prueba. El módulo
-            // solo se baja si el escenario lo pide: los demás siguen igual.
-            if (crudo.userData.realce) {
+            // El relieve, el grano, el brillo y las sombras (`realces.js`). En calidad
+            // baja no se monta: el móvil justo ni lo baja ni compila su sombreador.
+            if (REALCES[nombre] && conRealce() && renderer.shadowMap.enabled) {
               const { crearRealce } = await import('./systems/realce.js')
-              g.userData.realce = await crearRealce({ cfg: crudo.userData.realce, raiz: g, renderer, scene, sun, baseUrl: import.meta.env.BASE_URL, anisotropia: ANISO() })
+              g.userData.realce = await crearRealce({ cfg: REALCES[nombre], raiz: g, renderer, scene, sun, baseUrl: import.meta.env.BASE_URL, anisotropia: ANISO() })
               if (g === escenarioVisto) g.userData.realce.poner(true)
             }
             g.traverse(o => {
@@ -2896,6 +2897,8 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
     sun.shadow.camera.left = -hora.ancho
     sun.shadow.camera.right = hora.ancho
     sun.shadow.camera.updateProjectionMatrix()
+    // Volver a un mapa que ya estaba hecho: su realce, encima de la luz recién puesta.
+    escenarioVisto?.userData.realce?.poner(true)
 
     for (const [k, g] of bosques) g.visible = k === llave
     // `conHitos` lo traen los lugares de `ciudades.js`: se tragan el decorado
@@ -2970,7 +2973,7 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
       return true
     },
     // Si el modelo del sitio (y sus mapas de luz) ya han llegado.
-    // El realce de los mapas de prueba: lo que hay (o nulo), para encenderlo y
+    // El realce del mapa: lo que hay (o nulo), para encenderlo y
     // apagarlo en plena partida y comparar con el de siempre.
     realce: () => escenarioVisto?.userData.realce ?? null,
     escenarioListo: () => escenarioVisto?.userData.listo !== false,

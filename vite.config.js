@@ -119,7 +119,7 @@ export default defineConfig({
           // servía el guardado tres meses. Con `StaleWhileRevalidate` se sirve el
           // guardado al momento y de paso se pregunta si hay otro; si no ha
           // cambiado, GitHub Pages contesta «igual» y no se baja nada.
-          urlPattern: /\.(glb|webp)$/,
+          urlPattern: /\.(glb|webp|hdr)$/,
           handler: 'StaleWhileRevalidate',
           options: {
             cacheName: 'modelos-3d',
