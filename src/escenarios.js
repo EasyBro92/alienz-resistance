@@ -794,17 +794,19 @@ function anchorageSeward () {
   return g
 }
 
-// Seattle: la calle de Pike Place Market, una tarde de lluvia
-// (herramientas/blender/lugar_seattle.py, 10/10; elegido por mí). Al fondo, el
-// mercado con su galería encendida y el rótulo rojo con el reloj en el tejado;
-// los alienz suben del puerto y salen por la boca de la galería (`entrada` con
-// `abanico`, en la misión). Ladrillo mojado, toldos, neones y la base alien en
-// un ruedo de la acera.
+// Seattle: la esquina de Pike Place Market, una tarde de lluvia
+// (herramientas/blender/lugar_seattle.py; rehecha el 02/01/2027 con el plano de verdad).
+// Se mira por Pike Street abajo, con la Primera Avenida cruzando delante de la tropa. Al
+// fondo, el mercado: los puestos encendidos bajo la marquesina verde y, encima, las letras
+// rojas con el reloj a la derecha. Los alienz suben del puerto y salen por la boca de la
+// galería (`entrada` con `abanico`, en la misión); la base alien, en un ruedo de la acera.
 function seattlePike () {
   const g = new THREE.Group()
   g.name = 'lugar:seattlePike'
   Object.assign(g.userData, {
     modelo: 'lugar-seattle',
+    // Llueve (`lluvia` en world.js): es lo que cuenta el parte.
+    llueve: true,
     modeloCiudad: 'lugar-seattle-ciudad',
     luz: 'lugar-seattle',
     carriles: 5,

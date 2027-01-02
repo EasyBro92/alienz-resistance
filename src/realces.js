@@ -80,7 +80,7 @@ export const REALCES = {
   moscuPlaza: { sol: [-0.4, 0.34, 0.85], suelo: 'nieve', hora: 'nublado', curva: 'clara', corte: 0.49 },
   // Estados Unidos
   anchorageSeward: { sol: [-0.5, 0.27, 0.82], suelo: 'asfalto', hora: 'ocaso', curva: 'clara', corte: 0.45 },
-  seattlePike: { sol: [-0.3, 0.6, 0.74], suelo: 'piedra', hora: 'nublado', curva: 'clara', corte: 0.39 },
+  seattlePike: { sol: [-0.3, 0.6, 0.74], suelo: 'piedra', hora: 'nublado', curva: 'clara', corte: 0.39, charcos: 1.04 },
   nuevaYorkTimes: { sol: [-0.3, 0.75, 0.6], suelo: 'asfalto', hora: 'noche', curva: 'noche', corte: 0.39 },
   nuevaYorkPortaaviones: { sol: [-0.76, 0.33, 0.55], suelo: 'asfalto', hora: 'ocaso', curva: 'clara', corte: 0.48 },
   // México

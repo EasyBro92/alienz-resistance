@@ -169,3 +169,83 @@ def a_las_lineas (X, Z, lineas, hasta=12.0):
             v = ventana(min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1]))
             if v[0].start < v[0].stop and v[1].start < v[1].stop: d[v] = np.minimum(d[v], a_la_linea(X[v], Z[v], (a, b)))
     return d
+
+# ------------------------------------------------------------------------------
+# PIELES: todas las fachadas de un sitio en UNA imagen, cada vano en su celda y dibujado en
+# metros (nació en San Basilio; aquí, con el reparto automático, desde Seattle, 02/01/2027).
+#   PI = Pieles(1536, 1536, fondo); v, X, Y = PI.celda('arco', 4.6, 4.8)  → se pinta sobre v
+#   MAT = material('pieles', PI.guardar('pieles'))
+#   fachada('C', MAT, PI, a, b, [('bajo', 4.2), ('arco', 4.8)], 4.6, fuera)
+# ------------------------------------------------------------------------------
+class Pieles:
+    def __init__ (self, W, Hh, fondo=(0.5, 0.5, 0.5), k=72.0):
+        self.W, self.Hh, self.k, self.cel, self.ancho = W, Hh, k, {}, {}
+        self.a = np.zeros((Hh, W, 3), np.float32); self.a[:] = fondo
+        self.x = self.y = self.fila = 0
+    def celda (self, n, an, al, k=None, fondo=None):
+        """Un vano de `an` × `al` metros: devuelve (trozo de imagen, X centrada, Y desde abajo)."""
+        k = k or self.k; w, h = int(round(an * k)), int(round(al * k))
+        if self.x + w > self.W: self.x, self.y, self.fila = 0, self.y + self.fila + 2, 0
+        if self.y + h > self.Hh: raise SystemExit(f'Pieles: no cabe {n} ({self.y + h} de {self.Hh})')
+        x, y = self.x, self.y; self.x += w + 2; self.fila = max(self.fila, h)
+        self.cel[n] = ((x + 1) / self.W, 1 - (y + h - 1) / self.Hh, (x + w - 1) / self.W, 1 - (y + 1) / self.Hh); self.ancho[n] = an
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); v = self.a[y:y + h, x:x + w]
+        if fondo is not None: v[:] = fondo if not isinstance(fondo, np.ndarray) else np.tile(fondo, (h // fondo.shape[0] + 1, w // fondo.shape[1] + 1, 1))[:h, :w]
+        return v, (xx + 0.5) / w * an - an / 2, al - (yy + 0.5) / h * al
+    def uvs (self, n, f0=0.0, f1=1.0, h0=0.0, h1=1.0):
+        u0, v0, u1, v1 = self.cel[n]; U, W = (lambda f: u0 + (u1 - u0) * f), (lambda f: v0 + (v1 - v0) * f)
+        return [(U(f0), W(h0)), (U(f1), W(h0)), (U(f1), W(h1)), (U(f0), W(h1))]
+    def guardar (self, nombre, calidad=88):
+        return guardar(nombre, np.clip(self.a, 0, 1), calidad)
+def en_arco (X, Y, cx, y0, arr, m):
+    """Dentro de un vano de arco de medio punto: de y0 al arranque `arr`, de medio ancho m."""
+    return (np.abs(X - cx) < m) & (Y > y0) & ((Y < arr) | (np.hypot(X - cx, Y - arr) < m))
+def en_caja (X, Y, x0, x1, y0, y1): return (X > x0) & (X < x1) & (Y > y0) & (Y < y1)
+def de_frente (a, b, fuera):
+    """(a, b) puestos de izquierda a derecha para quien mira la fachada, o los letreros salen del revés."""
+    q = P(*b) - P(*a); return (a, b) if q.dot((-fuera).cross(V((0, 0, 1)))) > 0 else (b, a)
+def fachada (grupo, mat, pi, a, b, niveles, ancho, fuera, y0=0.0, salta=()):
+    """Un lienzo entre (x, z) a y b: por cada nivel (celda, alto) una fila de vanos enteros. Si la
+    celda es una lista, se van turnando. `salta`: vanos del primer nivel que no se ponen."""
+    a, b = de_frente(a, b, fuera); l = math.hypot(b[0] - a[0], b[1] - a[1]); n = max(1, round(l / ancho)); y = y0
+    for k, (cel, alto) in enumerate(niveles):
+        for i in range(n):
+            if k == 0 and i in salta: continue
+            p, q = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for t in (i / n, (i + 1) / n)]
+            cara(grupo, mat, [P(*p, y), P(*q, y), P(*q, y + alto), P(*p, y + alto)], uvs=pi.uvs(cel if isinstance(cel, str) else cel[i % len(cel)]), hacia=fuera)
+        y += alto
+    return y
+def lados_de (planta):
+    """Cada arista de una planta con su dirección hacia fuera."""
+    s = signo_de(planta)
+    for a, b in zip(planta, planta[1:] + planta[:1]):
+        if math.hypot(b[0] - a[0], b[1] - a[1]) > 0.05: yield a, b, (P((b[1] - a[1]) * s, -(b[0] - a[0]) * s) - P(0, 0)).normalized()
+# ------------------------------------------------------------------------------
+# LETRAS de verdad: un rótulo hecho con una letra del sistema, con su canto.
+# ------------------------------------------------------------------------------
+_fuentes = {}
+def rotulo (grupo, mat, cadena, m4, alto, ancho=None, grueso=0.1, canto=None, g_canto=None, letra='arialbd.ttf', fino=2):
+    """`cadena` centrada en el origen de m4 (x a la derecha, z hacia arriba, de cara a quien la lee, que
+    está en -y), con `alto` metros de mayúscula. `canto`: el material del grosor. Devuelve el ancho."""
+    if letra not in _fuentes: _fuentes[letra] = bpy.data.fonts.load('C:/Windows/Fonts/' + letra)
+    cu = bpy.data.curves.new('rotulo', 'FONT'); cu.body = cadena; cu.font = _fuentes[letra]; cu.size = 1.0; cu.resolution_u = fino
+    o = bpy.data.objects.new('rotulo', cu); bpy.context.collection.objects.link(o); bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    vs = [v.co.copy() for v in me.vertices]; x0, x1 = min(v.x for v in vs), max(v.x for v in vs); y0, y1 = min(v.y for v in vs), max(v.y for v in vs)
+    ky = alto / (y1 - y0); kx = ancho / (x1 - x0) if ancho else ky
+    q = lambda v, d: m4 @ V(((v.x - (x0 + x1) / 2) * kx, -d, (v.y - y0) * ky))
+    frente = m4.to_3x3() @ V((0, -1, 0)); borde = {}; vistas = set()
+    for p in me.polygons:
+        i = list(p.vertices); clave = frozenset((round(vs[k].x, 4), round(vs[k].y, 4)) for k in i)
+        if clave in vistas: continue
+        vistas.add(clave); pts = [q(vs[k], grueso) for k in i]
+        if len(pts) == 3 and (pts[1] - pts[0]).cross(pts[2] - pts[0]).length < 1e-7: continue
+        cara(grupo, mat, pts, hacia=frente)
+        for a, b in zip(i, i[1:] + i[:1]): borde.setdefault(frozenset((a, b)), []).append((a, b, p.center.copy()))
+    if canto:
+        for l in borde.values():
+            if len(l) != 1: continue
+            a, b, c = l[0]; m = (vs[a] + vs[b]) / 2 - c
+            cara(g_canto or grupo, canto, [q(vs[a], grueso), q(vs[b], grueso), q(vs[b], 0.0), q(vs[a], 0.0)], hacia=m4.to_3x3() @ V((m.x, 0, m.y)))
+    bpy.data.objects.remove(o); bpy.data.curves.remove(cu); bpy.data.meshes.remove(me)
+    return (x1 - x0) * kx

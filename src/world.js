@@ -2221,6 +2221,8 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
         g.add(n)
         g.userData.nevada = n
       }
+      // Lluvia (`llueve`: Seattle, 02/01/2027).
+      if (crudo.userData.llueve) g.add(lluvia())
       // Columnas de humo de lo que sigue ardiendo (Marsella, tras la guerra).
       if (crudo.userData.humos) {
         const h = humareda(crudo.userData.humos, crudo.userData.colorHumo)
@@ -2662,6 +2664,94 @@ float encajeR (vec2 p) { float a = abs(ruidoR(p) - 0.5), b = abs(ruidoR(p * 2.1 
     }
     humo.userData.animar(0)
     return humo
+  }
+
+  // --- la lluvia ---------------------------------------------------------------------
+  // Hilos de agua que caen algo ladeados y, en el suelo, las salpicaduras. Todo lo mueve
+  // el sombreador con el reloj común: dos llamadas y nada que calcular por fotograma.
+  function lluvia () {
+    const g = new THREE.Group()
+    g.name = 'lluvia'
+    const N = 1100
+    const pos = new Float32Array(N * 6)
+    const dato = new Float32Array(N * 6)   // punta (0 arriba, 1 abajo), velocidad y fase
+    for (let i = 0; i < N; i++) {
+      const x = (Math.random() * 2 - 1) * 30
+      const z = -96 + Math.random() * 132
+      const v = 15 + Math.random() * 7
+      const fase = Math.random() * 26
+      for (let p = 0; p < 2; p++) {
+        pos.set([x, 0, z], i * 6 + p * 3)
+        dato.set([p, v, fase], i * 6 + p * 3)
+      }
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    geo.setAttribute('dato', new THREE.BufferAttribute(dato, 3))
+    const hilos = new THREE.LineSegments(geo, new THREE.ShaderMaterial({
+      uniforms: { t: reloj },
+      vertexShader: `
+        attribute vec3 dato;
+        uniform float t;
+        varying float vA;
+        void main () {
+          float y = mod(dato.z - t * dato.y, 26.0) + dato.x * 0.85;
+          vec3 p = vec3(position.x - y * 0.09, y, position.z);
+          // De lejos, más tenues; al llegar al suelo se apagan.
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          vA = (0.42 - 0.24 * smoothstep(20.0, 110.0, -mv.z)) * mix(0.25, 1.0, dato.x) * smoothstep(0.0, 1.0, y);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        varying float vA;
+        void main () { gl_FragColor = vec4(0.84, 0.89, 0.95, vA); }`,
+      transparent: true,
+      depthWrite: false,
+      fog: false
+    }))
+    const M = 260
+    const sitio = new Float32Array(M * 3)
+    for (let i = 0; i < M; i++) sitio.set([Math.random(), Math.random(), Math.random()], i * 3)
+    const geoS = new THREE.BufferGeometry()
+    geoS.setAttribute('position', new THREE.BufferAttribute(sitio, 3))
+    const gotas = new THREE.Points(geoS, new THREE.ShaderMaterial({
+      uniforms: { t: reloj, alto: { value: 900 } },
+      vertexShader: `
+        uniform float t;
+        uniform float alto;
+        varying float vT;
+        void main () {
+          // Cada una vive medio segundo y renace en otro sitio.
+          float c = t * 2.0 + position.z * 7.0;
+          vT = fract(c);
+          float n = floor(c);
+          vec2 q = fract(position.xy + vec2(n * 0.618, n * 0.755));
+          vec4 mv = modelViewMatrix * vec4((q.x - 0.5) * 30.0, 0.04, -68.0 + q.y * 80.0, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = (0.14 + 0.5 * vT) * alto / -mv.z;
+        }`,
+      fragmentShader: `
+        varying float vT;
+        void main () {
+          // Un aro tumbado, que se abre y se va.
+          vec2 p = (gl_PointCoord - 0.5) * vec2(2.0, 4.2);
+          float d = length(p);
+          float a = smoothstep(0.28, 0.0, abs(d - 0.72)) * (1.0 - vT) * 0.55;
+          if (a < 0.02) discard;
+          gl_FragColor = vec4(0.86, 0.91, 0.96, a);
+        }`,
+      transparent: true,
+      depthWrite: false,
+      fog: false
+    }))
+    gotas.onBeforeRender = r_ => { gotas.material.uniforms.alto.value = r_.domElement.height }
+    for (const o of [hilos, gotas]) {
+      o.frustumCulled = false
+      o.renderOrder = 5
+      o.raycast = () => {}   // ni el avión ni el dedo tropiezan con la lluvia
+      g.add(o)
+    }
+    return g
   }
 
   // La nevada (19/10/2026, Vladivostok: Isidro eligió «invierno con nieve»).

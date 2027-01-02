@@ -2603,10 +2603,12 @@ const ANCHORAGE_PLANOS = [
 // Seattle (10/10): el rótulo del mercado de cerca, bajo la lluvia; la cámara
 // retrocede calle arriba, por debajo de los cables, subiendo a su sitio.
 const SEATTLE_PLANOS = [
-  { k: 0, pos: [2, 3.5, -36], mira: [0, 9, -71] },
-  { k: 0.3, pos: [1, 9, -4], mira: [0, 7, -71] },
-  { k: 0.56, pos: [2, 24, 46], mira: [0, 5, -66] },
-  { k: 0.76, pos: [4, 34, 74], mira: [0, 5, -60] },
+  // 02/01/2027, con el plano de verdad: la bahía con la noria y las Olímpicas por encima
+  // de los tejados; luego, calle abajo hasta el rótulo, y atrás subiendo a su sitio.
+  { k: 0, pos: [31, 31, 50], mira: [-78, 12, -240] },
+  { k: 0.3, pos: [22, 26, 34], mira: [-26, 11, -150] },
+  { k: 0.56, pos: [1, 11, -14], mira: [0, 8, -71] },
+  { k: 0.76, pos: [1, 22, 34], mira: [0, 5, -60] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
 ]
 // Monterrey (10/10): el Faro entero con el Cerro de la Silla detrás, a contraluz;
@@ -2733,7 +2735,7 @@ const LLEGADAS = {
   interlagos: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-interlagos-v1', niebla: { cerca: 800, lejos: 3200 }, lejos: 4400, planos: INTERLAGOS_PLANOS },
   novosibirsk: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-novosibirsk-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: NOVOSIBIRSK_PLANOS },
   anchorage: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-anchorage-v1', niebla: { cerca: 900, lejos: 3600 }, lejos: 4600, planos: ANCHORAGE_PLANOS },
-  seattle: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-seattle-v1', niebla: { cerca: 600, lejos: 2600 }, lejos: 4400, planos: SEATTLE_PLANOS },
+  seattle: { dura: 11, corto: { desde: 0.5, dura: 5.5 }, visto: 'alienz-vuelo-seattle-v1', niebla: { cerca: 500, lejos: 6500 }, lejos: 4400, planos: SEATTLE_PLANOS },
   monterrey: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-monterrey-v1', niebla: { cerca: 900, lejos: 3800 }, lejos: 4600, planos: MONTERREY_PLANOS },
   guadalajara: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-guadalajara-v1', niebla: { cerca: 700, lejos: 3000 }, lejos: 4400, planos: GUADALAJARA_PLANOS },
   cdmx: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-cdmx-v1', niebla: { cerca: 700, lejos: 3000 }, lejos: 4400, planos: CDMX_PLANOS },
