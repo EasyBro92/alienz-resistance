@@ -10,6 +10,7 @@
 #                                                'todoterreno', 'furgoneta'
 #   autobus(grupo, x, z, giro, y, …)             12 m
 #   escuter(grupo, x, z, giro, y, …)
+#   sencillo(grupo, x, z, giro, y, chapa)       70 caras, para los que no se ven de cerca
 #   `quemado=True`: sin lunas, con la chapa oxidada y hundida.
 #
 # En local, el morro mira a +Y (`b`), `a` es a lo ancho y `c` lo alto. NO GASTAN el azar
@@ -84,6 +85,10 @@ class _Pieza:
             cara(s.g, llanta, [aro(k - 0.5, 0.17, 0.8), aro(k + 0.5, 0.17, 0.8), aro(k + 0.17, 0.66, 0.95), aro(k - 0.17, 0.66, 0.95)], hacia=d)
         cara(s.g, llanta, [aro(2 * math.pi * i / 10 + 0.1, 0.2, 0.86) for i in range(10)], hacia=d)
 
+# Lo que jugando se ve a menos de veinte metros del eje merece las trescientas caras.
+de_cerca = lambda x, z: abs(x) < 20 and -75 < z < 24
+def tipo_de (x, z):
+    return ('utilitario', 'berlina', 'utilitario', 'todoterreno', 'furgoneta', 'berlina', 'utilitario')[int(abs(x * 7 + z * 3)) % 7]
 def _sin_giro (d):
     """`cara` gira lo que recibe si el mapa está dado la vuelta; lo nuestro ya viene girado por `en`."""
     return H._girado(d)
@@ -197,6 +202,23 @@ def auto (grupo, x, z, giro=0.0, y=0.0, tipo='utilitario', chapa=None, quemado=F
         cubo(e.g, chapa, e.m @ V((s * (W + 0.085), b0 - 0.27, ch(b0) + 0.09)), (0.17, 0.09, 0.12), giro)
     if taxi:
         cubo(e.g, taxi, e.m @ V((0, (b1 + b2) / 2, ct + 0.12)), (0.42, 0.18, 0.14), giro)
+
+def sencillo (grupo, x, z, giro=0.0, y=0.0, chapa=None):
+    e = _Pieza(grupo, en(x, z, y, giro)); q = lambda a, b, c: e.m @ V((a, b, c)); r3 = e.m.to_3x3()
+    chapa = chapa or pintura(int(abs(x * 7 + z * 3)))
+    L, W, h1, h2 = 2.1, 0.88, 0.82, 1.42
+    perfil = [(-L, 0.28), (-L, h1 * 0.94), (-L * 0.9, h1 + 0.06), (L * 0.5, h1 + 0.03), (L * 0.95, h1 * 0.84), (L, 0.5), (L * 0.96, 0.28)]
+    cab = [(-L * 0.82, h1 + 0.05), (-L * 0.58, h2), (L * 0.16, h2), (L * 0.48, h1 + 0.03)]
+    wa = lambda c: W if c < 1.0 else W * 0.82
+    for s in (-1, 1):
+        cara(grupo, chapa, [q(s * W, b, c) for b, c in perfil], hacia=_sin_giro(r3 @ V((s, 0, 0))))
+        cara(grupo, _l1(), [q(s * wa(c), b, c) for b, c in cab], hacia=_sin_giro(r3 @ V((s, 0, 0.3))))
+        for b in (-L * 0.6, L * 0.62):
+            torno(grupo, _g(), e.m @ M.Translation(V((s * (W - 0.12), b, 0.32))) @ M.Rotation(math.pi / 2, 4, 'Y'), [(0.32, -0.12), (0.32, 0.14)], lados=9)
+    for (b0, c0), (b1, c1) in zip(perfil, perfil[1:]):
+        cara(grupo, chapa, [q(-W, b0, c0), q(W, b0, c0), q(W, b1, c1), q(-W, b1, c1)], hacia=_sin_giro(r3 @ V((0, (1 if b0 > 0 else -1) * (2 if abs(b1 - b0) < 0.25 else 0.1), 1))))
+    for i, ((b0, c0), (b1, c1)) in enumerate(zip(cab, cab[1:])):
+        cara(grupo, chapa if i == 1 else _l1(), [q(-wa(c0), b0, c0), q(wa(c0), b0, c0), q(wa(c1), b1, c1), q(-wa(c1), b1, c1)], hacia=_sin_giro(r3 @ V((0, (-1, 0, 1)[i], 0.6))))
 
 def autobus (grupo, x, z, giro=0.0, y=0.0, chapa=None, franja=None, quemado=False, largo=12.0, vuelco=(0.0, 0.0)):
     e = _Pieza(grupo, en(x, z, y, giro, vuelco)); e.redonda = False

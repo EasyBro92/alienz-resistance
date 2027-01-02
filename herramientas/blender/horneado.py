@@ -31,6 +31,9 @@
 #
 #   -- --rapido   mapas de 512 con 10 muestras (un minuto), para ajustar
 #   -- --reusar   no hornea: reaplica curva, escala y color a lo ya calculado
+#   -- --solo EV  hornea solo esos grupos ('vert' o 'atlas') y el resto lo coge de lo ya
+#                 calculado: para cambiar unas piezas (los coches) sin volver a hornear el
+#                 mapa. Vale si los demás grupos salen igual: no gastar más azar que antes.
 
 import re
 import bpy, bmesh, os, sys, math, random, time, mathutils
@@ -39,6 +42,8 @@ import numpy as np
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 RAPIDO = '--rapido' in ARGS
 REUSAR = '--reusar' in ARGS
+SOLO = set(ARGS[ARGS.index('--solo') + 1].split(',')) if '--solo' in ARGS else set()
+_ya_hecho = lambda grupo: REUSAR or (bool(SOLO) and grupo not in SOLO)
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 PH = os.path.join(RAIZ, 'herramientas', 'paquetes', 'polyhaven')
 MODELOS = os.path.join(RAIZ, 'public', 'models')
@@ -628,8 +633,15 @@ def palmera (grupo, tronco, hojas, x, z, alto=7.0, y=0.0):
         cara(grupo, hoja, [cima - lado * 0.12, cima + lado * 0.12, p1 + lado * 0.55, p1 - lado * 0.55], hacia=ARRIBA)
         cara(grupo, hoja, [p1 - lado * 0.55, p1 + lado * 0.55, p2 + lado * 0.1, p2 - lado * 0.1], hacia=ARRIBA)
 
-def coche (grupo, chapas, luna, x, z, giro, y=0.0):
-    cubo(grupo, random.choice(chapas), P(x, z, y + 0.35), (1.8, 4.3, 0.75), giro)
+def coche (grupo, chapas, luna, x, z, giro, y=0.0, tipo=None, quemado=False):
+    """Un coche. De cerca (grupo 'EV'), los de `autos.py`; los del vuelo, dos cajas."""
+    chapa = random.choice(chapas)
+    if grupo == 'EV':
+        import autos                                          # aquí, que `autos` importa este módulo
+        if autos.de_cerca(x, z): autos.auto(grupo, x, z, giro, y, tipo or autos.tipo_de(x, z), chapa, quemado)
+        else: autos.sencillo(grupo, x, z, giro, y, chapa)
+        return
+    cubo(grupo, chapa, P(x, z, y + 0.35), (1.8, 4.3, 0.75), giro)
     cubo(grupo, luna, P(x, z, y + 0.98) + V((math.sin(giro) * 0.2, -math.cos(giro) * 0.2, 0)), (1.6, 2.2, 0.55), giro)
 
 def cupula (grupo, mat, radio, cx=0.0, cz=0.0, seg_a=32, seg_e=9):
@@ -1462,7 +1474,7 @@ def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuer
 
     crudo = os.path.join(TMP, f'{E.nombre}-crudo-{LADO_LUZ}')
     def hornear (o, nombre):
-        if REUSAR:
+        if _ya_hecho(nombre.split('-', 1)[1]):
             return np.load(f'{crudo}-{nombre}.npy')
         t = time.time()
         im = bpy.data.images.new(nombre, LADO_LUZ, LADO_LUZ, alpha=False, float_buffer=True)
@@ -1578,8 +1590,10 @@ def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuer
         atr = o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
         o.data.color_attributes.active_color = atr
         o.data.color_attributes.render_color_index = o.data.color_attributes.find('Col')
-        if REUSAR:
+        if _ya_hecho(grupo):
             col = np.load(f'{crudo}-vert-{grupo}.npy')
+            if len(col) != len(atr.data) * 4:
+                raise SystemExit(f'{grupo} ya no es como cuando se horneó: añadirlo a --solo')
         else:
             bpy.ops.object.select_all(action='DESELECT')
             o.select_set(True); bpy.context.view_layer.objects.active = o

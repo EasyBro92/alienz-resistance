@@ -127,8 +127,78 @@ def tex_hielo (n=512):
             a[fi, ci] *= 0.72
     return guardar('hielo-bahia', np.clip(a, 0, 1), 86)
 
-PISTA = material('pista', tex_pista(), rug=0.7)
-TABLERO = material('tablero', tex_tablero(), rug=0.75)
+def sin_azar (semilla, hace):
+    """Pinta sin gastar el azar del guion: lo que se sortea después sale igual."""
+    azar, azar_np = random.getstate(), H.E.rng.bit_generator.state
+    random.seed(semilla); H.E.rng = np.random.default_rng(semilla)
+    try:
+        return hace()
+    finally:
+        random.setstate(azar)
+        H.E.rng = np.random.default_rng(); H.E.rng.bit_generator.state = azar_np
+
+def calzada_nevada (alto, z0, z1):
+    """02/01/2027: la calzada era asfalto gris con seis rodadas negras a regla, de punta a
+    punta. Nieve pisada de verdad: costra con grano, rodadas que serpentean y a ratos
+    desaparecen, el asfalto mojado al fondo de cada una con su cordón de nieve sucia, el
+    dibujo de los neumáticos, hielo barrido por el viento y la raya asomando. En las dos
+    puntas las rodadas van rectas: así cada trozo casa con el siguiente."""
+    from pista import V
+    yy, xx = np.mgrid[0:alto, 0:PW].astype(np.float32)
+    X, Z = PX0 + (xx + 0.5) * (PX1 - PX0) / PW, z0 + (yy + 0.5) * (z1 - z0) / alto
+    suelta = np.clip(np.minimum(Z - z0, z1 - Z) / 6.0, 0, 1); suelta = suelta * suelta * (3 - 2 * suelta)
+    gris = lambda n, l: (lambda g: ((g - g.mean()) / (g.std() + 1e-4)))(foto(n, l).mean(axis=2))[..., None]
+    g = V.a_manchas(V.tejar(gris('snow_02', 128), alto, PW), V.tejar(gris('sand_01', 96), alto, PW), 18, 5)
+    nieve = np.array((0.80, 0.835, 0.885), np.float32) * (1 + 0.05 * np.clip(g, -2.5, 2.5))
+    nieve = nieve * (0.9 + 0.16 * V.vn_np(X / 3.1, Z / 4.3) * suelta + 0.08 * (1 - suelta))[..., None]
+    asf = V.tejar(foto('asphalt_02', 128, 0x77797f, 0.8), alto, PW) * (0.9 + 0.2 * V.vn_np(X / 1.7 + 8, Z / 2.3))[..., None]
+    sucia = np.array((0.60, 0.60, 0.605), np.float32) * (1 + 0.09 * np.clip(g, -2, 2))
+    a = nieve.copy()
+    def tapa (b, m, k=1.0):
+        m = np.clip(m * k, 0, 1)[..., None]; a[:] = a * (1 - m) + b * m
+    # Hielo donde el viento se ha llevado la nieve.
+    helado = np.clip((V.vn_np(X / 2.6 + 31, Z / 5.5) - 0.62) * 5, 0, 1) * suelta
+    tapa(np.array((0.56, 0.66, 0.76), np.float32) * (1 + 0.03 * g), helado, 0.55)
+    # Las rodadas: dos ruedas por coche, cada pareja con su deriva.
+    for k, (x, fuerza) in enumerate(((-2.45, 0.95), (0.0, 1.0), (2.45, 0.8), (-1.5, 0.4), (1.1, 0.45))):
+        va = x + 0.55 * (V.vn_np(Z / 15.0 + 13 * k, Z * 0 + 3.7 * k) - 0.5) * 2 * suelta
+        hay = np.clip((V.vn_np(Z / 6.5 + 7 * k, Z * 0 + k) - 0.26) * 3.2, 0, 1) * suelta + 0.75 * (1 - suelta)
+        for lado in (-0.74, 0.74):
+            d = np.abs(X - va - lado + 0.05 * (V.vn_np(X * 3, Z * 1.4 + lado) - 0.5))
+            tapa(sucia, np.clip((0.34 - d) / 0.12, 0, 1) * hay * fuerza, 0.8)
+            hondo = np.clip((0.15 - d + 0.07 * (V.vn_np(X * 2.2 + 5, Z * 0.9) - 0.5)) / 0.05, 0, 1) * np.clip(hay * 1.5 - 0.45, 0, 1)
+            tapa(asf, hondo * fuerza, 0.85)
+            taco = np.sign(np.sin((Z + d * 0.9) * 2 * np.pi / 0.24))                       # el dibujo del neumático
+            a[:] = a * (1 - 0.07 * (0.5 + 0.5 * taco) * np.clip((0.17 - d) / 0.03, 0, 1) * hay * fuerza)[..., None]
+            a[:] = a * (1 + 0.1 * np.clip(1 - np.abs(d - 0.36) / 0.06, 0, 1) * hay * fuerza)[..., None]     # el cordón
+    for x in (-1.25, 1.25):                                                                  # la raya, donde asoma
+        m = (np.abs(X - x) < 0.07) * (((Z - z0) % 6.0) < 3.0) * np.clip((V.vn_np(X * 2 + 3, Z * 1.1) - 0.45) * 4, 0, 1)
+        tapa(np.array((0.78, 0.68, 0.36), np.float32), m, 0.8)
+    a *= (1 - 0.1 * np.clip((np.abs(X) - 3.1) / 0.6, 0, 1) * (np.abs(X) < 4.2))[..., None]   # al pie de la barrera
+    return a, V
+
+def tex_pista_viva ():
+    a, V = calzada_nevada(PH_, PZ0, PZ1)
+    q = V.Huellas(a, PX0, PX1, PZ0, PZ1)
+    q.pisadas(16, -3.4, 3.4, (0.12, 0.2))
+    for x, z, r_ in ((1.8, -12.0, 1.5), (-2.6, -31.0, 1.7), (0.6, -50.0, 1.4), (-0.4, 6.0, 1.1)):
+        q.quemado(x, z, r_)
+    for _ in range(16):
+        q.tinta(random.uniform(-3.4, 3.4), random.uniform(PZ0 + 2, PZ1 - 2), random.uniform(0.12, 0.34), (0.16, 0.42, 0.2), 0.7)
+    q.motas(1500, [(0.95, 0.97, 1.0), (0.9, 0.94, 1.0), (0.42, 0.42, 0.44)], -3.7, 3.7)
+    q.rastro(9, -3.4, 3.4, (6.0, 20.0))
+    return guardar('pista', np.clip(a, 0, 1), 88)
+def tex_nieve_amontonada ():
+    """La de los montones: foto de nieve, con sus ondas."""
+    from pista import V
+    yy, xx = np.mgrid[0:512, 0:512].astype(np.float32) * (2 * np.pi / 512)
+    b = foto('snow_02', 512, 0xdfe5ee, 1.1)
+    b *= (1 + 0.035 * np.sin(3 * xx + 1.4 * np.sin(2 * yy)) + 0.03 * np.sin(5 * yy + 2 * np.sin(xx)))[..., None]
+    return guardar('nieve-monton', np.clip(b, 0, 1), 86)
+
+tex_pista(); tex_tablero()                                     # la pista de octubre: solo por el azar que gastaba
+PISTA = material('pista', sin_azar(2701, tex_pista_viva), rug=0.7)
+TABLERO = material('tablero', sin_azar(2702, lambda: guardar('tablero', np.clip(calzada_nevada(1024, 0.0, 40.0)[0], 0, 1), 86)), rug=0.75)
 HIELO = material('hielo-bahia', tex_hielo(), rug=0.6)
 NIEVE = material('nieve', guardar('nieve-vlad', np.clip(tex_nieve(128), 0, 1), 88), rug=1.0)
 HORMIGON = material('hormigon', de_polyhaven('concrete_floor_worn_001', 512, 0xd8d6d0, 0.5), rug=0.9)
@@ -168,7 +238,7 @@ print('TEXTURAS', round(time.time() - H.E.t0, 1), 's')
 config_suelo(-1500, 1500, -1500, 1500, (-160, 160), (-460, 200))
 rect('P', PISTA, PX0, PX1, PZ0, PZ1, 0.0, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
 for z0, z1 in [(z, min(z + 40.0, Z_NORTE)) for z in np.arange(PZ1, Z_NORTE, 40.0)] + [(max(z - 40.0, Z_SUR), z) for z in np.arange(PZ0, Z_SUR, -40.0)]:
-    rect('P', TABLERO, -ANCHO, ANCHO, float(z0), float(z1), 0.0, uvs=[(0, 0), (1, 0), (1, (z1 - z0) / 12.0), (0, (z1 - z0) / 12.0)])
+    rect('P', TABLERO, -ANCHO, ANCHO, float(z0), float(z1), 0.0, uvs=[(0, 0), (1, 0), (1, (z1 - z0) / 40.0), (0, (z1 - z0) / 40.0)])
 # Por debajo, el cajón del tablero: desde la cámara se le ve el canto, y desde el vuelo la panza.
 for z0 in np.arange(Z_SUR, Z_NORTE, 40.0):
     z1 = min(z0 + 40.0, Z_NORTE)
@@ -180,10 +250,32 @@ for s in (-1, 1):
         caja('P', HORMIGON, s * BARRERA - 0.31, s * BARRERA + 0.31, float(z0), float(z1), 0.0, 0.42, baldosa=4.0)
         caja('P', HORMIGON, s * BARRERA - 0.17, s * BARRERA + 0.17, float(z0), float(z1), 0.42, 0.82, techo=NIEVE, baldosa=4.0)
     # Los carriles de fuera, cerrados: la nieve amontonada contra la barrera.
-    # Lomos largos, bajos y redondos que se solapan: con bolas de 20 caras salían
-    # piedras blancas en vez de nieve amontonada.
+    # 02/01/2027: eran lomos sueltos que se solapaban y parecían una fila de pedruscos;
+    # ahora es UN cordón corrido (`monton`), como lo deja el quitanieves.
     for z in np.arange(-130.0, 40.0, 2.6):
-        elipsoide('EV', BLANCO, en(s * random.uniform(5.5, 6.4), float(z) + random.uniform(-0.6, 0.6), 0.0, random.uniform(-0.1, 0.1)), (random.uniform(0.9, 1.15), random.uniform(2.6, 3.6), random.uniform(0.3, 0.5)), sub=2)
+        [random.random() for _ in range(6)]                    # el azar que gastaban los lomos
+COCHES_Z = ((-5.9, -8.0, 0.1), (-5.8, -29.0, -0.08), (5.9, -18.0, 0.06), (6.0, -52.0, -0.12), (-5.9, -95.0, 0.1), (5.9, -120.0, 0.0), (5.8, 22.0, 0.08))
+def monton ():
+    from pista import V
+    nieve = material('nieve-monton', tex_nieve_amontonada(), rug=1.0)
+    def alto (s, u, z):
+        """u: 0 en la barrera, 1 en el pretil. Más alta hacia la barrera, a golpes de pala."""
+        x = s * (4.28 + 3.24 * u)
+        lomo = math.sin(math.pi * min(1.0, 0.16 + 0.95 * u)) ** 0.8
+        h = lomo * (0.5 + 0.55 * V.fbm(z / 5.5 + 40 * s, u * 1.3) + 0.2 * (V.vn(z / 1.3, u * 3 + 9 * s) - 0.5)) + 0.07 * V.vn(z * 1.6, x * 2)
+        for cx, cz, _ in COCHES_Z:                            # el coche está metido en ella: hueco en medio y amontonada alrededor
+            if cx * s > 0:
+                d = max(abs(x - cx) / 1.05, abs(z - cz) / 2.3)
+                h = h * (1 - 0.72 * max(0.0, min(1.0, (1.18 - d) / 0.3))) if d < 1.18 else h * (1 + 0.25 * max(0.0, 1.6 - d))
+        if s > 0 and abs(z + 78.0) < 5.6: h *= 0.35            # el autobús
+        return max(0.05, h)
+    zs = [float(z) for z in np.arange(-136.0, 44.0, 0.75)]; us = [0.0, 0.1, 0.24, 0.4, 0.56, 0.72, 0.88, 1.0]
+    for s in (-1, 1):
+        red = [[P(s * (4.28 + 3.24 * u), z, alto(s, u, z)) for u in us] for z in zs]
+        for f0, f1 in zip(red, red[1:]):
+            for k in range(len(us) - 1):
+                cara('EV', nieve, [f0[k], f0[k + 1], f1[k + 1], f1[k]], hacia=ARRIBA, baldosa=3.2).smooth = True
+sin_azar(2703, monton)
 # El pretil: montantes, dos largueros y las farolas, altas y cada mucho.
 for s in (-1, 1):
     x = s * 7.6
@@ -197,17 +289,16 @@ for s in (-1, 1):
         cubo('EV', BLANCO, P(s * 5.7, float(z), 8.25), (0.7, 0.3, 0.16))
 
 # Coches abandonados en los carriles de fuera, enterrados hasta las ruedas.
-for x, z, g in ((-5.9, -8.0, 0.1), (-5.8, -29.0, -0.08), (5.9, -18.0, 0.06), (6.0, -52.0, -0.12), (-5.9, -95.0, 0.1), (5.9, -120.0, 0.0), (5.8, 22.0, 0.08)):
-    coche('EV', CHAPAS, LUNA, x, z, g)
+for x, z, g in COCHES_Z:
+    coche('EV', CHAPAS, LUNA, x, z, g, tipo='utilitario')
     # La nieve encima: una manta redonda sobre el techo y el capó, y amontonada
     # contra las ruedas, que no se ven.
-    elipsoide('EV', BLANCO, en(x, z, 1.18, g), (0.9, 1.25, 0.24), sub=2)
-    elipsoide('EV', BLANCO, en(x, z - 1.4 * math.cos(g), 0.74, g), (0.95, 0.9, 0.14), sub=2)
-    elipsoide('EV', BLANCO, en(x, z, 0.0, g), (1.25, 2.6, 0.42), sub=2)
+    elipsoide('EV', BLANCO, en(x, z - 0.1, 1.42, g), (0.8, 1.15, 0.2), sub=2)
+    elipsoide('EV', BLANCO, en(x, z - 1.45 * math.cos(g), 0.84, g), (0.84, 0.6, 0.13), sub=2)
 # Un autobús del ayuntamiento cruzado al fondo de los carriles de fuera (no toca los de dentro).
-cubo('EV', CHAPAS[4], P(5.95, -78.0, 1.5), (2.5, 10.0, 2.8), 0.02)
-cubo('EV', LUNA, P(5.95, -78.0, 2.1), (2.55, 9.0, 0.9), 0.02)
-cubo('EV', BLANCO, P(5.95, -78.0, 2.95), (2.4, 9.6, 0.14), 0.02)
+import autos
+autos.autobus('EV', 5.95, -78.0, 0.02, chapa=CHAPAS[4], franja=CHAPAS[2], largo=10.0)
+elipsoide('EV', BLANCO, en(5.95, -78.0, 3.05, 0.02), (1.15, 4.7, 0.3), sub=2)
 
 # ==================================================================================
 # 3. LOS PILONOS EN UVE Y LOS TIRANTES
@@ -380,4 +471,4 @@ terminar(
     # punto de partida (la sombra azulada sobre la nieve es lo que la hace nieve),
     # con menos sol y algo más de cielo porque aquí está cubierto.
     sol_hacia=SOL, sol_color=(1.0, 0.9, 0.78), sol_fuerza=4.5, sol_ancho=6.0, cielo_fuerza=0.3, cielo_altura=10, cielo_giro=200,
-    escala=0.85, satura=0.85, no_alumbran=('CP',), suaves=('monte-lejos', 'nieve', 'nieve-lisa'), fundir=True)
+    escala=0.85, satura=0.85, no_alumbran=('CP',), suaves=('monte-lejos', 'nieve', 'nieve-lisa', 'nieve-monton'), fundir=True)

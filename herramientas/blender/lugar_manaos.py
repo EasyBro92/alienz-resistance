@@ -53,7 +53,7 @@ def tex_pista ():
     mx, mz = xx / KX, yy / KZ
     m = olas(mx, mz)
     grano = (0.86 + 0.24 * nube(PH_, PW, 300, 80))[..., None]
-    a = np.where(m[..., None], np.array((0.3, 0.3, 0.31), np.float32), np.array((0.72, 0.7, 0.64), np.float32)) * grano
+    a = np.where(m[..., None], np.array((0.42, 0.41, 0.405), np.float32), np.array((0.82, 0.795, 0.73), np.float32)) * grano
     a[((mx % 0.25) < 0.02) | ((mz % 0.25) < 0.02)] *= 0.86                # las teselas
     a *= (0.88 + 0.2 * nube(PH_, PW, 16, 4))[..., None]
     ch = nube(PH_, PW, 26, 7)
@@ -90,7 +90,7 @@ def tex_olas ():
     W, Hh = 256, 256
     yy, xx = np.mgrid[0:Hh, 0:W].astype(np.float32)
     m = olas(xx / W * (2 * math.pi / 0.8), yy / Hh * (2 * math.pi / 0.8))
-    a = np.where(m[..., None], np.array((0.3, 0.3, 0.31), np.float32), np.array((0.72, 0.7, 0.64), np.float32)) * (0.9 + 0.16 * nube(Hh, W, 20, 30))[..., None]
+    a = np.where(m[..., None], np.array((0.42, 0.41, 0.405), np.float32), np.array((0.82, 0.795, 0.73), np.float32)) * (0.9 + 0.16 * nube(Hh, W, 20, 30))[..., None]
     return guardar('olas-manaos', np.clip(a, 0, 1), 88)
 
 def tex_fachada ():

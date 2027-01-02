@@ -26,6 +26,7 @@ import numpy as np
 import bmesh
 from horneado import *
 import horneado as H
+import autos
 
 H.HOJA_POR_CARA = True
 H.BALDOSA_HOJA = 3.4
@@ -669,6 +670,9 @@ def coche_vivo (grupo, x, z, giro, y=0.0, chapa=None, luna=None, quemado=False, 
     q = lambda a, b, c: m4 @ V((a, b, c))
     r3 = m4.to_3x3()
     chapa = mt('v-quemado') if quemado else (chapa or TELA())
+    if grupo == 'EV' and autos.de_cerca(x, z):                # los que se ven jugando, con todo
+        autos.auto(grupo, x, z, giro, y, 'furgoneta' if furgon else autos.tipo_de(x, z), chapa, quemado, taxi, vuelco)
+        return
     luna = mt('v-hueco') if quemado else (luna or mt('v-hierro'))
     L, W, h1, h2 = (2.4, 0.95, 1.05, 2.05) if furgon else (2.1, 0.88, 0.78, 1.36)
     cab = [(-L * 0.72, h1), (-L * 0.56 if not furgon else -L * 0.95, h2), (L * 0.22 if not furgon else L * 0.5, h2), (L * 0.52 if not furgon else L * 0.72, h1)]

@@ -245,8 +245,8 @@ def danfo (x, z, giro=0.0, grupo='EV', quemado=False, vuelco=(0.0, 0.0), y=0.16)
         cubo('EP', BRASA, q(0, 0, 1.0), (1.2, 2.4, 0.05), giro)
         return
     for s in (-1, 1):
-        for c0, c1 in ((0.62, 0.7), (0.8, 0.88)):
-            cara(grupo, NEGRO, [q(s * 0.965, -2.38, c0), q(s * 0.965, 2.3, c0), q(s * 0.965, 2.3, c1), q(s * 0.965, -2.38, c1)], hacia=r3 @ V((s, 0, 0)))
+        for c0, c1 in ((0.78, 0.85), (0.91, 0.98)):
+            cara(grupo, NEGRO, [q(s * 0.975, -2.2, c0), q(s * 0.975, 2.1, c0), q(s * 0.975, 2.1, c1), q(s * 0.975, -2.2, c1)], hacia=r3 @ V((s, 0, 0)))
     for b in (-1.7, -0.9, -0.1, 0.6):
         if random.random() < 0.75:
             bloque(grupo, random.choice([TELA(), TABLA, TELA()]), m4 @ M.Translation(V((random.uniform(-0.25, 0.25), b, 2.08))) @ M.Rotation(random.uniform(-0.4, 0.4), 4, 'Z'), (random.uniform(0.6, 1.1), random.uniform(0.5, 0.85), random.uniform(0.25, 0.6)), mella=0.06)

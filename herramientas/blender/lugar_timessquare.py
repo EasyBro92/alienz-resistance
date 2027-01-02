@@ -317,14 +317,14 @@ for s in (-1, 1):
 # Taxis abandonados y un coche de policía con la sirena encendida, por las plazas y
 # en la calle de más allá de la boca (por donde no pasa nadie).
 def taxi (x, z, giro, quemado=False):
-    coche('EV', [QUEMADO if quemado else AMARILLO], LUNA, x, z, giro)
+    coche('EV', [QUEMADO if quemado else AMARILLO], LUNA, x, z, giro, tipo='berlina', quemado=quemado)
     if not quemado:
-        cubo('EP', VENTANA, P(x, z, 1.35), (0.5, 0.25, 0.18), giro)
+        cubo('EP', VENTANA, P(x, z, 1.5), (0.5, 0.22, 0.16), giro)
 for x, z, g in ((13.2, 4.0, 0.3), (-14.6, -20.0, -0.2), (-12.6, -52.0, 0.9), (16.0, -24.0, 1.4), (-4.0, -100.0, 0.6), (5.0, -112.0, -0.4), (0.5, -128.0, 1.2), (-13.0, -96.0, 0.1)):
     taxi(x, z, g, quemado=random.random() < 0.3)
-coche('EV', CHAPAS[:1], LUNA, 12.6, -90.0, 0.4)
-cubo('EP', SIRENA[0], P(12.6 - 0.25, -90.0, 1.38), (0.45, 0.3, 0.14), 0.4)
-cubo('EP', SIRENA[1], P(12.6 + 0.25, -90.0, 1.38), (0.45, 0.3, 0.14), 0.4)
+coche('EV', CHAPAS[:1], LUNA, 12.6, -90.0, 0.4, tipo='berlina')
+cubo('EP', SIRENA[0], P(12.6 - 0.25, -90.0, 1.5), (0.45, 0.3, 0.14), 0.4)
+cubo('EP', SIRENA[1], P(12.6 + 0.25, -90.0, 1.5), (0.45, 0.3, 0.14), 0.4)
 # La base alien en la plaza de la derecha: el plato de resina y su anillo.
 bx, bz = BASE
 for i in range(28):

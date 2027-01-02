@@ -70,9 +70,9 @@ H.LETRAS.update({'9': ['11111', '10001', '11111', '00001', '11111'], '2': ['1111
 BLANCO, AMARILLO_P, ROJO_P = (0.82, 0.82, 0.8), (0.86, 0.68, 0.1), (0.62, 0.1, 0.08)
 
 def antideslizante (alto, ancho):
-    """La piel de la cubierta: gris oscuro y áspera, a manchas grandes."""
+    """La piel de la cubierta: gris y áspera, a manchas grandes (02/01/2027: más clara, que la tropa y los alienz se perdían)."""
     tejar = lambda t: np.tile(t, (alto // t.shape[0] + 1, ancho // t.shape[1] + 1, 1))[:alto, :ancho].copy()
-    a = tejar(foto('asphalt_02', 256, 0x62656a, 0.6))
+    a = tejar(foto('asphalt_02', 256, 0x85888d, 0.75))
     return a * (0.88 + 0.24 * nube(alto, ancho, max(2, alto // 90), max(2, ancho // 90)))[..., None]
 
 class Lienzo:

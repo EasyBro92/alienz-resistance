@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from horneado import *
 import horneado as H
+import autos
 
 SOL = (0.62, 0.72, 0.5)                  # la tarde: del oeste, sobre el mar (a la derecha y algo a la espalda)
 iniciar('salonica', 2310, eje=(0.0, -60.0), encendidas=0.0, reflejo=(0.07, 0.11, 0.2))
@@ -523,6 +524,9 @@ def coche (x, z, chapa=None, techo=None, grupo='EV'):
     """Un utilitario a lo largo de z: carrocería, lunas, techo, ruedas, faros y pilotos."""
     chapa = chapa or random.choice(CHAPAS)
     largo, ancho = random.uniform(3.8, 4.4), 1.75
+    if autos.de_cerca(x, z):                                  # el morro mira a -z
+        autos.auto(grupo, x, z, 0.0, tipo='berlina' if techo else autos.tipo_de(x, z), chapa=chapa, taxi=OCRE if techo else None)
+        return
     z0, z1 = z - largo / 2, z + largo / 2
     caja(grupo, chapa, x - ancho / 2, x + ancho / 2, z0, z1, 0.3, 0.85, baldosa=4)
     caja(grupo, VIDRIO, x - ancho / 2 + 0.08, x + ancho / 2 - 0.08, z0 + largo * 0.3, z1 - largo * 0.22, 0.85, 1.3, baldosa=4)
@@ -537,6 +541,9 @@ def coche (x, z, chapa=None, techo=None, grupo='EV'):
         cubo(grupo, OCRE, P(x, z, 1.46), (0.5, 0.2, 0.14))
 
 def autobus (x, z):
+    if autos.de_cerca(x, z - 6.0):
+        autos.autobus('EV', x, z - 6.0, chapa=BUS_BLANCO, franja=BUS)
+        return
     caja('EV', BUS, x - 1.25, x + 1.25, z - 12.0, z, 0.35, 1.5, baldosa=4)
     caja('EV', BUS_BLANCO, x - 1.25, x + 1.25, z - 12.0, z, 1.5, 3.2, baldosa=4)
     caja('EV', VIDRIO, x - 1.27, x + 1.27, z - 11.6, z - 0.4, 1.7, 2.7, baldosa=4)
@@ -546,15 +553,8 @@ def autobus (x, z):
 
 def coche_quemado (x, z):
     """La guerra: lo que queda de un coche, en la llanta y con rescoldos dentro."""
-    caja('EV', CARBON, x - 0.88, x + 0.88, z - 2.0, z + 2.0, 0.16, 0.72, baldosa=4)
-    for zz in (z - 0.9, z + 1.1):
-        for s in (-1, 1):
-            barra('EV', OXIDO, P(x + s * 0.8, zz, 0.72), P(x + s * 0.72, zz + 0.1, 1.2), 0.08)
-    caja('EV', OXIDO, x - 0.74, x + 0.74, z - 0.95, z + 1.2, 1.2, 1.26, baldosa=4)
-    cubo('EP', BRASA, P(x, z + 0.1, 0.76), (1.3, 1.6, 0.05))
-    for zr in (z - 1.25, z + 1.25):
-        for s in (-1, 1):
-            cubo('EV', CARBON, P(x + s * 0.8, zr, 0.2), (0.24, 0.5, 0.4))
+    autos.auto('EV', x, z, 0.0, tipo='berlina', quemado=True)
+    cubo('EP', BRASA, P(x, z + 0.1, 0.99), (1.3, 1.6, 0.05))
 
 # Tramos de calzada que se quedan libres: la base alien y el coche quemado.
 LIBRE_CALLE = [(BOCA[0] - 2.0, BOCA[1] + 2.0), (-33.0, -23.0)]

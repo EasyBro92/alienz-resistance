@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from horneado import *
 import horneado as H
+import autos
 
 SOL = (-0.8, 0.3, 0.52)                  # del oeste y algo a la espalda, bajo: dora la fachada del Duomo
 iniciar('milan', 2709, eje=(0.0, -20.0), encendidas=0.1, reflejo=(0.16, 0.1, 0.06))
@@ -506,10 +507,8 @@ tranvia(-13.6, -9.0, math.radians(78), math.radians(5))
 def coche_quemado (x, z, giro):
     """Un coche calcinado: la caja, la cabina sin lunas, las llantas en el suelo y los rescoldos."""
     m4 = en(x, z, 0.0, giro)
-    cubo('EV', random.choice(CHAPAS), m4 @ V((0, 0, 0.55)), (1.8, 4.2, 0.7), giro)
-    cubo('EV', NEGRO, m4 @ V((0, 0.2, 1.15)), (1.6, 2.1, 0.5), giro)
-    for su, sv in ((-0.85, -1.3), (0.85, -1.3), (-0.85, 1.3), (0.85, 1.3)):
-        cubo('EV', OXIDO, m4 @ V((su, sv, 0.3)), (0.22, 0.6, 0.6), giro)
+    random.choice(CHAPAS)                                      # el azar de antes, para que lo demás no se mueva
+    autos.auto('EV', x, z, giro, tipo=autos.tipo_de(x, z), quemado=True)
     if random.random() < 0.6:
         cubo('EP', BRASA, m4 @ V((random.uniform(-0.5, 0.5), random.uniform(-1, 1), 0.95)), (0.5, 0.5, 0.2), giro)
 coche_quemado(12.4, 18.0, 0.4); coche_quemado(-12.6, 16.0, 1.9); coche_quemado(12.8, -18.0, 2.8); coche_quemado(-14.6, -26.0, 1.2)
