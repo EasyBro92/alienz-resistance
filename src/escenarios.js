@@ -405,7 +405,8 @@ function salonicaPaseo () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
+    lejos: 2600,
+    agua: { claro: 0xa9cfe2, filo: 0.07 },
     baseX: -12.8,
     baseZ: -44,
     // El coche que sigue ardiendo en la calzada.

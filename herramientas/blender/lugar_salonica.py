@@ -22,16 +22,21 @@
 #     entera, con el adarve y el torreón, en la llegada. Algo a la izquierda del
 #     eje: de verdad queda tierra adentro, con su explanada hasta el agua. La base
 #     alien va a un lado, plantada en la bocacalle de la izquierda.
-#   · Solo en el vuelo: la plaza de Aristóteles abierta al mar, la ciudad subiendo
-#     a la Ciudad Alta con sus murallas, la Rotonda, la torre de la OTE, el
-#     puerto, los Paraguas del paseo nuevo y el monte Jortiatis.
+#   · Solo en el vuelo: la ciudad. REHECHA el 02/01/2027 con su PLANO REAL
+#     (datos/salonica.mjs → salonica.json y salonica-plano.webp): cuatro mil casas,
+#     el paseo nuevo con sus jardines y el Teatro Real, la costa que se curva hasta
+#     Kalamariá, la Rotonda, la torre de la OTE, las murallas de la Ciudad Alta, los
+#     pinares y el Jortiatis. `alturas` da los metros del suelo en cualquier punto.
 
-import os, sys, math, random
+import os, sys, math, random, json, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from horneado import *
 import horneado as H
 import autos
+from vida import vn, vn_np, mt, mata, pasos, follaje_suelto, cipres_rico
+from plano_real import *
+AQUI = os.path.dirname(os.path.abspath(__file__)); DATOS = json.load(open(os.path.join(AQUI, 'datos', 'salonica.json'), encoding='utf8'))
 
 SOL = (0.62, 0.72, 0.5)                  # la tarde: del oeste, sobre el mar (a la derecha y algo a la espalda)
 iniciar('salonica', 2310, eje=(0.0, -60.0), encendidas=0.0, reflejo=(0.07, 0.11, 0.2))
@@ -47,23 +52,16 @@ KT = ESC / 0.36                          # los detalles (almenas, adarve…) se 
 BASE = (-12.8, -44.0)                    # la base alien, en la bocacalle
 BOCA = (-55.0, -33.0)                    # esa bocacalle: de z a z. Por ella tuerce la avenida tierra adentro…
 Z_FIN = BOCA[0]                          # …y de ahí en adelante, a la izquierda, ya es el jardín de la torre
-Z_PUERTO = 430.0
+Z_PUERTO = 520.0                         # hasta donde sigue el paseo a la espalda
 
 # ==================================================================================
 # 1. TEXTURAS Y MATERIALES
 # ==================================================================================
 def tex_mar ():
-    Hh = W = 256
-    yy, xx = np.mgrid[0:Hh, 0:W].astype(np.float32)
-    u, v = xx / W, yy / Hh
-    onda = np.zeros((Hh, W), np.float32)
-    for fx, fy, f in ((5, 2, 0.0), (9, 3, 1.3), (14, 5, 2.1)):
-        onda += np.sin(2 * np.pi * (u * fx + v * fy) + f + 0.9 * np.sin(2 * np.pi * (u * 2 + v * 4)))
-    b = np.clip(onda / 3, -1, 1)
-    # Va sin luz (grupo `plano`): el color es el que se ve. El golfo Termaico, azul algo verdoso.
-    a = np.stack([0.2 + 0.04 * b, 0.44 + 0.05 * b, 0.58 + 0.06 * b], axis=-1)
-    a += (np.clip(b - 0.74, 0, 1) * 1.5)[..., None] * np.array((0.6, 0.55, 0.4))
-    return guardar('mar-salonica', a, 88)
+    """El golfo Termaico, azul algo verdoso y de UN tono: con degradado o con blancos, repetido se ve a lunares."""
+    n = 256; a = lienzo(n, n, (0.13, 0.40, 0.55)) * (0.9 + 0.2 * nube(n, n, 5, 5))[..., None]
+    a *= (0.97 + 0.06 * E.rng.random((n, n)).astype(np.float32))[..., None]
+    return guardar('mar-salonica', np.clip(a, 0, 1), 86)
 
 # --- la pista: el paseo de Nikis, entero en una textura ---------------------------------------
 PX0, PX1, PZ0, PZ1 = BORD, MUELLE, -61.6, 12.4
@@ -309,9 +307,7 @@ PIEDRA_T = material('piedra-torre', de_polyhaven('old_stone_wall', 512, 0xcfc6b2
 SILLAR = material('sillar', de_polyhaven('sandstone_blocks_08', 512, 0xb9b1a0, 0.6), rug=0.9)
 CALZADA = material('calzada', tex_calzada(), rug=0.95)
 ACERA = material('acera', de_polyhaven('pavement_02', 512, 0xb4ada2, 0.6), rug=0.9)
-SOLAR = material('solar', de_polyhaven('pavement_02', 512, 0x9d978d, 0.6), rug=0.9)          # el suelo de la ciudad, entre manzanas
 CESPED = material('cesped', de_polyhaven('leafy_grass', 512, 0x6f8a48, 0.6), rug=1.0)
-LADERA = material('ladera', de_polyhaven('sparse_grass', 512, 0x8f8a66, 0.5), rug=1.0)
 MAR = material('mar', tex_mar(), rug=0.1)
 AZOTEA = material('azotea', tex_azotea((0.62, 0.6, 0.57)))
 TEJA = material('teja', de_polyhaven('ceramic_roof_01', 512, 0xb0603c, contraste=0.9), rug=0.9)
@@ -343,8 +339,8 @@ BUS_BLANCO = material('bus-blanco', color=(0.8, 0.8, 0.78), rug=0.4)
 PILOTO = material('piloto', color=(0.5, 0.02, 0.02), rug=0.4)
 FARO = material('faro', color=(0.85, 0.82, 0.7), rug=0.3)
 TOLDOS = [material(f'toldo-{i}', color=c, rug=0.9) for i, c in enumerate([(0.82, 0.8, 0.74), (0.75, 0.25, 0.04), (0.03, 0.2, 0.1), (0.05, 0.13, 0.36), (0.3, 0.03, 0.04), (0.8, 0.62, 0.2)])]
-HOJAS = [material(f'hojas-{i}', color=c, rug=1.0) for i, c in enumerate([(0.07, 0.14, 0.04), (0.09, 0.17, 0.05), (0.12, 0.2, 0.06)])]
-PINOS = [material(f'pino-{i}', color=c, rug=1.0) for i, c in enumerate([(0.04, 0.09, 0.035), (0.05, 0.1, 0.04)])]
+HOJAS = [material(f'hojas-{i}', color=c, rug=1.0) for i, c in enumerate([(0.10, 0.18, 0.05), (0.14, 0.23, 0.07), (0.18, 0.26, 0.09)])]
+PINOS = [material(f'pino-{i}', color=c, rug=1.0) for i, c in enumerate([(0.075, 0.13, 0.045), (0.10, 0.155, 0.055)])]
 CIPRES = material('cipres', color=(0.025, 0.05, 0.03), rug=1.0)
 TRONCO = material('tronco', color=(0.1, 0.07, 0.05))
 BARCAS = [material(f'barca-{i}', color=c, rug=0.6) for i, c in enumerate([(0.82, 0.82, 0.76), (0.03, 0.12, 0.4), (0.5, 0.05, 0.04), (0.02, 0.25, 0.22), (0.85, 0.62, 0.12)])]
@@ -355,17 +351,30 @@ VELA = material('vela', color=(0.75, 0.7, 0.58), rug=0.9)
 CABO = material('cabo', color=(0.3, 0.26, 0.2), rug=0.9)
 ACERO = material('acero', color=(0.6, 0.62, 0.65), rug=0.3)
 BRONCE = material('bronce', color=(0.05, 0.08, 0.07), rug=0.5)
-GRUA = material('grua', color=(0.75, 0.3, 0.02), rug=0.6)
-MONTE_L = material('monte-lejos', color=(0.2, 0.27, 0.26), rug=1.0)                         # el Jortiatis, azulado por la calima
 # Los bloques de Nikis: blancos, cremas y grises claros, todo balcones con toldo.
-PISOS = [material(f'f-nikis-{i}', tex_crema(f'nikis-{i}', c, balcon=0.95)) for i, c in enumerate(
-    [(0.93, 0.92, 0.88), (0.9, 0.86, 0.76), (0.86, 0.86, 0.84), (0.92, 0.88, 0.72), (0.84, 0.8, 0.74)])]
-FACHADAS = PISOS + [material(f'f-salonica-{i}', tex_postigos(f'salonica-{i}', b, p)) for i, (b, p) in enumerate(
-    [((0.9, 0.86, 0.78), (0.4, 0.34, 0.28)), ((0.88, 0.8, 0.66), (0.3, 0.4, 0.36))])]
+def tex_balcones (nombre, base, toldo):
+    """Cuatro pisos de una polikatikía: balcones corridos, puertas en sombra y toldos."""
+    n = 512; a = lienzo(n, n, base) * (0.9 + 0.2 * nube(n, n, 4, 4))[..., None]; rng = random.Random(nombre)
+    for f in range(4):
+        y = f * 128; a[y:y + 8] *= 1.08; a[y + 8:y + 92] *= 0.74                                # el techo del balcón y su sombra
+        for c in range(4):
+            x = c * 128; a[y + 26:y + 92, x + 20:x + 62] = np.array((0.26, 0.28, 0.30)) * rng.uniform(0.8, 1.4); a[y + 26:y + 92, x + 74:x + 112] = np.array(rng.choice(((0.44, 0.38, 0.30), (0.34, 0.40, 0.42), (0.55, 0.53, 0.49)))) * 0.9
+            a[y + 10:y + 92, x:x + 5] = np.array(base) * 0.84
+            if rng.random() < 0.42: a[y + 10:y + rng.randint(36, 60), x + 6:x + 124] = np.array(rng.choice(toldo)) * rng.uniform(0.85, 1.05)
+        a[y + 88:y + 122] = np.array(base) * (1.05 if f % 2 else 0.97); a[y + 88:y + 91] *= 1.1; a[y + 122:y + 128] *= 0.55
+    return guardar(nombre, np.clip(a, 0, 1), 84)
+TOLDO_B = [(0.74, 0.66, 0.48), (0.74, 0.70, 0.60), (0.40, 0.50, 0.43), (0.66, 0.47, 0.36), (0.44, 0.53, 0.62)]
+PISOS = [material(f'f-nikis-{i}', tex_balcones(f'nikis-{i}', c, TOLDO_B)) for i, c in enumerate(
+    [(0.90, 0.88, 0.83), (0.86, 0.80, 0.69), (0.82, 0.81, 0.78), (0.88, 0.83, 0.74), (0.78, 0.72, 0.64)])]
+AZOTEAS = [material(f'azotea-{i}', tex_azotea(c)) for i, c in enumerate([(0.74, 0.72, 0.67), (0.64, 0.60, 0.54), (0.80, 0.78, 0.74)])]
 CASAS = [material(f'f-alta-{i}', tex_postigos(f'alta-{i}', b, p)) for i, (b, p) in enumerate(
     [((0.9, 0.82, 0.62), (0.34, 0.26, 0.2)), ((0.85, 0.66, 0.55), (0.3, 0.36, 0.4)), ((0.93, 0.9, 0.84), (0.25, 0.36, 0.5)), ((0.8, 0.74, 0.6), (0.4, 0.2, 0.16))])]
 F_PLAZA = material('f-plaza', tex_crema('plaza', (0.92, 0.85, 0.68), balcon=0.3))
-F_TEATRO = material('f-teatro', tex_crema('teatro', (0.93, 0.92, 0.9), balcon=0.0))
+def tex_teatro ():
+    """Doce metros de fachada de teatro: placas de mármol, pilastras cada cuatro y el vestíbulo de vidrio abajo."""
+    n = 384; yy, xx = np.mgrid[0:n, 0:n]; a = lienzo(n, n, (0.86, 0.83, 0.77)) * (0.92 + 0.14 * nube(n, n, 6, 6))[..., None]; a[(yy % 48 < 2) | (xx % 64 < 2)] *= 0.86
+    a[(yy > 236) & (yy < 368) & (xx % 128 > 22)] = (0.16, 0.20, 0.23); a[(yy > 236) & (yy < 368) & (xx % 128 > 22) & (xx % 53 < 3)] = (0.55, 0.54, 0.5); a[(xx % 128 < 22)] *= 1.07; a[(xx % 128 >= 22) & (xx % 128 < 26)] *= 0.72; return guardar('teatro', np.clip(a, 0, 1), 84)
+F_TEATRO = material('f-teatro', tex_teatro())
 CIELO = material('cielo', tex_cielo(
     [(0.0, (0.86, 0.9, 0.93)), (0.07, (0.76, 0.85, 0.95)), (0.25, (0.48, 0.7, 0.94)), (0.6, (0.26, 0.5, 0.88)), (1.0, (0.14, 0.36, 0.78))],
     (SOL[0], SOL[2]), 0.47, (0.3, 0.25, 0.15), ((1.0, 1.0, 1.0), (0.92, 0.94, 0.98)), cuanta_nube=0.16), emite=1.0)
@@ -374,7 +383,14 @@ print('TEXTURAS', round(time.time() - H.E.t0, 1), 's')
 # ==================================================================================
 # 2. EL PASEO, EL MUELLE Y EL MAR
 # ==================================================================================
-config_suelo(-1500, 1500, -1500, 1500, (-76, 62), (-200, 90))
+config_suelo(-720, 480, -900, 520, (-76, 62), (-200, 90))
+def tilo (grupo, x, z, y=0.0, tam=1.0, cerca=True):
+    """Un árbol de paseo con la copa en masas y puntas de rama que le rompen la bola."""
+    H._es_hoja(HOJAS, 0.5); alto = random.uniform(3.0, 4.0) * tam; barra(grupo, TRONCO, P(x, z, y - 0.3), P(x + random.uniform(-0.3, 0.3), z, y + alto), 0.38 * tam)
+    for k in range(4 if cerca else 2):
+        a = random.uniform(0, 6.28); d = (0.0 if k == 0 else random.uniform(1.0, 1.7)) * tam; q = (x + d * math.cos(a), z + d * math.sin(a), y + alto + random.uniform(0.9, 2.3) * tam, random.uniform(1.7, 2.4) * tam, random.uniform(1.4, 1.9) * tam)
+        follaje_suelto(grupo, random.choice(HOJAS), *q, fino=2, n=16, largo=0.55) if cerca else copa(grupo, random.choice(HOJAS), *q, sub=1, baila=0.2)
+def farola_lejos (x, z): barra('T', FUNDICION, P(x, z, 0.0), P(x, z, 6.5), 0.16); copa('T', BLANCO, x, z, 6.7, 0.3, 0.3, sub=1, baila=0.0)
 rect('P', PISTA, PX0, PX1, PZ0, PZ1, 0.0, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
 suelo('GN', LOSAS, BORD, MUELLE, PZ1, Z_PUERTO, 0.0, 2.4)                          # el paseo, a la espalda
 suelo('GN', LOSAS, BORD, MUELLE, -74.0, PZ0, 0.0, 2.4)                             # y hasta el jardín de la torre
@@ -386,10 +402,10 @@ def orilla (z):
     return MUELLE
 PANZA = [(orilla(z), z) for z in np.linspace(-68.0, -104.0, 21)]
 # El muro del muelle, hasta debajo del agua.
-for z0, z1, g in ((PZ1 + 22, -68.0, 'E'), (Z_PUERTO, PZ1 + 22, 'C'), (-104.0, -900.0, 'C')):
+for z0, z1, g in ((PZ1 + 22, -68.0, 'E'), (Z_PUERTO, PZ1 + 22, 'C'), (-104.0, -118.0, 'C')):
     cara(g, SILLAR, [P(MUELLE, z0, MAR_Y - 1.5), P(MUELLE, z1, MAR_Y - 1.5), P(MUELLE, z1, 0.0), P(MUELLE, z0, 0.0)], hacia=V((1, 0, 0)), baldosa=3.0)
 franja('E', SILLAR, PANZA, 0.0, PANZA, MAR_Y - 1.5, V((1, 0, 0)), u_baldosa=3.0, v0=1.0, v1=0.0, cerrada=False)
-rect('EP', MAR, MUELLE - 0.4, 3000.0, -3000.0, 3000.0, MAR_Y, baldosa=26.0)
+rect('EP', MAR, MUELLE - 0.4, 9000.0, -9000.0, 9000.0, MAR_Y, baldosa=26.0)
 
 # --- lo que hay en el canto: norays, farolas, salvavidas ---------------------------------------
 def noray (x, z):
@@ -503,7 +519,8 @@ goleta('EV', 11.5, -49.5)
 suelo('GN', CALZADA, CALLE1, CALLE0, Z_FIN, Z_PUERTO, 0.0, carriles=(CALLE1, 3.6, 'z'))
 suelo('GN', ACERA, FX, CALLE1, BOCA[1], Z_PUERTO, 0.0, 3.0)
 suelo('GN', CALZADA, FX, CALLE1, BOCA[0], BOCA[1], 0.0, carriles=(BOCA[0], 4.5, 'x'))    # la boca de la calle
-suelo('GN', CALZADA, -330.0, FX, BOCA[0] + 3.0, BOCA[1] - 3.0, 0.06, carriles=(BOCA[0] + 3.0, 4.0, 'x'))   # sobre el suelo de la ciudad
+suelo('GN', CALZADA, -70.0, FX, BOCA[0] + 3.0, BOCA[1] - 3.0, 0.0, carriles=(BOCA[0] + 3.0, 4.0, 'x'))
+for z0, z1 in ((BOCA[0], BOCA[0] + 3.0), (BOCA[1] - 3.0, BOCA[1])): suelo('GN', ACERA, -70.0, FX, z0, z1, 0.0, 3.0)
 # El bordillo de la acera de los cafés.
 viga('E', GRANITO, CALLE1 - 0.3, CALLE1, BOCA[1], 60.0, 0.0, 0.14, u_m=1.6)
 # La base alien cayó en el cruce: un disco de resina negra con su borde encendido.
@@ -612,7 +629,7 @@ while z > Z_FIN + 2:
 for z in np.arange(18.0, Z_FIN, -14.0):                                           # los árboles de la acera
     if BOCA[0] - 3 < z < BOCA[1] + 3:
         continue
-    platano('EV', TRONCO, HOJAS, CALLE1 - 0.9, z, random.uniform(0.95, 1.2))
+    tilo('EV', CALLE1 - 0.9, z, 0.0, random.uniform(0.95, 1.2))
 
 # --- los bloques de pisos de Nikis --------------------------------------------------------------
 def edificio (grupo, x0, x1, z0, z1, plantas, fach, toldo=True, tiendas=TIENDAS):
@@ -686,6 +703,14 @@ cara('GN', ADOQUIN, [P(x, z, 0.06) for x, z in plazuela], hacia=ARRIBA, baldosa=
 # gana la última capa, pero el orden es el de los MATERIALES, no el de las
 # llamadas. Con el material de las losas del paseo (creado antes que el césped),
 # el césped de debajo se horneaba después y el camino salía negro.
+# La avenida no muere en la bocacalle: rodea la torre tierra adentro, como la de verdad (Basilio Jorge).
+CALZADA_J = material('calzada-jardin', imagen_de(CALZADA), rug=0.95)
+AVENIDA = [(-12.8, -55.0), (-15.5, -59.0), (-20.5, -64.0), (-27.0, -70.5), (-32.5, -78.0), (-35.0, -87.0), (-34.4, -98.0), (-31.6, -110.0), (-28.6, -124.0), (-26.0, -140.0)]
+v_ = 0.0
+for k, ((ax, az), (bx, bz)) in enumerate(zip(AVENIDA, AVENIDA[1:])):
+    n_ = lambda i: (lambda a, b: (-(b[1] - a[1]) / math.hypot(b[0] - a[0], b[1] - a[1]), (b[0] - a[0]) / math.hypot(b[0] - a[0], b[1] - a[1])))(AVENIDA[max(0, i - 1)], AVENIDA[min(len(AVENIDA) - 1, i + 1)])
+    (nx, nz), (mx, mz) = n_(k), n_(k + 1); v2_ = v_ + math.hypot(bx - ax, bz - az) / 12
+    cara('GN', CALZADA_J, [P(ax - nx * 3.6, az - nz * 3.6, 0.05), P(ax + nx * 3.6, az + nz * 3.6, 0.05), P(bx + mx * 3.6, bz + mz * 3.6, 0.05), P(bx - mx * 3.6, bz - mz * 3.6, 0.05)], uvs=[(0, v_), (2, v_), (2, v2_), (0, v2_)], hacia=ARRIBA); v_ = v2_
 CAMINO = material('camino', imagen_de(LOSAS), rug=0.9)
 rect('GN', CAMINO, TX + R0 + 1.0, MUELLE, -140.0, TZ - R0 - 1.0, 0.06, 2.4)                             # el paseo sigue junto al mar
 rect('GN', CAMINO, -60.0, TX - R_PLAZA + 0.5, TZ - 2.2, TZ + 2.2, 0.06, 2.4)                    # y un camino hacia la ciudad
@@ -705,6 +730,7 @@ for i in range(6):                                                              
 
 def en_jardin (x, z):
     """Dónde cabe un árbol: fuera de la plazuela, de los caminos y de lo que se pisa."""
+    if min(math.hypot(x - a, z - b) for a, b in trocea(AVENIDA, 3.0)) < 6.5: return False
     # Del lado del mar, ninguno: desde el agua (el primer plano del vuelo) tapaban la torre.
     if math.hypot(x - TX, z - TZ) < R_PLAZA + 2.5 or (x > 3.0 and z > -99.0) or x > MUELLE - 2.0:
         return False
@@ -724,205 +750,176 @@ while arboles < 140:
     elif random.random() < 0.25:
         cipres('EV', CIPRES, x, z, random.uniform(0.75, 0.95))
     else:
-        platano('EV', TRONCO, HOJAS, x, z, random.uniform(0.95, 1.3))
+        tilo('EV', x, z, 0.0, random.uniform(0.95, 1.3))
     arboles += 1
 
 # ==================================================================================
-# 5. LO QUE SOLO SE VE EN EL VUELO
+# 5. LO QUE SOLO SE VE EN EL VUELO: la ciudad, con su plano de verdad
 # ==================================================================================
-# --- el paseo nuevo, al otro lado de la torre: los jardines, Alejandro y los Paraguas ------------
-suelo('G', LOSAS, -3.0, MUELLE, -1500.0, -140.0, 0.0, 2.4)
-suelo('G', CESPED, -70.0, -3.0, -1500.0, -140.0, 0.0, 6.0)
-for _ in range(170):
-    x, z = random.uniform(-66.0, -6.0), random.uniform(-700.0, -142.0)
-    if -62.0 < x < -20.0 and -196.0 < z < -148.0:                                   # el teatro
-        continue
-    if random.random() < 0.6:
-        platano('T', TRONCO, HOJAS, x, z, random.uniform(1.0, 1.4))
-    else:
-        pino('T', TRONCO, PINOS, x, z, random.uniform(1.0, 1.4))
-# El Teatro Real: el bloque blanco con su pórtico de pilares, mirando al mar.
-caja('C', F_TEATRO, -60.0, -24.0, -194.0, -150.0, 0.0, 17.0, techo=AZOTEA)
-for z in np.linspace(-190.0, -154.0, 10):
-    barra('T', BLANCO, P(-21.5, z, 0.0), P(-21.5, z, 13.0), 0.9)
-caja('C', F_TEATRO, -25.0, -20.5, -194.0, -150.0, 13.0, 15.0, techo=AZOTEA, baldosa=6)
-# Alejandro Magno a caballo, en su pedestal, con las sarisas y los escudos detrás.
-AX, AZ = -8.0, -228.0
-caja('C', HORMIGON, AX - 3.0, AX + 3.0, AZ - 4.5, AZ + 4.5, 0.0, 4.2, baldosa=3)
-cubo('T', BRONCE, P(AX, AZ, 6.0), (1.5, 4.6, 1.9))                                 # el caballo
+CAMARAS = [(104, -107, -6, -86), (150, -30, -30, 6), (66, 104, 0, -44), (-2, 43, 0, -40)]
+seve = lambda x, z, m=34.0: any((lambda u, v: (u[0] * v[0] + u[1] * v[1]) > math.cos(math.radians(m)) * math.hypot(*u) * math.hypot(*v))((x - a, z - b), (c - a, d - b)) for a, b, c, d in CAMARAS)
+liso = lambda v, a, b: (lambda q: q * q * (3 - 2 * q))(np.clip((v - a) / (b - a), 0, 1))
+# --- la costa: el canto del juego, la punta del paseo nuevo y, de ahí, la de verdad hasta Kalamariá
+c_ = [tuple(q) for q in DATOS['costa'][0]]; cerca_de = lambda x, z: min(range(len(c_)), key=lambda i: math.hypot(c_[i][0] - x, c_[i][1] - z)); i0, i1 = cerca_de(128, -640), cerca_de(4900, -2600)
+tramo = c_[i0:i1 + 1] if i0 < i1 else c_[i1:i0 + 1][::-1]; BAHIA = [(124.0, -640.0)]
+for x, z in tramo:
+    if x > BAHIA[-1][0] + 28 and z < BAHIA[-1][1] + 60: BAHIA.append((x, min(z, BAHIA[-1][1] - 1)))
+COSTA = [(MUELLE, 1900.0), (MUELLE, -118.0), (117.0, -176.0), (117.0, -480.0)] + BAHIA
+xo_, zo_ = [q[0] for q in COSTA[::-1]], [q[1] for q in COSTA[::-1]]; xb_, zb_ = [q[0] for q in BAHIA], [q[1] for q in BAHIA]
+def orilla_x (z): return np.interp(z, zo_, xo_)
+def orilla_z (x): return np.interp(x, xb_, zb_)
+# --- el relieve: el llano junto al mar, la cuesta a la Ciudad Alta y los montes. Los de más de tres
+# kilómetros y pico se acercan y se encogen lo mismo: se ven igual.
+CIMAS = [(x * k, z * k, h * k, k * max(1000.0, 3.3 * h)) for x, z, h, k in ((x, z, h, max(0.40, min(1.0, 3300.0 / math.hypot(x, z)))) for x, z, h, _ in DATOS['cimas'] if h > 120 and math.hypot(x, z) < 24000 and (x < 0 or z < -3000))]
+def alturas (X, Z):
+    X, Z = np.asarray(X, float), np.asarray(Z, float); d = a_la_linea(X, Z, COSTA)
+    h = np.interp(d, [0, 110, 250, 500, 800, 1100, 1400, 1700, 2000, 2600, 4200], [0, 0, 1.2, 6, 15, 32, 58, 88, 112, 140, 165]) * (1 - 0.5 * liso(-Z, 250, 1300)) * (1 - 0.25 * liso(Z, 500, 1100)) + 7.0 * (vn_np(X / 130.0, Z / 130.0) - 0.5) * liso(d, 400, 900)
+    t_ = 1 - np.abs(2 * vn_np(X / 420.0, Z / 420.0) - 1); t2 = 1 - np.abs(2 * vn_np(X / 170.0, Z / 170.0) - 1)
+    for cx, cz, a, r in CIMAS: g = np.clip(1 - np.hypot(X - cx, Z - cz) / r, 0, 1); h = np.maximum(h, a * (g * g * (3 - 2 * g)) ** 0.8 * (0.80 + 0.2 * t_ + 0.08 * t2))
+    return h
+def alto_en (x, z): return float(alturas(np.array([float(x)]), np.array([float(z)]))[0])
+
+def plano_de (nombre, trozo):
+    """El plano pintado, con el grano que le falta a un dibujo."""
+    im = bpy.data.images.load(os.path.join(AQUI, 'datos', nombre)); im.colorspace_settings.name = 'Non-Color'; w, h = im.size
+    a = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(a); bpy.data.images.remove(im); a = a.reshape(h, w, 4)[::-1, :, :3].copy()
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); X, Z = trozo[0] + xx / w * trozo[2], trozo[1] + yy / h * trozo[3]
+    t = foto('sparse_grass', 256, None, 0.9); t = t / t.mean((0, 1)); px = (np.stack([Z, X]) / 90.0 * 256).astype(int) % 256; a *= 1 + (t[px[0], px[1]] - 1) * 0.35
+    return a * (0.86 + 0.28 * vn_np(X / 38.0, Z / 38.0) * 0.6 + 0.28 * vn_np(X / 9.0, Z / 9.0) * 0.4)[..., None]
+S_ = DATOS['plano']; PLANO_A = plano_de('salonica-plano.webp', S_)
+CIUDAD = material('plano-salonica', guardar('salonica-plano', np.clip(PLANO_A, 0, 1), 84), rug=1.0)
+uv_ciu = lambda x, z: (min(0.9995, max(0.0005, (x - S_[0]) / S_[2])), min(0.9995, max(0.0005, 1 - (z - S_[1]) / S_[3])))
+def tex_ciudad_lejos ():
+    h, w, _ = PLANO_A.shape; f, c = int((-820 - S_[1]) / S_[3] * h), int((-760 - S_[0]) / S_[2] * w); t = PLANO_A[f:f + 384, c:c + 384]; m = np.minimum(np.arange(384), 383 - np.arange(384)) / 60.0; m = np.clip(np.minimum(m[:, None], m[None, :]), 0, 1)[..., None]
+    return guardar('ciudad-lejos', np.clip(t * m + np.roll(t, (192, 192), (0, 1)) * (1 - m), 0, 1), 82)
+def tex_sierra ():
+    n = 512; m = np.clip((nube(n, n, 9, 9) * 0.6 + nube(n, n, 34, 34) * 0.4 - 0.34) * 2.6, 0, 0.9)[..., None]; g = (0.78 + 0.44 * nube(n, n, 70, 70))[..., None]
+    return guardar('sierra', np.clip((np.array((0.50, 0.49, 0.36)) * (1 - m) + np.array((0.25, 0.33, 0.20)) * m) * g, 0, 1), 82)
+SIERRA, CIUDAD_L = material('sierra', tex_sierra(), rug=1.0), material('ciudad-lejos', tex_ciudad_lejos(), rug=1.0)
+
+def malla_de (grupo, xs, zs, vale, mat=None, uv=None, baldosa=None, baja=0.0):
+    """Una malla de suelo que acaba en la orilla: los vértices que caen al agua se llevan al canto."""
+    XX, ZZ = np.meshgrid(np.array(xs, float), np.array(zs, float)); PX = np.minimum(XX, orilla_x(ZZ)) if zs[0] > -1000 else XX; HH = alturas(PX, ZZ) - baja
+    for i in range(len(zs) - 1):
+        for j in range(len(xs) - 1):
+            if not vale((xs[j] + xs[j + 1]) / 2, (zs[i] + zs[i + 1]) / 2): continue
+            e = [(i + 1, j), (i + 1, j + 1), (i, j + 1), (i, j)]; pts = [P(float(PX[q]), float(ZZ[q]), float(HH[q])) for q in e]; m_ = mat or (SIERRA if max(HH[q] for q in e) > 128 or zs[i] < -4200 else CIUDAD_L)
+            for t in ((0, 1, 2), (0, 2, 3)):
+                q = [pts[k] for k in t]
+                if (q[1] - q[0]).cross(q[2] - q[0]).length > 0.05: cara(grupo, m_, q, uvs=[uv(p.x, -p.y) for p in q] if uv else None, hacia=ARRIBA, baldosa=baldosa or (480.0 if m_ is CIUDAD_L else 620.0))
+cerca_gn = lambda x, z: (-70 < x < MUELLE and -140 < z < -33) or (FX < x < MUELLE and z > -33)
+malla_de('G', pasos((-720, -70, 26), (-70, FX, 17), (FX, MUELLE, 14), (MUELLE, 46, 12.5), (46, 117, 14.2), (117, 480, 52)), pasos((-900, -480, 28), (-480, -176, 22), (-176, -140, 12), (-140, -118, 11), (-118, -55, 21), (-55, -33, 22), (-33, 62, 24), (62, 520, 28)), lambda x, z: not cerca_gn(x, z), CIUDAD, uv_ciu, baja=0.02)
+malla_de('T', pasos((-2500, -720, 46), (-720, 140, 48)), pasos((-2500, -900, 46), (-900, 520, 48), (520, 800, 46)), lambda x, z: not (x > -720 and -900 < z < 520) and seve(x, z, 38), CIUDAD, uv_ciu, baja=0.2)
+malla_de('T', pasos((-7000, -2500, 150), (-2500, 140, 120)), pasos((-7000, -2500, 150), (-2500, 800, 120), (800, 2600, 150)), lambda x, z: not (x > -2500 and -2500 < z < 800) and seve(x, z, 36))
+ra_ = [0, 60, 150, 280, 450, 700, 1000, 1400, 1900, 2500, 3200, 4000, 4900]; xs_ = pasos((140, 480, 57), (480, 4900, 130)); z0_ = np.minimum(orilla_z(np.array(xs_)), np.where(np.array(xs_) < 481, -900.0, 0.0)); XX = np.repeat(np.array(xs_)[None], len(ra_), 0); ZZ = z0_[None] - np.array(ra_)[:, None]; HH = alturas(XX, ZZ)
+for i in range(len(ra_) - 1):
+    for j in range(len(xs_) - 1):
+        e = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
+        if seve(XX[e[0]], ZZ[e[0]], 40): cara('T', SIERRA if max(HH[q] for q in e) > 128 else CIUDAD_L, [P(float(XX[q]), float(ZZ[q]), float(HH[q])) for q in e], hacia=ARRIBA, baldosa=480.0)
+canto = trocea([(MUELLE, -118.0), (117.0, -176.0), (117.0, -480.0)] + [q for q in BAHIA if q[0] < 1900], 60.0)
+franja('C', SILLAR, canto, 0.0, canto, MAR_Y - 1.5, V((1, 0, 0)), u_baldosa=3.0, v0=1.0, v1=0.0, cerrada=False)
+print('SUELO', round(time.time() - H.E.t0, 1), 's')
+
+# --- el paseo nuevo: los jardines, el Teatro Real, Alejandro y los Paraguas -----------------------
+def centro_de (p): return sum(q[0] for q in p) / len(p), sum(q[1] for q in p) / len(p)
+REAL = [tuple(q) for q in DATOS['sitios']['real'][0]][:-1]; NACIONAL = [tuple(q) for q in DATOS['sitios']['teatro'][0]][:-1]
+prisma('C', F_TEATRO, REAL, -1.0, 16.0, techo=AZOTEA); prisma('C', F_TEATRO, NACIONAL, -1.0, 13.0, techo=AZOTEA); x_, z_ = centro_de(REAL); caja('C', F_TEATRO, x_ - 14, x_ + 12, z_ - 9, z_ + 11, 15.0, 25.0, techo=AZOTEA)
+for z in np.linspace(-256.0, -224.0, 9): barra('T', BLANCO, P(75.5, z, 0.0), P(75.5, z, 12.0), 0.9)
+caja('C', F_TEATRO, 71.0, 76.5, -258.0, -222.0, 12.0, 14.0, techo=AZOTEA, baldosa=6)
+AX, AZ = 92.0, -380.0
+caja('C', HORMIGON, AX - 3.0, AX + 3.0, AZ - 4.5, AZ + 4.5, 0.0, 4.2, baldosa=3); cubo('T', BRONCE, P(AX, AZ, 6.0), (1.5, 4.6, 1.9))
 for dz in (-1.7, 1.6):
-    for s in (-1, 1):
-        barra('T', BRONCE, P(AX + s * 0.5, AZ + dz, 4.2), P(AX + s * 0.5, AZ + dz * 1.15, 5.4), 0.34)
-barra('T', BRONCE, P(AX, AZ - 2.0, 6.6), P(AX, AZ - 3.3, 8.3), 0.9)                 # el cuello y la cabeza
-cubo('T', BRONCE, P(AX, AZ + 0.2, 7.9), (1.1, 1.0, 2.2))                           # el jinete
-for k in range(8):
-    z = AZ + 14.0 + k * 2.6
-    barra('T', BRONCE, P(AX - 2.0, z, 0.0), P(AX + 0.6, z - 0.8, 11.0), 0.14)
-    torno('T', BRONCE, en(AX + 2.4, z, 1.0, 0.0, (0.0, math.pi / 2)), [(0.95, -0.06), (0.95, 0.06)], lados=10)
-# Los Paraguas de Zongolópulos: un bosque de varillas con sus paraguas de acero, sobre el agua.
-PX_, PZ_ = 5.0, -330.0
+    for s in (-1, 1): barra('T', BRONCE, P(AX + s * 0.5, AZ + dz, 4.2), P(AX + s * 0.5, AZ + dz * 1.15, 5.4), 0.34)
+barra('T', BRONCE, P(AX, AZ - 2.0, 6.6), P(AX, AZ - 3.3, 8.3), 0.9); cubo('T', BRONCE, P(AX, AZ + 0.2, 7.9), (1.1, 1.0, 2.2))
+for k in range(8): z = AZ + 14.0 + k * 2.6; barra('T', BRONCE, P(AX - 2.0, z, 0.0), P(AX + 0.6, z - 0.8, 11.0), 0.14); torno('T', BRONCE, en(AX + 2.4, z, 1.0, 0.0, (0.0, math.pi / 2)), [(0.95, -0.06), (0.95, 0.06)], lados=10)
+PZ_ = -860.0; PX_ = float(orilla_x(PZ_)) - 9.0                                                     # los Paraguas de Zongolópulos
 for k in range(22):
-    x, z = PX_ + random.uniform(-4.5, 4.5), PZ_ + random.uniform(-9, 9)
-    alto = random.uniform(7.0, 13.0)
-    cima = P(x + random.uniform(-0.8, 0.8), z + random.uniform(-0.8, 0.8), alto)
-    barra('T', ACERO, P(x, z, 0.0), cima, 0.1)
-    torno('T', ACERO, M.Translation(cima) @ mathutils.Euler((random.uniform(-0.4, 0.4), random.uniform(-0.4, 0.4), 0)).to_matrix().to_4x4(),
-          [(1.7, -0.5), (1.1, -0.1), (0.0, 0.2)], lados=8, tapas=(False, False))
-
-# --- el frente de Nikis hasta el puerto, con la plaza de Aristóteles abierta al mar -------------
-ARIS = (166.0, 226.0)                                                               # la plaza: de z a z
-z = 62.4
-while z < Z_PUERTO - 30:
-    largo = random.choice([24.0, 27.0, 30.0, 36.0])
-    z1 = z + largo
-    if z < ARIS[1] + 22.0 and z1 > ARIS[0] - 22.0:                                  # la plaza y sus dos edificios
-        z = ARIS[1] + 22.4
-        continue
-    edificio('T', FX - 18.0, FX, z, z1, random.choice([6, 7, 7, 8]), random.choice(PISOS))
-    n_ed += 1
-    z = z1 + 0.4
-# La plaza: losa clara hasta la ciudad, y a cada lado los edificios de soportales,
-# con la esquina curva hacia el mar (el Electra Palace y el Olympion).
-suelo('G', LOSAS, -330.0, FX, ARIS[0], ARIS[1], 0.0, 2.4)
-for lado, z_cara in ((-1, ARIS[0]), (1, ARIS[1])):
-    zf = z_cara + lado * 22.0                                                       # el fondo del edificio
-    for x0 in np.arange(-330.0, -50.0, 35.0):
-        x1 = x0 + 34.0
-        viga('C', ARCADA, x0, x1, min(z_cara, zf), max(z_cara, zf), 0.0, 6.0, u_m=12.0, tapas=False)
-        caja('C', F_PLAZA, x0, x1, min(z_cara, zf), max(z_cara, zf), 6.0, 24.0, techo=TEJA)
-    # la rotonda de la esquina, mirando al mar
-    cx, cz = FX - 16.0, z_cara + lado * 11.0
-    curva = [(cx + 16.0 * math.cos(a_), cz + 11.0 * math.sin(a_)) for a_ in np.linspace(-math.pi / 2, math.pi / 2, 11)]
-    planta = curva + [(cx - 14.0, cz + 11.0), (cx - 14.0, cz - 11.0)]
-    prisma('C', ARCADA, planta, 0.0, 6.0, baldosa=12.0)
-    prisma('C', F_PLAZA, planta, 6.0, 27.0, techo=TEJA)
-for x in np.arange(-330.0, FX - 30.0, 26.0):                                        # los parterres del centro
-    rect('G', CESPED, x, x + 14.0, ARIS[0] + 22.0, ARIS[1] - 22.0, 0.06, 6.0)
-    platano('T', TRONCO, HOJAS, x + 7.0, (ARIS[0] + ARIS[1]) / 2, 1.2)
-
-# --- el puerto, al noroeste: el muelle, los tinglados, las grúas y un transbordador ---------------
-suelo('G', SOLAR, MUELLE, 420.0, Z_PUERTO, 1500.0, 0.0, 6.0)
-cara('C', SILLAR, [P(MUELLE, Z_PUERTO, MAR_Y - 1.5), P(420.0, Z_PUERTO, MAR_Y - 1.5), P(420.0, Z_PUERTO, 0.0), P(MUELLE, Z_PUERTO, 0.0)], hacia=V((0, 1, 0)), baldosa=4)
-cara('C', SILLAR, [P(420.0, Z_PUERTO, MAR_Y - 1.5), P(420.0, 1500.0, MAR_Y - 1.5), P(420.0, 1500.0, 0.0), P(420.0, Z_PUERTO, 0.0)], hacia=V((1, 0, 0)), baldosa=4)
-for x in np.arange(40.0, 380.0, 62.0):
-    caja('T', LADRILLO, x, x + 50.0, Z_PUERTO + 40.0, Z_PUERTO + 66.0, 0.0, 11.0, baldosa=6)
-    tejado('T', TEJA, x, x + 50.0, Z_PUERTO + 40.0, Z_PUERTO + 66.0, 11.0, 4.0)
-for x in (110.0, 220.0, 330.0):
-    for dx in (-6, 6):
-        for dz in (-5, 5):
-            barra('T', GRUA, P(x + dx, Z_PUERTO + 12 + dz, 0), P(x + dx, Z_PUERTO + 12 + dz, 34), 0.9)
-    caja('T', GRUA, x - 7, x + 7, Z_PUERTO + 6, Z_PUERTO + 18, 34, 36.5, baldosa=4)
-    barra('T', GRUA, P(x, Z_PUERTO + 18, 37), P(x, Z_PUERTO - 34, 44), 1.1)
+    x, z = PX_ + random.uniform(-4.5, 4.5), PZ_ + random.uniform(-9, 9); cima = P(x + random.uniform(-0.8, 0.8), z + random.uniform(-0.8, 0.8), random.uniform(7.0, 13.0)); barra('T', ACERO, P(x, z, 0.0), cima, 0.1)
+    torno('T', ACERO, M.Translation(cima) @ mathutils.Euler((random.uniform(-0.4, 0.4), random.uniform(-0.4, 0.4), 0)).to_matrix().to_4x4(), [(1.7, -0.5), (1.1, -0.1), (0.0, 0.2)], lados=8, tapas=(False, False))
+for z in np.arange(-196.0, -620.0, -24.0): farola_lejos(float(orilla_x(z)) - 3.0, z)
 
 def mercante (x, z, largo, color):
     """Un barco de carga fondeado, a lo largo de z: casco, cubierta, contenedores y el puente a popa."""
-    caja('T', color, x - largo * 0.075, x + largo * 0.075, z - largo / 2, z + largo / 2, MAR_Y - 1, 5.0, techo=HORMIGON, baldosa=8)
-    caja('T', BLANCO, x - largo * 0.06, x + largo * 0.06, z + largo * 0.32, z + largo * 0.44, 5.0, 17.0, techo=BLANCO, baldosa=8)
-    for k in range(5):
-        caja('T', random.choice(CHAPAS + TOLDOS), x - largo * 0.06, x + largo * 0.06, z - largo * 0.42 + k * largo * 0.14, z - largo * 0.42 + (k + 0.9) * largo * 0.14, 5.0, random.choice([8.0, 10.5, 10.5]), baldosa=8)
-mercante(520.0, -260.0, 150.0, CASCO_NEGRO)
-mercante(820.0, 140.0, 170.0, CASCO_ROJO)
-mercante(360.0, 330.0, 120.0, material('casco-azul', color=(0.03, 0.08, 0.2), rug=0.6))
-caja('T', BLANCO, MUELLE + 6.0, MUELLE + 30.0, Z_PUERTO - 150.0, Z_PUERTO - 30.0, MAR_Y - 1, 9.0, techo=BLANCO, baldosa=8)   # el transbordador
-caja('T', BUS, MUELLE + 6.0, MUELLE + 30.0, Z_PUERTO - 150.0, Z_PUERTO - 30.0, MAR_Y - 1, 3.0, baldosa=8)
-caja('T', BLANCO, MUELLE + 10.0, MUELLE + 26.0, Z_PUERTO - 130.0, Z_PUERTO - 60.0, 9.0, 16.0, techo=BLANCO, baldosa=8)
-for _ in range(26):                                                                 # velas por el golfo
-    x, z = random.uniform(60.0, 700.0), random.uniform(-900.0, 380.0)
-    g = barca('T', x, z, random.uniform(0, 6.28), largo=random.uniform(7, 11))
-    barra('T', BLANCO, g(0.3, 0, MAR_Y + 0.5), g(0.3, 0, MAR_Y + 11.0), 0.14)
-    cara('T', BLANCO, [g(0.2, 0, MAR_Y + 1.6), g(-3.6, 0, MAR_Y + 1.6), g(0.2, 0, MAR_Y + 10.6)])
-    cara('T', BLANCO, [g(0.5, 0, MAR_Y + 1.4), g(3.4, 0, MAR_Y + 1.2), g(0.4, 0, MAR_Y + 9.6)])
+    caja('T', color, x - largo * 0.075, x + largo * 0.075, z - largo / 2, z + largo / 2, MAR_Y - 1, 5.0, techo=HORMIGON, baldosa=8); caja('T', BLANCO, x - largo * 0.06, x + largo * 0.06, z + largo * 0.32, z + largo * 0.44, 5.0, 17.0, techo=BLANCO, baldosa=8)
+    for k in range(5): caja('T', random.choice(CHAPAS + TOLDOS), x - largo * 0.06, x + largo * 0.06, z - largo * 0.42 + k * largo * 0.14, z - largo * 0.42 + (k + 0.9) * largo * 0.14, 5.0, random.choice([8.0, 10.5, 13.0]), baldosa=8)
+for x, z, l, c in ((620.0, -260.0, 150.0, CASCO_NEGRO), (980.0, 140.0, 170.0, CASCO_ROJO), (1500.0, -620.0, 160.0, CASCO_NEGRO)): m = marca(); mercante(x, z, l, c); marcar_movida(m, 'flota')
+for _ in range(30):                                                                 # velas por el golfo
+    x, z = random.uniform(150.0, 1100.0), random.uniform(-760.0, 380.0)
+    if z < float(orilla_z(x)) + 90: continue
+    m = marca(); g = barca('T', x, z, random.uniform(0, 6.28), largo=random.uniform(7, 11)); barra('T', BLANCO, g(0.3, 0, MAR_Y + 0.5), g(0.3, 0, MAR_Y + 11.0), 0.14)
+    cara('T', BLANCO, [g(0.2, 0, MAR_Y + 1.6), g(-3.6, 0, MAR_Y + 1.6), g(0.2, 0, MAR_Y + 10.6)]); cara('T', BLANCO, [g(0.5, 0, MAR_Y + 1.4), g(3.4, 0, MAR_Y + 1.2), g(0.4, 0, MAR_Y + 9.6)]); marcar_movida(m, 'flota')
 
-# --- la ciudad: la cuadrícula del centro y, ladera arriba, la Ciudad Alta ------------------------
-def loma (x, z):
-    """La ladera: llana hasta 300 m del mar y de ahí sube hasta la muralla."""
-    f = sm(-330.0, -1080.0, x)
-    return 150.0 * f * (1 - 0.25 * sm(500.0, 1300.0, abs(z - 100.0)))
-# El suelo de la ciudad, a trozos que no se pisan con lo ya puesto (dos suelos a la
-# misma altura parpadean): del jardín para acá, de la plaza para allá y el puerto.
-suelo('G', SOLAR, -330.0, FX, Z_FIN, ARIS[0], 0.0, 6.0)
-suelo('G', SOLAR, -330.0, FX, ARIS[1], 1500.0, 0.0, 6.0)
-suelo('G', SOLAR, -330.0, -70.0, -1500.0, Z_FIN, 0.0, 6.0)
-suelo('G', SOLAR, FX, MUELLE, Z_PUERTO, 1500.0, 0.0, 6.0)
-filas = []
-for i in range(34):
-    z = 1500.0 - i * (3000.0 / 33)
-    filas.append([P(x, z, loma(x, z)) for x in np.linspace(-1500.0, -330.0, 22)])
-malla('T', LADERA, filas, ARRIBA, u_rep=30, v_rep=80)
+# --- la ciudad, casa por casa: bloques de balcones en el centro y casas con tejado en la Ciudad Alta
+CAM3 = [P(a, b, 40) for a, b, *_ in CAMARAS]; n_ed = [0, 0]
+cen = [centro_de(c['p']) for c in DATOS['casas']]; YC = alturas(np.array([c[0] for c in cen]), np.array([c[1] for c in cen]))
+for c, (x, z), y in zip(DATOS['casas'], cen, YC):
+    p = [tuple(q) for q in c['p']]; dist = min(math.hypot(x - a, z - b) for a, b, *_ in CAMARAS)
+    if c['a'] < (0 if dist < 900 else 90 if dist < 1300 else 130 if dist < 1800 else 230) or (dist > 700 and not seve(x, z, 24.0)) or (x > -72 and -142 < z < -33): continue
+    alta = x < -1180 and z > -140; n = c['n'] or ((3 if c['a'] < 400 else 4) if c.get('r') or c['a'] > 1300 else random.choice((2, 2, 3, 3)) if alta or c['a'] < 90 else random.choice((6, 7, 7, 8, 8)) if x > -900 else random.choice((4, 5, 6, 6))); alto = min(c['h'] or 3.05 * n + 1.2, 40.0)
+    y0, y1 = float(y) - 4.0, float(y) + alto; mat = LADRILLO if c.get('r') else random.choice(CASAS if alta else PISOS); u0 = random.randrange(4) / 4; lado = 4 if mat is not LADRILLO else 2
+    for a, b, f in lados_de(p):
+        m = (P(*a, y1) + P(*b, y1)) / 2
+        if all((k - m).dot(f) <= 0 for k in CAM3): continue                                      # a esa cara no la mira nadie
+        l = math.hypot(b[0] - a[0], b[1] - a[1]); w = max(1, round(l / 3.3)) / lado; v1 = 1.0 if n > 3 else n / 4; v0 = v1 - (y1 - y0) / 12.4
+        cara('T', mat, [P(*a, y0 + 2.5), P(*b, y0 + 2.5), P(*b, y1), P(*a, y1)], uvs=[(u0, v0), (u0 + w, v0), (u0 + w, v1), (u0, v1)], hacia=f)
+    if (alta or c.get('r') or random.random() < 0.10) and len(p) < 9 and c['a'] < 900: cubierta('T', TEJA, p, y1, c['a'], alero=0.35, pend=0.42); n_ed[1] += 1; continue
+    t_ = [P(*q, y1) for q in p]; az_ = random.choice(AZOTEAS); n_ed[0] += 1
+    for tri in tessellate_polygon([t_]):
+        q = [t_[i] for i in tri]
+        if (q[1] - q[0]).cross(q[2] - q[0]).length > 0.05: cara('T', az_, q, hacia=ARRIBA, baldosa=9.0)
+    if dist < 1000 and c['a'] > 110:                                                              # el ático remetido y la caja de la escalera
+        s_ = random.uniform(2.0, 3.2); caja('T', az_, x - s_, x + s_, z - s_, z + s_, y1, y1 + 2.8, baldosa=9.0)
+for _ in range(240):                                                                  # los barrios de la costa de enfrente, que el plano no trae
+    x = random.uniform(1150.0, 2900.0); z = float(orilla_z(x)) - 40 - 900 * random.random() ** 1.5
+    w, d, y, al = random.uniform(7, 12), random.uniform(7, 12), alto_en(x, z), random.choice((13, 16, 19, 22)); caja('T', random.choice(PISOS), x - w, x + w, z - d, z + d, y - 4, y + al, techo=random.choice(AZOTEAS), baldosa=12.8)
+print('CIUDAD', n_ed, round(time.time() - H.E.t0, 1), 's')
 
-OTE = (-250.0, -250.0)                                                              # la torre de la OTE, en la Feria
-ROT = (-430.0, -150.0)                                                              # la Rotonda
-PASO_C = 44.0
-# La cuadrícula va paralela al mar, como la trazó Hébrard tras el incendio de 1917;
-# la columna más cercana queda a su calle de la primera línea (x = -41).
-for gx in np.arange(-1316.0, -83.0, PASO_C):
-    for gz in np.arange(-1250.0, 1250.0, PASO_C):
-        cx, cz = gx + PASO_C / 2 + random.uniform(-3, 3), gz + PASO_C / 2 + random.uniform(-3, 3)
-        if cx > -92.0 and cz < Z_FIN + 12:                                          # el jardín y el paseo nuevo
-            continue
-        if ARIS[0] - 44 < cz < ARIS[1] + 44 and cx > -372.0:                        # la plaza de Aristóteles
-            continue
-        if abs(cz - (BOCA[0] + BOCA[1]) / 2) < 30 and cx > -350.0:                  # la calle de la bocacalle
-            continue
-        if math.hypot(cx - OTE[0], cz - OTE[1]) < 95 or math.hypot(cx - ROT[0], cz - ROT[1]) < 46:
-            continue
-        if cx < -1060.0 and random.random() < 0.6:                                  # más allá de la muralla, monte
-            continue
-        if random.random() < 0.05:
-            continue
-        y = loma(cx, cz)
-        if cx > -700.0:                                                             # el centro: bloques de pisos
-            ax, az = random.choice((12.0, 13.5, 15.0, 16.5, 18.0)), random.choice((12.0, 13.5, 15.0, 16.5, 18.0))
-            alto = random.choice([16, 19, 19, 22, 25]) if cx > -420 else random.choice([13, 16, 16, 19])
-            caja('T', random.choice(FACHADAS), cx - ax, cx + ax, cz - az, cz + az, y - 4, y + alto, techo=AZOTEA)
-            n_ed += 1
-        else:                                                                       # la Ciudad Alta: casas bajas con tejado
-            for _ in range(3):
-                hx, hz = cx + random.uniform(-13, 13), cz + random.uniform(-13, 13)
-                w, d = random.uniform(5, 8), random.uniform(5, 8)
-                yy_ = loma(hx, hz)
-                alto = random.choice([6, 6, 9])
-                caja('T', random.choice(CASAS), hx - w, hx + w, hz - d, hz + d, yy_ - 4, yy_ + alto)
-                tejado('T', TEJA, hx - w - 0.4, hx + w + 0.4, hz - d - 0.4, hz + d + 0.4, yy_ + alto, 2.4)
-                n_ed += 1
-print('EDIFICIOS', n_ed)
+# --- lo que se reconoce desde arriba: la torre de la OTE, la Rotonda, el arco, Santa Sofía y las murallas
+ox, oz = centro_de(DATOS['sitios']['ote'][0]); oy = alto_en(ox, oz)
+torno('T', HORMIGON, en(ox, oz, oy), [(7.0, 0.0), (5.0, 12.0), (4.2, 46.0), (10.5, 50.0), (11.0, 56.0), (6.0, 58.0), (3.0, 62.0), (2.4, 70.0), (0.5, 76.0)], lados=16, tapas=(False, False))
+rx, rz = centro_de(DATOS['sitios']['rotonda'][0]); ry = alto_en(rx, rz)
+torno('T', LADRILLO, en(rx, rz, ry - 2), [(15.0, 0.0), (15.0, 18.0), (13.0, 19.0), (12.4, 26.0)], lados=22, u_rep=12, v_m=6.0, tapas=(False, False)); torno('T', TEJA, en(rx, rz, ry + 24), [(13.2, 0.0), (0.0, 5.0)], lados=22, u_rep=10, v_m=6.0, tapas=(False, False))
+torno('T', LADRILLO, en(rx - 20, rz + 8, ry - 2), [(1.9, 0.0), (1.5, 26.0), (2.2, 27.0), (1.2, 28.0), (1.2, 33.0), (0.0, 38.0)], lados=8, tapas=(False, False))
+ax_, az__ = centro_de(DATOS['sitios']['arco'][0]); ay = alto_en(ax_, az__)
+for dx in (-10.5, -3.6, 3.6, 10.5): caja('T', F_PLAZA, ax_ + dx - 2.2, ax_ + dx + 2.2, az__ - 2.8, az__ + 2.8, ay - 1, ay + 8.5)
+caja('T', LADRILLO, ax_ - 12.7, ax_ + 12.7, az__ - 2.8, az__ + 2.8, ay + 8.5, ay + 12.5, baldosa=6)
+p = [tuple(q) for q in DATOS['sitios']['sofia'][0]][:-1]; sx, sz = centro_de(p); sy = alto_en(sx, sz); prisma('T', LADRILLO, p, sy - 2, sy + 13.0, techo=TEJA, baldosa=6.0); torno('T', LADRILLO, en(sx, sz, sy + 13), [(7.5, 0.0), (7.5, 5.0)], lados=14, u_rep=8, v_m=6, tapas=(False, False)); torno('T', TEJA, en(sx, sz, sy + 18), [(8.0, 0.0), (6.0, 2.2), (0.0, 3.8)], lados=14, u_rep=6, v_m=6, tapas=(False, False))
+for m_ in DATOS['muros']:
+    l = trocea([tuple(q) for q in m_], 14.0)
+    if sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(l, l[1:])) < 14: continue
+    ys = alturas(np.array([q[0] for q in l]), np.array([q[1] for q in l]))
+    for k, ((a, b), ya, yb) in enumerate(zip(zip(l, l[1:]), ys, ys[1:])):
+        if not seve(*a): continue
+        lg = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0; nx, nz = (b[1] - a[1]) / lg * 1.2, -(b[0] - a[0]) / lg * 1.2
+        for s in (1, -1): cara('T', MURALLA, [P(a[0] + nx * s, a[1] + nz * s, ya - 3), P(b[0] + nx * s, b[1] + nz * s, yb - 3), P(b[0] + nx * s, b[1] + nz * s, yb + 8.5), P(a[0] + nx * s, a[1] + nz * s, ya + 8.5)], hacia=V((nx * s, -nz * s, 0)), baldosa=8)
+        cara('T', MURALLA, [P(a[0] + nx, a[1] + nz, ya + 8.5), P(b[0] + nx, b[1] + nz, yb + 8.5), P(b[0] - nx, b[1] - nz, yb + 8.5), P(a[0] - nx, a[1] - nz, ya + 8.5)], hacia=ARRIBA, baldosa=8)
+        if k % 4 == 0: caja('T', MURALLA, a[0] - 4.0, a[0] + 4.0, a[1] - 4.0, a[1] + 4.0, ya - 3, ya + 13.0, baldosa=8)
 
-# La torre de la OTE: el fuste de hormigón, el platillo del restaurante y la antena.
-torno('T', HORMIGON, en(OTE[0], OTE[1]), [(7.0, 0.0), (5.0, 12.0), (4.2, 46.0), (10.5, 50.0), (11.0, 56.0), (6.0, 58.0), (3.0, 62.0), (2.4, 70.0), (0.5, 76.0)], lados=14, tapas=(False, False))
-caja('T', BLANCO, OTE[0] - 70, OTE[0] + 70, OTE[1] - 60, OTE[1] - 20, 0.0, 12.0, techo=AZOTEA, baldosa=8)     # los pabellones de la Feria
-caja('T', BLANCO, OTE[0] - 70, OTE[0] - 20, OTE[1] + 10, OTE[1] + 70, 0.0, 14.0, techo=AZOTEA, baldosa=8)
-# La Rotonda de Galerio: el tambor de ladrillo con su tejado bajo, y el minarete que le quedó.
-ry = loma(*ROT)
-torno('T', LADRILLO, en(ROT[0], ROT[1], ry - 2), [(15.0, 0.0), (15.0, 22.0), (13.0, 23.0), (12.4, 27.0)], lados=20, u_rep=12, v_m=6.0, tapas=(False, False))
-torno('T', TEJA, en(ROT[0], ROT[1], ry + 25), [(13.2, 0.0), (0.0, 5.0)], lados=20, u_rep=10, v_m=6.0, tapas=(False, False))
-torno('T', LADRILLO, en(ROT[0] + 22, ROT[1] + 8, ry - 2), [(1.9, 0.0), (1.5, 26.0), (2.2, 27.0), (1.2, 28.0), (1.2, 33.0), (0.0, 38.0)], lados=8, tapas=(False, False))
-viga('T', F_PLAZA, ROT[0] + 60, ROT[0] + 66, ROT[1] + 40, ROT[1] + 52, loma(ROT[0] + 60, ROT[1] + 46) - 2, loma(ROT[0] + 60, ROT[1] + 46) + 12.5, u_m=6.0)   # el arco de Galerio
+# --- los árboles de las calles, los parques y los pinares de Seij Su --------------------------------
+sitios = [tuple(q) for q in DATOS['arboles']]; lejos_ = []
+for lista, dens, donde in ((DATOS['parques'], 95.0, sitios), (DATOS['arboleda'], 190.0, lejos_)):
+    for p in lista:
+        p = [tuple(q) for q in p]; x0, x1, z0, z1 = caja_de(p)
+        for _ in range(int(min(900, (x1 - x0) * (z1 - z0) / dens))):
+            x, z = random.uniform(x0, x1), random.uniform(z0, z1)
+            if dentro_de(p, x, z) and vn(x / 24.0, z / 24.0) > 0.34: donde.append((x, z))
+for _ in range(150): sitios.append((random.uniform(4.0, 84.0), random.uniform(-474.0, -270.0)))
+def libre (x, z): return seve(x, z, 24.0) and not cerca_gn(x, z) and x < float(orilla_x(z)) - 8 and not dentro_de(REAL, x, z) and not dentro_de(NACIONAL, x, z) and math.hypot(x - AX, z - AZ) > 14 and not (70 < x < 80 and -262 < z < -218)
+buenos = [q for q in sitios if libre(*q)]; random.shuffle(buenos); buenos = buenos[:1000]; monte = [q for q in lejos_ if seve(*q, 22.0)]; random.shuffle(monte); monte = monte[:450]
+YB = alturas(np.array([q[0] for q in buenos + monte]), np.array([q[1] for q in buenos + monte]))
+for k, ((x, z), y) in enumerate(zip(buenos + monte, YB)):
+    if k >= len(buenos): rr = random.uniform(4.0, 7.0); copa('T', random.choice(PINOS), x, z, float(y) + rr * 0.9, rr, rr * 0.9, sub=1, baila=0.2)
+    elif random.random() < 0.72: tilo('T', x, z, float(y), random.uniform(0.95, 1.4), cerca=math.hypot(x - 20, z + 100) < 230)
+    else: rr = random.uniform(2.4, 3.6); al = random.uniform(5.0, 8.0); barra('T', TRONCO, P(x, z, float(y) - 0.5), P(x + 0.4, z, float(y) + al), 0.4); copa('T', random.choice(PINOS), x, z, float(y) + al, rr, rr * 0.55, sub=1, baila=0.16); copa('T', random.choice(PINOS), x + 1.5, z + 0.8, float(y) + al - 0.7, rr * 0.7, rr * 0.4, sub=1, baila=0.16)
+print('ARBOLES', len(buenos), len(monte), round(time.time() - H.E.t0, 1), 's')
 
-# La muralla de la Ciudad Alta, por lo alto de la ladera, con sus torres, la del
-# Trigonio en la esquina y el Heptapirgio arriba.
-MX_ = -1065.0
-for z0 in np.arange(-380.0, 560.0, 47.0):
-    y0, y1 = loma(MX_, z0), loma(MX_, z0 + 47.0)
-    cara('T', MURALLA, [P(MX_, z0, y0 - 4), P(MX_, z0 + 47.0, y1 - 4), P(MX_, z0 + 47.0, y1 + 9), P(MX_, z0, y0 + 9)], hacia=V((1, 0, 0)), baldosa=8)
-    cara('T', MURALLA, [P(MX_ - 2.4, z0, y0 - 4), P(MX_ - 2.4, z0 + 47.0, y1 - 4), P(MX_ - 2.4, z0 + 47.0, y1 + 9), P(MX_ - 2.4, z0, y0 + 9)], hacia=V((-1, 0, 0)), baldosa=8)
-    cara('T', MURALLA, [P(MX_ - 2.4, z0, y0 + 9), P(MX_, z0, y0 + 9), P(MX_, z0 + 47.0, y1 + 9), P(MX_ - 2.4, z0 + 47.0, y1 + 9)], hacia=ARRIBA, baldosa=8)
-    caja('T', MURALLA, MX_ - 4.5, MX_ + 3.0, z0 - 3.5, z0 + 3.5, y0 - 4, y0 + 14.0, baldosa=8)                  # una torre cuadrada en cada quiebro
-torno('T', MURALLA, en(MX_, -392.0, loma(MX_, -392.0) - 4), [(12.0, 0.0), (11.0, 22.0), (12.0, 23.0), (12.0, 25.0)], lados=16, u_rep=9, v_m=8.0, tapas=(False, True))   # el Trigonio
-hy = loma(-1190.0, 60.0)
-prisma('T', MURALLA, [(-1190.0 + 62 * math.cos(2 * math.pi * i / 7), 60.0 + 50 * math.sin(2 * math.pi * i / 7)) for i in range(7)], hy - 6, hy + 13.0, techo=LADERA, baldosa=8)
-for i in range(7):
-    caja('T', MURALLA, -1190.0 + 62 * math.cos(2 * math.pi * i / 7) - 5, -1190.0 + 62 * math.cos(2 * math.pi * i / 7) + 5,
-         60.0 + 50 * math.sin(2 * math.pi * i / 7) - 5, 60.0 + 50 * math.sin(2 * math.pi * i / 7) + 5, hy - 6, hy + 20.0, baldosa=8)
-
-# --- los montes: el Jortiatis detrás de la ciudad y la costa que cierra el golfo al sur -----------
-sierra('T', MONTE_L, -2700.0, -1500.0, -2500.0, 1700.0, 620.0, 470.0, y0=120.0)
-sierra('T', MONTE_L, -2500.0, -1700.0, -700.0, -2700.0, 520.0, 300.0, y0=1.0)
-sierra('T', MONTE_L, -500.0, -2750.0, 1700.0, -2950.0, 380.0, 120.0, y0=1.0)
-LLANO = material('llano', color=(0.36, 0.37, 0.34), rug=1.0)                              # la ciudad que ya no se distingue (sin luz: 'plano')
-for x0, x1, z0, z1 in ((-3000.0, -1500.0, -3000.0, 1500.0), (-1500.0, MUELLE, -3000.0, -1500.0), (-3000.0, 420.0, 1500.0, 3000.0)):
-    rect('CP', LLANO, x0, x1, z0, z1, -0.5, 200.0)
-
-cupula('CP', CIELO, 3200.0, 0.0, -60.0)
+def boveda (radio, na=64, ne=12):
+    """La cúpula del cielo con la imagen en espejo a un lado y a otro del eje: el doble de fina delante, y sin costura."""
+    p = lambda i, j: (lambda az, el: P(radio * math.cos(el) * math.sin(az), -60.0 - radio * math.cos(el) * math.cos(az), radio * math.sin(el)))(2 * math.pi * i / na, math.radians(-5 + 95 * j / ne))
+    u = lambda i: 0.0015 + 0.997 * abs(1 - (i / na) * 2); w = lambda j: max(0.0, (-5 + 95 * j / ne) / 90)
+    for i in range(na):
+        for j in range(ne): cara('CP', CIELO, [p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)], uvs=[(u(i), w(j)), (u(i + 1), w(j)), (u(i + 1), w(j + 1)), (u(i), w(j + 1))])
+boveda(9300.0)
 
 # ==================================================================================
 # 6. HORNEAR Y EXPORTAR
@@ -945,4 +942,4 @@ terminar(
     # un gris frío de día nublado. Sol fuerte y algo dorado, cielo muy flojo: la
     # luz al sol queda neutra tirando a cálida y la sombra, azulada.
     sol_hacia=SOL, sol_color=(1.0, 0.86, 0.66), sol_fuerza=7.5, cielo_fuerza=0.12, cielo_altura=42, cielo_giro=150,
-    escala=0.62, satura=0.9, no_alumbran=('CP',), suaves=('monte-lejos', 'ladera'), fundir=True)
+    escala=0.62, satura=0.9, no_alumbran=('CP',), suaves=('sierra', 'plano-salonica', 'ciudad-lejos'), fundir=True)
