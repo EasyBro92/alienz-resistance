@@ -332,7 +332,8 @@ function napolesLungomare () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470
+    lejos: 1400,
+    agua: { claro: 0xa9cfe2, filo: 0.07 }
   })
   return g
 }

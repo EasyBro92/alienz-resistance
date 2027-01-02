@@ -2395,11 +2395,11 @@ const LYON_PLANOS = [
 // Nápoles (06/10): la postal desde el mar —el Castel dell'Ovo delante, la ciudad
 // a la izquierda y el Vesubio cerrando la bahía—; luego gira hacia el paseo y baja.
 const NAPOLES_PLANOS = [
-  // El primer plano va en la línea que une el castillo con el volcán: así salen
-  // uno delante del otro, que en vertical no caben los dos de lado.
-  { k: 0, pos: [45, 110, 330], mira: [260, 110, -1300] },
-  { k: 0.3, pos: [70, 92, 170], mira: [180, 50, -700] },
-  { k: 0.56, pos: [60, 66, 112], mira: [10, 12, -110] },
+  // 02/01/2027, con el plano de verdad: el castillo en su roca con el Vesubio justo detrás (es así
+  // desde la bahía), luego el puerto del Borgo y el paseo, y baja. Casi sin girar: solo se acerca.
+  { k: 0, pos: [212, 82, 290], mira: [226, 30, -400] },
+  { k: 0.3, pos: [112, 80, 190], mira: [30, 14, -300] },
+  { k: 0.56, pos: [60, 58, 112], mira: [5, 12, -120] },
   { k: 0.76, pos: [6, 42, 76], mira: [0, 5, -64] },
   { k: 0.9, pos: [-3, 24, 44], mira: [0, 3, -40] }
 ]
@@ -2724,7 +2724,7 @@ const LLEGADAS = {
   valencia: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-valencia-v1', niebla: { cerca: 900, lejos: 3200 }, lejos: 4200, planos: VALENCIA_PLANOS },
   lyon: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-lyon-v1', niebla: { cerca: 900, lejos: 3200 }, lejos: 4200, planos: LYON_PLANOS },
   paris: { dura: 11, corto: { desde: 0.3, dura: 5.5 }, visto: 'alienz-vuelo-paris-v2', niebla: { cerca: 500, lejos: 3000 }, lejos: 4200, planos: PARIS_PLANOS },
-  napoles: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-napoles-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: NAPOLES_PLANOS },
+  napoles: { dura: 10, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-napoles-v2', niebla: { cerca: 1500, lejos: 12000 }, lejos: 10500, planos: NAPOLES_PLANOS },
   roma: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-roma-v1', niebla: { cerca: 900, lejos: 3200 }, lejos: 4200, planos: ROMA_PLANOS },
   atenas: { dura: 11, corto: { desde: 0.3, dura: 5.5 }, visto: 'alienz-vuelo-atenas-v2', niebla: { cerca: 900, lejos: 9500 }, lejos: 10500, planos: ATENAS_PLANOS },
   salonica: { dura: 10, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-salonica-v2', niebla: { cerca: 1200, lejos: 10500 }, lejos: 10500, planos: SALONICA_PLANOS },

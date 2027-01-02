@@ -22,7 +22,7 @@ export const REALCES = {
   lyonSaona: { sol: [-0.5, 0.62, 0.6], suelo: 'asfalto', corte: 0.46, compensa: [1.02, 1, 0.94] },
   parisMarte: { sol: [-0.6, 0.66, 0.45], suelo: 'tierra', corte: 0.42, compensa: [0.96, 0.88, 0.74] },
   // Italia
-  napolesLungomare: { sol: [0.55, 0.74, -0.3], suelo: 'piedra', curva: 'clara', corte: 0.34, compensa: [1, 0.97, 0.91] },
+  napolesLungomare: { sol: [0.55, 0.66, 0.52], suelo: 'piedra', curva: 'clara', corte: 0.34, compensa: [1, 0.97, 0.91] },
   // Roma, la primera: además del relieve general, trae hechos aparte el color más nítido
   // y el relieve de sus piedras (`node herramientas/realce.mjs roma`).
   romaColiseo: {

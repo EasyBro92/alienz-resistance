@@ -377,8 +377,8 @@ export const PAISES = [
         // El paseo marítimo hecho en Blender (herramientas/blender/lugar_napoles.py):
         // el Castel dell'Ovo en su islote y el Vesubio al otro lado de la bahía, de
         // día. Los alienz llegan en nave, como siempre.
-        escenario: 'napolesLungomare', suelo: 'losas', tonoSuelo: 0x74747a, hitos: [],
-        fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 140, nieblaLejos: 460 },
+        escenario: 'napolesLungomare', suelo: 'losas', tonoSuelo: 0x9a958e, hitos: [],
+        fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 200, nieblaLejos: 1200 },
         sinNubes: true,
         resumen: 'Todo llega deprisa. Lo que dispara lento no llega a tiempo.',
         parte: ['La ciudad se vació en cuatro días. En el anillo todo llega deprisa.',
