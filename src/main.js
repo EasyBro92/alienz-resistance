@@ -2689,11 +2689,12 @@ const PORTAAVIONES_PLANOS = [
 // Manaos (10/10): el teatro de cerca y desde abajo, con la cúpula de azulejos
 // contra la tormenta; la cámara retrocede por la plaza subiendo a su sitio.
 const MANAOS_PLANOS = [
-  // 11/12: el teatro a su tamaño (34 m con la cúpula): la postal desde la plaza.
-  { k: 0, pos: [3, 4, 22], mira: [0, 17, -95] },
-  { k: 0.3, pos: [6, 18, 36], mira: [0, 12, -90] },
-  { k: 0.56, pos: [3, 26, 48], mira: [0, 5, -70] },
-  { k: 0.76, pos: [4, 34, 74], mira: [0, 5, -62] },
+  // 02/01/2027, con el plano de verdad: desde arriba, con el río Negro y la selva detrás; baja
+  // al teatro de tres cuartos, con la cúpula contra la tormenta, y se abre a la plaza.
+  { k: 0, pos: [-36, 50, 46], mira: [-2, 15, -112] },
+  { k: 0.3, pos: [-26, 19, 34], mira: [0, 17, -96] },
+  { k: 0.56, pos: [-6, 25, 52], mira: [-2, 13, -88] },
+  { k: 0.76, pos: [1, 28, 56], mira: [-1, 6, -66] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
 ]
 // Las llegadas «de película»: un recorrido por planos, largo la primera vez y
@@ -2735,7 +2736,7 @@ const LLEGADAS = {
   interlagos: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-interlagos-v1', niebla: { cerca: 800, lejos: 3200 }, lejos: 4400, planos: INTERLAGOS_PLANOS },
   novosibirsk: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-novosibirsk-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: NOVOSIBIRSK_PLANOS },
   anchorage: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-anchorage-v1', niebla: { cerca: 900, lejos: 3600 }, lejos: 4600, planos: ANCHORAGE_PLANOS },
-  seattle: { dura: 11, corto: { desde: 0.5, dura: 5.5 }, visto: 'alienz-vuelo-seattle-v1', niebla: { cerca: 500, lejos: 6500 }, lejos: 4400, planos: SEATTLE_PLANOS },
+  seattle: { dura: 11, corto: { desde: 0.5, dura: 5.5 }, visto: 'alienz-vuelo-seattle-v2', niebla: { cerca: 500, lejos: 6500 }, lejos: 4400, planos: SEATTLE_PLANOS },
   monterrey: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-monterrey-v1', niebla: { cerca: 900, lejos: 3800 }, lejos: 4600, planos: MONTERREY_PLANOS },
   guadalajara: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-guadalajara-v1', niebla: { cerca: 700, lejos: 3000 }, lejos: 4400, planos: GUADALAJARA_PLANOS },
   cdmx: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-cdmx-v1', niebla: { cerca: 700, lejos: 3000 }, lejos: 4400, planos: CDMX_PLANOS },
@@ -2744,7 +2745,7 @@ const LLEGADAS = {
   puertoplata: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-puertoplata-v1', niebla: { cerca: 900, lejos: 3600 }, lejos: 4600, planos: PUERTOPLATA_PLANOS },
   portaaviones: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-portaaviones-v1', niebla: { cerca: 900, lejos: 15000 }, lejos: 8200, planos: PORTAAVIONES_PLANOS },
   rio: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-rio-v2', niebla: { cerca: 1500, lejos: 13000 }, lejos: 7600, planos: RIO_PLANOS },
-  manaos: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-manaos-v1', niebla: { cerca: 700, lejos: 3000 }, lejos: 4400, planos: MANAOS_PLANOS },
+  manaos: { dura: 11, corto: { desde: 0.3, dura: 5.5 }, visto: 'alienz-vuelo-manaos-v2', niebla: { cerca: 700, lejos: 6500 }, lejos: 4400, planos: MANAOS_PLANOS },
   gizeh: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-gizeh-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: GIZEH_PLANOS },
   marsella: { dura: 7, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-marsella-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: MARSELLA_PLANOS }
 }

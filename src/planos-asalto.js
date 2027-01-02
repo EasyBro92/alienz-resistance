@@ -21,7 +21,7 @@ export const PLANOS_ASALTO = {
   lagosPuente: [-40, 22],
   luxorEsfinges: [-48, 22],
   lyonSaona: [40, 22],
-  manaosTeatro: [-40, 22],
+  manaosTeatro: [40, 22],
   marsellaPuerto: [-40, 22],
   milanDuomo: [40, 22],
   monterreyMacroplaza: [-40, 22],

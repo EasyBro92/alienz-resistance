@@ -1000,7 +1000,7 @@ export const PAISES = [
         name: 'Manaos', llegada: 'manaos', lugar: 'Plaza São Sebastião · frente al Teatro Amazonas', mapa: sitio(-3.12, -60.02),
         // Hecho en Blender (herramientas/blender/lugar_manaos.py): al atardecer, con el
         // último sol entrando por debajo de una tormenta. Llegan en nave.
-        fondo: { hora: 'ocaso', cielo: 0x8a5a52, niebla: 0xa87460, nieblaCerca: 140, nieblaLejos: 470, cupula: [0x1c1c34, 0xe07a44], sol: 0xffb47a },
+        fondo: { hora: 'ocaso', cielo: 0x8a7a80, niebla: 0xc79a80, nieblaCerca: 260, nieblaLejos: 3000, cupula: [0x3d4766, 0xfbbb80], sol: 0xffc690 },
         fauna: 'capibara',                               // su animal (systems/fauna.js)
         escenario: 'manaosTeatro', suelo: 'losas', tonoSuelo: 0x8a8880, hitos: [],
         sinNubes: true,

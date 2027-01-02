@@ -988,10 +988,10 @@ function rioCorcovado () {
 }
 
 // Manaos: la plaza de São Sebastião ante el Teatro Amazonas, con tormenta
-// (herramientas/blender/lugar_manaos.py, 10/10; elegido por mí). La última
-// misión. El teatro entero al fondo, a 0,3 de su tamaño, con su cúpula de
-// azulejos; la plaza de olas blancas y negras, el monumento a la izquierda y la
-// base alien en un ruedo. Las dos MADRES y los suyos, en nave.
+// (herramientas/blender/lugar_manaos.py, rehecha el 02/01/2027 con el plano de
+// verdad). La última misión. El teatro al fondo, a su tamaño y subido a su terraza,
+// con la escalinata doble; la plaza de olas, el monumento a la izquierda y la base
+// alien detrás de él (a la derecha baja la rampa). Las dos MADRES y los suyos, en nave.
 function manaosTeatro () {
   const g = new THREE.Group()
   g.name = 'lugar:manaosTeatro'
@@ -1004,8 +1004,8 @@ function manaosTeatro () {
     sinSombra: true,
     sinCalzada: true,
     lejos: 470,
-    baseX: 12.6,
-    baseZ: -44
+    baseX: -12.6,
+    baseZ: -47
   })
   return g
 }

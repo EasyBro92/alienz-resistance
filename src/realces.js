@@ -94,7 +94,7 @@ export const REALCES = {
   // Brasil
   rioCorcovado: { sol: [0.42, 0.62, 0.66], suelo: 'piedra', corte: 0.46 },
   saoPauloInterlagos: { sol: [-0.15, 0.3, 0.94], suelo: 'asfalto', hora: 'ocaso', curva: 'clara', corte: 0.31 },
-  manaosTeatro: { sol: [-0.42, 0.3, 0.86], suelo: 'piedra', hora: 'ocaso', curva: 'clara', corte: 0.35 }
+  manaosTeatro: { sol: [-0.5, 0.46, 0.78], suelo: 'piedra', hora: 'ocaso', curva: 'clara', corte: 0.35 }
 }
 
 // Se puede quitar en Ajustes («Mapas con relieve»), por si a algún móvil le pesa.

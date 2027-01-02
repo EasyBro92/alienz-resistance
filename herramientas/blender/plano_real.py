@@ -127,7 +127,7 @@ def recorta (p, x0, x1, z0, z1):
 def terreno_plano (grupo, tierra, xs, zs, mat_de, y=0.0):
     """La tierra firme (`tierra`: su contorno) en cuadros; `mat_de(x0, x1, z0, z1)` da (material, uv) o
     nada si ahí no va suelo. `uv`: función de (x, z). Los cortes del mapa de luz van solos."""
-    xs, zs = sorted(set(list(xs) + H.S.cortes_x)), sorted(set(list(zs) + H.S.cortes_z))
+    xs, zs = sorted(set(list(xs) + (H.S.cortes_x or []))), sorted(set(list(zs) + (H.S.cortes_z or [])))
     for x0, x1 in zip(xs, xs[1:]):
         for z0, z1 in zip(zs, zs[1:]):
             que = mat_de(x0, x1, z0, z1)
