@@ -351,7 +351,7 @@ export const PAISES = [
         // Salen del túnel de debajo de la torre: nacen dentro de la boca, bajo
         // el suelo, y suben por la rampa (el `hueco` de parisMarte).
         entrada: { z: -127, fondo: 3 },
-        fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 160, nieblaLejos: 460 },
+        fondo: { hora: 'dia', cielo: 0x8fc0ee, niebla: 0xd3e2ee, nieblaCerca: 260, nieblaLejos: 1900 },
         sinNubes: true,
         resumen: 'El primer jefe. Le llaman LA MADRE.',
         parte: ['Todo lo que hemos visto en Francia salió de algo que vive debajo de la ciudad.',

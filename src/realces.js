@@ -20,7 +20,7 @@ export const REALCES = {
   // Francia
   marsellaPuerto: { sol: [0.45, 0.52, -0.75], solTropa: [0.45, 0.62, 0.2], suelo: 'piedra', corte: 0.39, compensa: [0.99, 0.94, 0.86] },
   lyonSaona: { sol: [-0.5, 0.62, 0.6], suelo: 'asfalto', corte: 0.46, compensa: [1.02, 1, 0.94] },
-  parisMarte: { sol: [0.42, 0.72, 0.55], suelo: 'tierra', corte: 0.42, compensa: [0.96, 0.88, 0.74] },
+  parisMarte: { sol: [-0.6, 0.66, 0.45], suelo: 'tierra', corte: 0.42, compensa: [0.96, 0.88, 0.74] },
   // Italia
   napolesLungomare: { sol: [0.55, 0.74, -0.3], suelo: 'piedra', curva: 'clara', corte: 0.34, compensa: [1, 0.97, 0.91] },
   // Roma, la primera: además del relieve general, trae hechos aparte el color más nítido

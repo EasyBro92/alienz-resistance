@@ -383,6 +383,17 @@ def lote (grupo, mat):
 # no se mueve y crece hacia atrás, hacia los lados y hacia arriba). `solo_planta`
 # crece a lo ancho y a lo largo sin subir (un zócalo con su escalinata delante).
 # La textura va pegada a la UV, así que crece con la pieza.
+def insiste (guarda, veces=12):
+    """Guarda un archivo y, si está cogido, espera y repite: con el servidor de pruebas abierto
+    Windows lo suelta al cabo de unos segundos, y un horneado de veinte minutos se perdía por eso."""
+    for i in range(veces):
+        try:
+            return guarda()
+        except (RuntimeError, OSError) as e:
+            if i == veces - 1:
+                raise
+            print('   archivo cogido, repito:', str(e).strip().splitlines()[-1][:110]); time.sleep(3)
+
 def marca ():
     return {k: len(v[0].verts) for k, v in lotes.items()}
 
@@ -1579,7 +1590,7 @@ def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuer
         im.pixels.foreach_set(px.ravel())
         ruta = os.path.join(MODELOS, f'lugar-{E.nombre}-{mapa}.webp')
         im.filepath_raw = ruta; im.file_format = 'WEBP'
-        im.save(quality=86)
+        insiste(lambda: im.save(quality=86))
         print('  ', os.path.basename(ruta), os.path.getsize(ruta))
     # Cuánto y cómo se mueve cada esquina, antes de que nadie cambie los materiales.
     alfas, caras_bandera = medir_movimiento(objetos)
@@ -1769,13 +1780,13 @@ def terminar (grupos, exportes, sol_hacia, sol_color=(1.0, 0.96, 0.88), sol_fuer
             if k in objetos:
                 objetos[k].select_set(True); caras += len(objetos[k].data.polygons)
         ruta = os.path.join(MODELOS, archivo + '.glb')
-        bpy.ops.export_scene.gltf(
+        insiste(lambda: bpy.ops.export_scene.gltf(
             filepath=ruta, export_format='GLB', use_selection=True, export_apply=True,
             export_image_format='JPEG', export_jpeg_quality=82, export_yup=True,
             export_lights=False, export_cameras=False, export_animations=False,
             export_vertex_color='ACTIVE', export_all_vertex_colors=False,
             export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7,
-            export_draco_texcoord_quantization=14, export_draco_position_quantization=16)
+            export_draco_texcoord_quantization=14, export_draco_position_quantization=16))
         print('EXPORTADO', archivo, caras, 'caras', os.path.getsize(ruta), 'bytes')
     print('TOTAL', round(time.time() - E.t0), 's')
     return objetos

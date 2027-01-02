@@ -306,7 +306,7 @@ function parisMarte () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 470,
+    lejos: 2200,
     // La zanja del túnel (los mismos números que el guion): de ancho ±x, con
     // el fondo a `hondo` bajo el suelo en zFondo y la rampa subiendo hasta zBorde.
     hueco: { x: 7.6, zFondo: -124, zBorde: -106, hondo: 3 },

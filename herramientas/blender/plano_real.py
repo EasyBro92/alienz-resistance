@@ -138,7 +138,7 @@ def terreno_plano (grupo, tierra, xs, zs, mat_de, y=0.0):
             for t in tris:
                 e = [p[i] for i in t]
                 if len(e) == 3 and abs((e[1][0] - e[0][0]) * (e[2][1] - e[0][1]) - (e[2][0] - e[0][0]) * (e[1][1] - e[0][1])) < 0.002: continue
-                cara(grupo, mat, [P(a, b, y) for a, b in e], uvs=[uv(a, b) for a, b in e], hacia=ARRIBA)
+                cara(grupo, mat, [P(a, b, y(a, b) if callable(y) else y) for a, b in e], uvs=[uv(a, b) for a, b in e], hacia=ARRIBA)
 def a_la_linea (X, Z, p):
     """La distancia de cada punto (matrices) a una línea quebrada."""
     d = np.full(X.shape, 1e9, np.float32)
