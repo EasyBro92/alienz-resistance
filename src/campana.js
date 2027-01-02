@@ -628,7 +628,7 @@ export const PAISES = [
         fondo: { hora: 'manana', cielo: 0xe7b9a8, niebla: 0xeecbc0, nieblaCerca: 200, nieblaLejos: 900, cupula: [0x8fa0d8, 0xf3c0b0], sol: 0xffd9c4 },
         fauna: 'vaca',                               // su animal (systems/fauna.js)
         escenario: 'agraTaj', suelo: 'losas', tonoSuelo: 0xc08468, hitos: [],
-        entrada: { z: -110, fondo: 3, abanico: { ancho: 1.0, hasta: -86 } },
+        entrada: { z: -114, fondo: 3, abanico: { ancho: 1.0, hasta: -86 } },
         sinNubes: true,
         resumen: 'Se curan, se blindan, y son muchos.',
         parte: ['El campamento está montado dentro del Taj Mahal. El jardín es la única entrada.',

@@ -543,11 +543,10 @@ function lagosPuente () {
 }
 
 // Bombay: la explanada de la Puerta de la India, de día
-// (herramientas/blender/lugar_bombay.py, 09/10). El arco de frente al fondo, a la
-// mitad de su tamaño; detrás, las barcazas alienígenas varadas contra el muelle:
+// (herramientas/blender/lugar_bombay.py; rehecha el 02/01/2027 sobre el plano real).
+// El arco de frente al fondo, a su tamaño; detrás, las barcazas alienígenas varadas contra el muelle:
 // los alienz nacen en ellas y cruzan por debajo del arco (`entrada` con
-// `abanico`, en la misión). El mar a la derecha, con la base alien en un
-// baluarte redondo del muelle.
+// `abanico`, en la misión). La base alien, en la fuente redonda de la derecha.
 function bombayPuerta () {
   const g = new THREE.Group()
   g.name = 'lugar:bombayPuerta'

@@ -239,6 +239,30 @@ def copudo (grupo, x, z, y, tam=1.0, fino=2, mats_=None, alto=None, ancho=1.0):
         r = random.uniform(1.1, 1.75) * tam
         follaje_suelto(grupo, random.choice(mats_) if mats_ else uno('arbol', 3), px, pz, py, r * math.sqrt(ancho), r * random.uniform(0.7, 0.95), fino, 12, 0.42 * tam, 0.14)
 
+def cipres_rico (grupo, x, z, y, alto, r, mats_, fino=True):
+    """Un ciprés: la columna de ramas apretadas, con sus bultos y las puntas hacia arriba (el de
+    `cipres`, un cono de seis caras, de cerca parecía un lápiz)."""
+    mat = random.choice(mats_); lados, aros = (9, 8) if fino else (6, 4)
+    barra(grupo, mt('tronco'), P(x, z, y - 0.2), P(x, z, y + alto * 0.16), 0.16)
+    g0 = random.random() * 6.28; filas = []
+    for k in range(aros + 1):
+        t = k / aros; rr = r * min(1.0, 0.5 + 2.4 * t) * (1 - t ** 1.7) ** 0.75
+        filas.append([P(x + rr * q * math.cos(a), z + rr * q * math.sin(a), y + alto * (0.07 + 0.93 * t) + (random.uniform(-0.03, 0.03) * alto if 0 < k < aros else 0))
+                      for i in range(lados) for a, q in [(g0 + k * 0.35 + 2 * math.pi * i / lados, random.uniform(0.8, 1.2))]])
+    for k in range(aros):
+        eje = P(x, z, y + alto * (k + 0.3) / aros)
+        for i in range(lados):
+            j = (i + 1) % lados
+            pts = [filas[k][i], filas[k][j], filas[k + 1][j], filas[k + 1][i]] if k < aros - 1 else [filas[k][i], filas[k][j], P(x, z, y + alto)]
+            cara(grupo, mat, pts, hacia=sum(pts, V((0, 0, 0))) / len(pts) - eje)
+    for _ in range(26 if fino else 0):                                                 # las puntas, que rompen la silueta
+        t = random.uniform(0.06, 0.92); a = random.random() * 6.28; rr = r * min(1.0, 0.5 + 2.4 * t) * (1 - t ** 1.7) ** 0.75 * 0.96
+        d = V((math.cos(a), -math.sin(a), 0)); l = V((-d.y, d.x, 0)) * 0.1; p = P(x + rr * math.cos(a), z + rr * math.sin(a), y + alto * (0.07 + 0.93 * t))
+        cara(grupo, mat, [p - l, p + l, p + d * 0.13 + V((0, 0, random.uniform(0.3, 0.55)))], hacia=d)
+def arbusto (grupo, x, z, y, r, mats_):
+    """Una mata recortada en bola, como las de un jardín cuidado."""
+    follaje_suelto(grupo, random.choice(mats_), x, z, y + r * 0.72, r, r * 0.95, 2, 10, 0.16, 0.06)
+
 def abeto_rico (grupo, x, z, y, tam=1.0, mats_=None, nieve=None, lados=9, capas=5):
     """Un abeto de verdad: faldas de ramas con los bordes en punta, cada una algo girada."""
     alto = random.uniform(6.5, 10.0) * tam
@@ -1357,3 +1381,102 @@ def tex_noche (nombre, base, luz, p_luz=0.2, vertical=0.0):
     if vertical:
         for c in range(0, n, 64): a[:, c:c + 3] = np.array(luz) * vertical + a[:, c:c + 3] * 0.4
     return guardar(nombre, np.clip(a, 0, 1), 86)
+_nave = {}
+def mt_nave (que):
+    """Los materiales de la nave varada, hechos la primera vez que alguien los pide."""
+    if not _nave:
+        _nave.update({
+            'quitina': material('quitina', de_polyhaven('rock_face_03', 512, 0x2b2430, contraste=1.0), rug=0.35),
+            'chapa-nave': material('chapa-nave', de_polyhaven('rusty_metal_02', 256, 0x3a3540, 0.7), rug=0.6),
+            'boca-dentro': material('boca-dentro', color=(0.008, 0.045, 0.018)),
+            'brillo-boca': material('brillo-boca', color=(0.04, 0.2, 0.07), emite=1.2),
+            'brillo-nave': material('brillo-nave', color=(0.1, 1.0, 0.35), emite=2.0),
+            'diente': material('diente', color=(0.55, 0.5, 0.38), rug=0.6)})
+    return _nave[que]
+def nave_boca (cx, z0, largo, ancho, alto, agua_y, n_t=16, n_a=18, rampa=True, s=-1, e="EV", ep="EP"):
+    """La nave orgánica varada que traga y suelta alienz: la boca en z0 (sobre el canto del
+    muelle), el casco hacia el fondo (`s`: -1, hacia -z). Nació en Marsella (20/12), que
+    conserva la suya. `e`: grupo con luz; `ep`: el de lo que brilla. Sin azar."""
+    QUITINA = mt_nave('quitina'); BOCA_DENTRO = mt_nave('boca-dentro'); BOCA_SUELO = mt_nave('brillo-boca'); DIENTE = mt_nave('diente')
+    LUZ = mt_nave('brillo-nave'); CHAPA = mt_nave('chapa-nave')
+    yb = agua_y - 0.5
+    def seccion (t, k=1.0):
+        w = ancho / 2 * max(0.0, math.sin(math.pi * (0.25 + 0.75 * t))) ** 0.6
+        ht = alto * (0.95 + 0.3 * math.sin(math.pi * t)) * (1 - t ** 4)
+        pts = []
+        for j in range(n_a + 1):
+            a = math.pi * j / n_a
+            c, s_ = math.cos(a), math.sin(a)
+            x = w * math.copysign(abs(c) ** 0.7, c)
+            y = ht * s_ ** 0.8 + 0.55 * ht / alto * math.exp(-(c / 0.16) ** 2)   # la cresta
+            pts.append((cx + x * k, yb + y * k))
+        return pts, w, ht
+    secs = [(z0 + s * largo * i / n_t,) + seccion(i / n_t) for i in range(n_t + 1)]
+    dentro = [(z0 + s * largo * i / n_t,) + seccion(i / n_t, 0.97) for i in range(n_t + 1)]
+    ay, zc = yb + 0.3 * alto, z0 + s * largo * 0.45
+    def lado (grupo, mat, tabla, signo):
+        for i in range(n_t):
+            za, pa, _, _ = tabla[i]
+            zb, pb, _, _ = tabla[i + 1]
+            for j in range(n_a):
+                q = [(pa[j], za), (pa[j + 1], za), (pb[j + 1], zb), (pb[j], zb)]
+                gx = sum(x for (x, _), _ in q) / 4; gy = sum(y for (_, y), _ in q) / 4; gz = sum(z for _, z in q) / 4
+                d = (gx - cx, gy - ay, (gz - zc) * 0.6)
+                pts = [P(x, z, y) for (x, y), z in q]
+                if (pts[0] - pts[1]).length < 1e-4 and (pts[2] - pts[3]).length < 1e-4:
+                    continue
+                cara(grupo, mat, pts, hacia=V((signo * d[0], -signo * d[2], signo * d[1])), baldosa=3)
+    lado(e, QUITINA, secs, 1)
+    lado(ep, BOCA_DENTRO, dentro, -1)
+    # el frente por debajo de la cubierta, cerrado (la boca empieza en el suelo)
+    w0 = secs[0][2]
+    cara(e, QUITINA, [P(cx - w0, z0, yb), P(cx + w0, z0, yb), P(cx + w0, z0, 0.0), P(cx - w0, z0, 0.0)], hacia=V((0, s, 0)), baldosa=3)
+    # el suelo de dentro, encendido, hasta donde el caparazón aún es alto
+    def ancho_suelo (w, ht):
+        s_ = min(1.0, (-yb / ht) ** (1 / 0.8))
+        return w * math.sqrt(max(0.0, 1 - s_ * s_)) ** 0.7 * 0.94
+    for i in range(int(n_t * 0.85)):
+        za, _, wa, ha = secs[i]
+        zb, _, wb, hb = secs[i + 1]
+        a, b = ancho_suelo(wa, ha), ancho_suelo(wb, hb)
+        cara(ep, BOCA_SUELO, [P(cx - a, za, 0.02), P(cx + a, za, 0.02), P(cx + b, zb, 0.02), P(cx - b, zb, 0.02)], hacia=ARRIBA)
+    # el borde de la boca, que brilla, y sus dientes apuntando hacia dentro
+    borde = [(x, y) for x, y in secs[0][1] if y > 0.1]
+    for (xa, ya), (xb, yb_) in zip(borde, borde[1:]):
+        barra(ep, LUZ, P(xa, z0 - s * 0.05, ya), P(xb, z0 - s * 0.05, yb_), 0.14)
+    my = sum(y for _, y in borde) / len(borde) * 0.6
+    for k in range(1, len(borde) - 1, 1):
+        x, y = borde[k]
+        dx, dy = cx - x, my - y
+        dl = math.hypot(dx, dy) or 1
+        punta = P(x + dx / dl * 0.75, z0 - s * 0.45, y + dy / dl * 0.75)
+        tx, ty = -dy / dl * 0.22, dx / dl * 0.22
+        b1, b2, b3 = P(x + tx, z0 - s * 0.1, y + ty), P(x - tx, z0 - s * 0.1, y - ty), P(x, z0 + s * 0.35, y)
+        for tri in ((b1, b2, punta), (b2, b3, punta), (b3, b1, punta)):
+            cara(e, DIENTE, list(tri))
+    # las costillas que brillan por fuera
+    for i in range(2, n_t - 2, 3):
+        z, pts, w, ht = secs[i]
+        sube = [(x + (x - cx) / max(w, 0.1) * 0.06, y + 0.06) for x, y in pts if y > agua_y + 0.1]
+        for (xa, ya), (xb, yb_) in zip(sube, sube[1:]):
+            barra(ep, LUZ, P(xa, z, ya), P(xb, z, yb_), 0.07)
+    # y los anillos de dentro, cada vez más hondos: es lo que hace que la boca
+    # parezca un túnel y no una pared verde
+    for i in range(2, int(n_t * 0.85), 2):
+        z, pts, w, ht = dentro[i]
+        anillo = [(x - (x - cx) / max(w, 0.1) * 0.06, y - 0.04) for x, y in pts if y > 0.05]
+        for (xa, ya), (xb, yb_) in zip(anillo, anillo[1:]):
+            barra(ep, LUZ, P(xa, z, ya), P(xb, z, yb_), 0.06)
+    # tres bultos encendidos en la cresta
+    for t in (0.3, 0.5, 0.7):
+        z, pts, w, ht = secs[round(t * n_t)]
+        top = max(y for _, y in pts)
+        elipsoide(ep, LUZ, M.Translation(P(cx, z, top + 0.1)), (0.45, 0.45, 0.3))
+    # la rampa, echada sobre el canto del muelle, con sus dos líneas de luz
+    if not rampa:
+        return
+    rx = w0 - 0.8
+    cara(e, CHAPA, [P(cx - rx, z0, 0.0), P(cx + rx, z0, 0.0), P(cx + rx, z0 - s * 4.2, 0.06), P(cx - rx, z0 - s * 4.2, 0.06)], hacia=ARRIBA, baldosa=3)
+    cara(e, CHAPA, [P(cx - rx, z0 - s * 4.2, 0.06), P(cx + rx, z0 - s * 4.2, 0.06), P(cx + rx, z0 - s * 4.2, -0.3), P(cx - rx, z0 - s * 4.2, -0.3)], hacia=V((0, s, 0)), baldosa=3)
+    for lx in (cx - rx + 0.25, cx + rx - 0.25):
+        caja(ep, LUZ, lx - 0.07, lx + 0.07, min(z0, z0 - s * 4.1), max(z0, z0 - s * 4.1), 0.04, 0.12)

@@ -2482,13 +2482,13 @@ const LAGOS_PLANOS = [
   { k: 0.76, pos: [4, 44, 92], mira: [0, 5, -66] },
   { k: 0.9, pos: [-1, 24, 45], mira: [0, 3, -40] }
 ]
-// Bombay (09/10): la postal desde el mar, con la Puerta de la India y las cúpulas
-// rojas del hotel detrás; la cámara rodea el muelle por la derecha y baja a la
-// explanada.
+// Bombay (rehecho el 02/01/2027 con el plano de verdad): la postal desde la bahía, con
+// la Puerta en su punta y el Taj Mahal Palace detrás, a la derecha; la cámara entra por
+// la izquierda sobre el agua, pasa por encima del jardín de Shivaji y baja a la plaza.
 const BOMBAY_PLANOS = [
-  { k: 0, pos: [120, 12, -170], mira: [-20, 12, -50] },
-  { k: 0.3, pos: [130, 46, -30], mira: [-10, 6, -50] },
-  { k: 0.56, pos: [56, 48, 100], mira: [0, 5, -56] },
+  { k: 0, pos: [-120, 17, -156], mira: [8, 25, -75] },
+  { k: 0.3, pos: [-84, 42, -66], mira: [22, 12, -46] },
+  { k: 0.56, pos: [-40, 50, 62], mira: [6, 6, -54] },
   { k: 0.76, pos: [6, 36, 78], mira: [0, 5, -62] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
 ]
