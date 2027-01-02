@@ -687,10 +687,11 @@ function chongqingHongya () {
 }
 
 // Moscú: la Plaza Roja nevada, un día de invierno
-// (herramientas/blender/lugar_moscu.py, 10/10; elegido por mí). San Basilio
-// entero al fondo, a 0,27 de su tamaño; delante, la rampa que baja a lo que hay
-// debajo: por ahí suben los alienz y LA MADRE (`hueco`, como en Gizeh). A la
-// derecha, la muralla del Kremlin, el mausoleo y la base alien en un ruedo.
+// (herramientas/blender/lugar_moscu.py; rehecha el 02/01/2027 con el plano de
+// verdad). San Basilio al fondo, torre a torre como es, con el monumento a Minin y
+// Pozharski; delante, la rampa que baja a lo que hay debajo: por ahí suben los
+// alienz y LA MADRE (`hueco`, como en Gizeh). A la derecha, lejos, la muralla y la
+// Spásskaya; a la izquierda, la feria de invierno; la base alien, en un ruedo.
 function moscuPlaza () {
   const g = new THREE.Group()
   g.name = 'lugar:moscuPlaza'

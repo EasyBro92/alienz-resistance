@@ -2540,14 +2540,14 @@ const CHONGQING_PLANOS = [
   { k: 0.76, pos: [4, 36, 78], mira: [0, 5, -64] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
 ]
-// Moscú (10/10): San Basilio de cerca, con sus cúpulas contra el cielo; la cámara
-// retrocede por la plaza subiendo a su sitio.
+// Moscú (rehecho el 02/01/2027 con el plano de verdad): arranca con la postal, desde
+// delante de los GUM, con la torre del reloj a la derecha y San Basilio al final de la
+// plaza; la cámara avanza hasta sus cúpulas y retrocede subiendo a su sitio.
 const MOSCU_PLANOS = [
-  // 11/12: San Basilio a su tamaño (47 m): la postal, desde la plaza.
-  { k: 0, pos: [4, 4, 10], mira: [0, 26, -100] },
-  { k: 0.3, pos: [2, 16, 40], mira: [0, 22, -100] },
-  { k: 0.56, pos: [3, 24, 46], mira: [0, 5, -72] },
-  { k: 0.76, pos: [5, 34, 74], mira: [0, 5, -64] },
+  { k: 0, pos: [-46, 30, 185], mira: [34, 27, -60] },
+  { k: 0.3, pos: [-30, 27, 120], mira: [14, 25, -100] },
+  { k: 0.56, pos: [0, 10, 26], mira: [0, 26, -100] },
+  { k: 0.76, pos: [3, 26, 52], mira: [0, 6, -66] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
 ]
 // Novosibirsk (10/10): el arco rojo del puente entero sobre el río helado; la
@@ -2727,7 +2727,7 @@ const LLEGADAS = {
   pekin: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-pekin-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: PEKIN_PLANOS },
   shanghai: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-shanghai-v1', niebla: { cerca: 700, lejos: 3000 }, lejos: 4400, planos: SHANGHAI_PLANOS },
   chongqing: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-chongqing-v1', niebla: { cerca: 700, lejos: 3000 }, lejos: 4400, planos: CHONGQING_PLANOS },
-  moscu: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-moscu-v1', niebla: { cerca: 700, lejos: 3000 }, lejos: 4400, planos: MOSCU_PLANOS },
+  moscu: { dura: 11, corto: { desde: 0.5, dura: 5.5 }, visto: 'alienz-vuelo-moscu-v1', niebla: { cerca: 700, lejos: 3000 }, lejos: 4400, planos: MOSCU_PLANOS },
   vladivostok: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-vladivostok-v1', niebla: { cerca: 700, lejos: 2800 }, lejos: 4400, planos: VLADIVOSTOK_PLANOS },
   timessquare: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-timessquare-v1', niebla: { cerca: 600, lejos: 2600 }, lejos: 4400, planos: TIMESSQUARE_PLANOS },
   interlagos: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-interlagos-v1', niebla: { cerca: 800, lejos: 3200 }, lejos: 4400, planos: INTERLAGOS_PLANOS },
