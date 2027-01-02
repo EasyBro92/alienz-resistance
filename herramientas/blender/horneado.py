@@ -798,6 +798,9 @@ BALDOSA_HOJA = 4.5
 # proyecta la hoja por su eje más de frente: al sesgo, las caras que quedaban casi de
 # canto estiraban los manojos en bandas, y las copas parecían brócoli a rayas.
 HOJA_POR_CARA = False
+# Cuánto se oscurece el hueco entre hojas (1, lo de siempre). En una copa blanca de escarcha
+# (Novosibirsk, 02/01/2027) el hueco oscuro la dejaba a lunares, como palomitas: 0,4.
+HOJA_CONTRASTE = 1.0
 _tex_hojas = []
 def tex_hojas ():
     if _tex_hojas:
@@ -818,6 +821,7 @@ def tex_hojas ():
     manojo = np.clip(1 - cerca / 0.06, 0, 1) ** 0.5
     a = (0.5 + 0.5 * manojo) * brillo[quien] * (0.8 + 0.2 * _manchas_fft(rng, n, 0.6)) * (0.88 + 0.12 * _manchas_fft(rng, n, 1.8))
     a = np.clip(a / np.percentile(a, 99.5), 0, 1)
+    if HOJA_CONTRASTE != 1.0: a = 1 - (1 - a) * HOJA_CONTRASTE
     media = float((((a + 0.055) / 1.055) ** 2.4).mean())
     _tex_hojas.append((guardar('hojas', np.repeat(a[..., None], 3, axis=2), calidad=80), media))
     return _tex_hojas[0]

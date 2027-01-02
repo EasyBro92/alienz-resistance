@@ -741,7 +741,7 @@ function nuevaYorkTimes () {
   return g
 }
 
-// Novosibirsk: encima del Obi helado, en la noche azul del invierno
+// Novosibirsk: encima del puente de Bugrinski, sobre el Obi helado, al amanecer
 // (herramientas/blender/lugar_novosibirsk.py, 10/10; elegido por mí, siguiendo el
 // parte de la misión: «se curan en el hielo»). Al fondo, el boquete: una losa de
 // hielo vencida que baja 3,6 m al agua (`hueco`); por ahí suben los alienz.
@@ -757,17 +757,15 @@ function novosibirskObi () {
     tapaElMundo: true,
     sinSombra: true,
     sinCalzada: true,
-    lejos: 1400,
+    lejos: 2600,
     hueco: { x: 7.6, zFondo: -78.0, zBorde: -64.0, hondo: 3.6 },
-    baseX: 12.6,
+    baseX: -12.6,
     baseZ: -44,
-    // 04/12, lavado: nieva como en Vladivostok, y sale humo de las estufas de las
-    // casetas de pescar y de los bidones ardiendo ([x, z, ancho, alto, y0]; las
-    // mismas posiciones que `CASETAS_CERCA` y `BIDONES` del guion).
+    // Nieva como en Vladivostok, y sale humo de los bidones ardiendo ([x, z, ancho,
+    // alto, y0]; las mismas posiciones que `bidones` en el guion).
     nieva: true,
     colorHumo: 0xaab4c4,
-    humos: [[-10.9, -8.5, 0.6, 5, 3.3], [-13.0, -26.5, 0.6, 5, 3.3], [10.7, -14.5, 0.6, 5, 3.3], [-10.5, -50.5, 0.6, 5, 3.3],
-      [-8.6, -3.5, 1.0, 7, 0.9], [8.7, -29.0, 1.0, 7, 0.9], [-8.8, -46.0, 1.0, 7, 0.9]]
+    humos: [[-8.75, -8, 0.8, 6, 0.9], [8.75, -37, 0.8, 6, 0.9], [-8.8, -60, 0.8, 6, 0.9]]
   })
   return g
 }

@@ -76,7 +76,7 @@ export const REALCES = {
   chongqingHongya: { sol: [-0.3, 0.75, 0.6], suelo: 'piedra', hora: 'noche', curva: 'clara', corte: 0.64 },
   // Rusia
   vladivostokPuente: { sol: [-0.4, 0.42, 0.8], suelo: 'nieve', hora: 'nublado', curva: 'clara', corte: 0.56 },
-  novosibirskObi: { sol: [-0.3, 0.6, 0.74], suelo: 'nieve', hora: 'noche', curva: 'noche', corte: 0.57 },
+  novosibirskObi: { sol: [-0.8, 0.36, 0.48], suelo: 'nieve', hora: 'manana', curva: 'clara', corte: 0.56 },
   moscuPlaza: { sol: [-0.4, 0.34, 0.85], suelo: 'nieve', hora: 'nublado', curva: 'clara', corte: 0.49 },
   // Estados Unidos
   anchorageSeward: { sol: [-0.5, 0.27, 0.82], suelo: 'asfalto', hora: 'ocaso', curva: 'clara', corte: 0.45 },

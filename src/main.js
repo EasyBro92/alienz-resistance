@@ -2590,10 +2590,11 @@ const INTERLAGOS_PLANOS = [
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
 ]
 const NOVOSIBIRSK_PLANOS = [
-  // 11/12: el arco a su tamaño (380 m de luz, 88 de alto): la postal, más lejos.
-  { k: 0, pos: [70, 34, 360], mira: [0, 50, -104] },
-  { k: 0.3, pos: [40, 44, 180], mira: [0, 30, -104] },
-  { k: 0.56, pos: [20, 42, 104], mira: [0, 6, -78] },
+  // 02/01/2027: otra vez encima del puente. Desde la isla, río arriba: el arco entero de lado, con
+  // el pueblo de los pescadores debajo; se arrima sin girar casi y baja al tablero por detrás.
+  { k: 0, pos: [-372, 44, 262], mira: [10, 14, -262] },
+  { k: 0.3, pos: [-230, 50, 235], mira: [4, 12, -235] },
+  { k: 0.56, pos: [-40, 52, 128], mira: [2, 8, -150] },
   { k: 0.76, pos: [5, 36, 78], mira: [0, 5, -64] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
 ]
@@ -2742,7 +2743,7 @@ const LLEGADAS = {
   vladivostok: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-vladivostok-v1', niebla: { cerca: 700, lejos: 2800 }, lejos: 4400, planos: VLADIVOSTOK_PLANOS },
   timessquare: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-timessquare-v1', niebla: { cerca: 600, lejos: 2600 }, lejos: 4400, planos: TIMESSQUARE_PLANOS },
   interlagos: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-interlagos-v1', niebla: { cerca: 800, lejos: 3200 }, lejos: 4400, planos: INTERLAGOS_PLANOS },
-  novosibirsk: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-novosibirsk-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: NOVOSIBIRSK_PLANOS },
+  novosibirsk: { dura: 10, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-novosibirsk-v2', niebla: { cerca: 900, lejos: 5200 }, lejos: 5200, planos: NOVOSIBIRSK_PLANOS },
   anchorage: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-anchorage-v1', niebla: { cerca: 900, lejos: 3600 }, lejos: 4600, planos: ANCHORAGE_PLANOS },
   seattle: { dura: 11, corto: { desde: 0.5, dura: 5.5 }, visto: 'alienz-vuelo-seattle-v2', niebla: { cerca: 500, lejos: 6500 }, lejos: 4400, planos: SEATTLE_PLANOS },
   monterrey: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-monterrey-v1', niebla: { cerca: 900, lejos: 3800 }, lejos: 4600, planos: MONTERREY_PLANOS },

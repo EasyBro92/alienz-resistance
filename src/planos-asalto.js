@@ -27,7 +27,7 @@ export const PLANOS_ASALTO = {
   monterreyMacroplaza: [-40, 22],
   moscuPlaza: [-40, 22],
   napolesLungomare: [14, 22],
-  novosibirskObi: [-40, 22],
+  novosibirskObi: [40, 22],
   nuevaYorkPortaaviones: [40, 22],
   nuevaYorkTimes: [-32, 22],
   parisMarte: [40, 22],

@@ -732,10 +732,11 @@ export const PAISES = [
       },
       {
         name: 'Novosibirsk', llegada: 'novosibirsk', lugar: 'Siberia · sobre el río Obi helado', mapa: sitio(55.03, 82.92),
-        // Hecho en Blender (herramientas/blender/lugar_novosibirsk.py): el río helado en
-        // la noche azul del invierno. Salen de debajo del hielo, por el boquete del fondo.
-        // 11/12: el río a su anchura (760 m): niebla abierta para que se vean las orillas.
-        fondo: { hora: 'noche', cielo: 0x1c2a52, niebla: 0x33466e, nieblaCerca: 220, nieblaLejos: 1300, ambiente: 0x3a4a6a, cupula: [0x070c26, 0x34508a], sol: 0xcfe0ff },
+        // Hecho en Blender (herramientas/blender/lugar_novosibirsk.py): encima del puente
+        // de Bugrinski, al amanecer. Suben del río helado por un tronco de resina que
+        // revienta el tablero. (Hasta el 02/01/2027 se jugó abajo, en el hielo, y de noche;
+        // Isidro: «el combate era mejor en el puente».)
+        fondo: { hora: 'dia', cielo: 0xb7c3e0, niebla: 0xc9bdd2, nieblaCerca: 220, nieblaLejos: 2200, cupula: [0x7397d2, 0xf0cdc8], sol: 0xffdcc2 },
         escenario: 'novosibirskObi', suelo: 'nieve', tonoSuelo: 0xcfdcea, hitos: [],
         entrada: { z: -81, fondo: 5 },
         sinNubes: true,
