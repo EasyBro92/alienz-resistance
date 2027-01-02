@@ -462,7 +462,7 @@ export const PAISES = [
         columnas: [-6.435, -2.145, 2.145, 6.435].flatMap(x => [{ x, z: -63.36, radio: 1.8 }, { x, z: -67.93, radio: 1.8 }]),
         // `cupula`: el cielo de la partida, del mismo atardecer que el del vuelo;
         // `sol`: la luz naranja sobre soldados y alienz.
-        fondo: { hora: 'ocaso', cielo: 0xd9a27c, niebla: 0xe6b796, nieblaCerca: 150, nieblaLejos: 470, cupula: [0x8f84b4, 0xf2aa7a], sol: 0xffc890 },
+        fondo: { hora: 'ocaso', cielo: 0xd9a898, niebla: 0xdcae9e, nieblaCerca: 300, nieblaLejos: 4000, cupula: [0x6f7fb4, 0xe8a894], sol: 0xffc890 },
         sinNubes: true,
         resumen: 'Saltan por encima de las barreras, y el caparazón devuelve las balas.',
         parte: ['El templo está lleno. No de cuerpos: de estructura.',

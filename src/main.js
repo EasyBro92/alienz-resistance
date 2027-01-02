@@ -2414,8 +2414,10 @@ const ROMA_PLANOS = [
 // Partenón arriba, dorados por el sol que se pone; sube, pasa por encima de los
 // Propileos y baja a la meseta.
 const ATENAS_PLANOS = [
-  { k: 0, pos: [262, 7, 192], mira: [-4, 0, -70] },
-  { k: 0.3, pos: [150, 60, 240], mira: [0, 2, -80] },
+  // 02/01/2027, con el plano de verdad: la postal desde Filopapo, con el Licabeto detrás; rodea
+  // la roca por el sur, sobre el Odeón, y entra por encima de los Propileos.
+  { k: 0, pos: [340, 14, 430], mira: [-5, -4, -85] },
+  { k: 0.3, pos: [175, 62, 262], mira: [0, 0, -88] },
   { k: 0.56, pos: [22, 52, 132], mira: [0, 6, -62] },
   { k: 0.76, pos: [4, 36, 72], mira: [0, 5, -58] },
   { k: 0.9, pos: [-2, 23, 43], mira: [0, 3, -40] }
@@ -2720,7 +2722,7 @@ const LLEGADAS = {
   paris: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-paris-v1', niebla: { cerca: 900, lejos: 3200 }, lejos: 4200, planos: PARIS_PLANOS },
   napoles: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-napoles-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: NAPOLES_PLANOS },
   roma: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-roma-v1', niebla: { cerca: 900, lejos: 3200 }, lejos: 4200, planos: ROMA_PLANOS },
-  atenas: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-atenas-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: ATENAS_PLANOS },
+  atenas: { dura: 11, corto: { desde: 0.3, dura: 5.5 }, visto: 'alienz-vuelo-atenas-v2', niebla: { cerca: 900, lejos: 9500 }, lejos: 10500, planos: ATENAS_PLANOS },
   salonica: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-salonica-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: SALONICA_PLANOS },
   cnosos: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-cnosos-v1', niebla: { cerca: 900, lejos: 3600 }, lejos: 4600, planos: CNOSOS_PLANOS },
   alejandria: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-alejandria-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: ALEJANDRIA_PLANOS },
