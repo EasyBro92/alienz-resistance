@@ -2670,10 +2670,12 @@ const PUERTOPLATA_PLANOS = [
 // Río (10/10): el Cristo de cerca y desde abajo, con los brazos abiertos contra
 // el cielo; la cámara retrocede por la terraza, sube y se abre a la bahía.
 const RIO_PLANOS = [
-  { k: 0, pos: [5, 14, -38], mira: [0, 22, -100] },   // 11/12: el Cristo a su tamaño (38 m)
-  { k: 0.3, pos: [2, 9, -22], mira: [0, 11, -100] },
-  { k: 0.56, pos: [3, 30, 50], mira: [0, 4, -100] },
-  { k: 0.76, pos: [6, 32, 76], mira: [0, 5, -66] },
+  // 02/01/2027, con la vista de verdad: la postal —el Cristo con la Laguna e Ipanema a sus
+  // pies—, lo rodea despacio hasta tenerlo de frente, con los Dois Irmãos, y baja.
+  { k: 0, pos: [31, 33, -44], mira: [-3, 12, -100] },
+  { k: 0.3, pos: [22, 31, -26], mira: [-1, 12, -100] },
+  { k: 0.56, pos: [6, 31, 24], mira: [0, 7, -100] },
+  { k: 0.76, pos: [1, 30, 62], mira: [0, 4, -72] },
   { k: 0.9, pos: [-2, 20, 43], mira: [0, 3, -40] }
 ]
 // El portaaviones de Nueva York (10/10): la postal —la Estatua de la Libertad con
@@ -2744,7 +2746,7 @@ const LLEGADAS = {
   santodomingo: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-santodomingo-v1', niebla: { cerca: 900, lejos: 3600 }, lejos: 4600, planos: SANTODOMINGO_PLANOS },
   puertoplata: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-puertoplata-v1', niebla: { cerca: 900, lejos: 3600 }, lejos: 4600, planos: PUERTOPLATA_PLANOS },
   portaaviones: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-portaaviones-v1', niebla: { cerca: 900, lejos: 15000 }, lejos: 8200, planos: PORTAAVIONES_PLANOS },
-  rio: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-rio-v2', niebla: { cerca: 1500, lejos: 13000 }, lejos: 7600, planos: RIO_PLANOS },
+  rio: { dura: 11, corto: { desde: 0.3, dura: 5.5 }, visto: 'alienz-vuelo-rio-v3', niebla: { cerca: 1300, lejos: 9500 }, lejos: 7600, planos: RIO_PLANOS },
   manaos: { dura: 11, corto: { desde: 0.3, dura: 5.5 }, visto: 'alienz-vuelo-manaos-v2', niebla: { cerca: 700, lejos: 6500 }, lejos: 4400, planos: MANAOS_PLANOS },
   gizeh: { dura: 9, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-gizeh-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: GIZEH_PLANOS },
   marsella: { dura: 7, corto: { desde: 0.25, dura: 5.5 }, visto: 'alienz-vuelo-marsella-v1', niebla: { cerca: 900, lejos: 3400 }, lejos: 4400, planos: MARSELLA_PLANOS }

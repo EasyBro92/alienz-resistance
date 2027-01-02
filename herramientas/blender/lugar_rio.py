@@ -23,15 +23,25 @@
 #     de olas de piedra portuguesa de las aceras de Río a los lados;
 #   · lo típico: el tren rojo del Corcovado en su apeadero, la bandera, el
 #     carrito de cocos, guacamayos en la balaustrada, ipês amarillos y palmeras;
-#   · detrás, y esto se ve JUGANDO: la zona sur, la laguna, las playas, el Pan
-#     de Azúcar, la bahía y las sierras del otro lado.
+#   · detrás, y esto se ve JUGANDO: LA VISTA DE VERDAD (02/01/2027). Era una
+#     cuadrícula inventada con unos morros como gominolas; ahora sale del plano
+#     (datos/rio.mjs → rio.json, rio-plano.webp y rio-mascara.png, de
+#     OpenStreetMap): se mira al suroeste, con la Laguna a la izquierda, Ipanema
+#     y Leblon al fondo, el Jockey, y los Dois Irmãos a la derecha. El relieve
+#     (`alturas`) sale de sus 150 picos con su altura: domos donde el plano dice
+#     roca y lomas donde dice selva. Todo a la mitad respecto al pie de la
+#     estatua, que desde arriba se ve igual y cabe en el alcance de la cámara.
 
-import os, sys, math, random
+import os, sys, math, random, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import bpy, bmesh
 from horneado import *
 import horneado as H
+from vida import vn, vn_np, tejar, follaje_suelto
+from plano_real import terreno_plano, dentro_de, tessellate_polygon
+AQUI = os.path.dirname(os.path.abspath(__file__))
+DATOS = json.load(open(os.path.join(AQUI, 'datos', 'rio.json'), encoding='utf8'))
 
 SOL = (0.42, 0.62, 0.66)                 # media mañana: a la espalda y a la derecha
 iniciar('rio', 4433, eje=(0.0, -80.0), encendidas=0.0, reflejo=(0.1, 0.14, 0.2))
@@ -42,7 +52,7 @@ ZC = -100.0                              # el Cristo
 Y_PLAZA = -3.0                           # su plazoleta
 ESCALA = 0.687                           # la estatua, respecto a la de verdad (30 m de figura, 8 de pedestal)
 ALTO_PED = 8.0 * ESCALA
-ABAJO = -230.0                           # el nivel del mar, visto desde arriba (el Corcovado, a escala)
+ABAJO = -352.0                           # el nivel del mar: los 705 m del Corcovado, a la mitad como todo lo de abajo
 BASE = (12.6, -44.0)
 R_MIR = 5.9
 CAM = (0.0, 10.67, 23.83)                # la cámara de juego de este mapa (18° de picado)
@@ -165,25 +175,44 @@ def tex_tren ():
         a[15:19, c:c + 22] = (0.36, 0.46, 0.52)
     return guardar('tren', a, 88)
 
-def tex_ciudad ():
-    """La zona sur desde arriba: manzanas de azoteas claras entre calles, con algún parque."""
-    n = 512
-    a = lienzo(n, n, (0.3, 0.31, 0.31))
-    p = n // 8
-    for i in range(8):
-        for j in range(8):
-            t = random.random()
-            c = (0.2, 0.34, 0.16) if t < 0.1 else random.choice(((0.62, 0.6, 0.56), (0.56, 0.54, 0.5), (0.66, 0.6, 0.52), (0.5, 0.5, 0.52), (0.6, 0.44, 0.36)))
-            a[i * p + 5:(i + 1) * p - 5, j * p + 5:(j + 1) * p - 5] = c
-            for _ in range(5):                                             # las casas de cada manzana
-                y, x = i * p + random.randint(6, p - 22), j * p + random.randint(6, p - 22)
-                a[y:y + random.randint(8, 16), x:x + random.randint(8, 16)] *= random.uniform(0.8, 1.15)
-    a *= (0.9 + 0.2 * nube(n, n, 5, 5))[..., None]
-    return guardar('ciudad', np.clip(a, 0, 1), 84)
-
+def lee_imagen (nombre):
+    """Una imagen de datos/, en filas de arriba abajo y de 0 a 1."""
+    im = bpy.data.images.load(os.path.join(AQUI, 'datos', nombre)); im.colorspace_settings.name = 'Non-Color'; w, h = im.size
+    a = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(h, w, 4)[::-1, :, :3].copy()
+TESELA = 150.0
+def bosque (n=1024):
+    """La selva vista desde arriba, que repite: cada copa con su verde, su luz y su sombra, y algún ipê en flor."""
+    rng = np.random.default_rng(2027); hoja, ramas = H._manchas_fft(rng, n, 0.5), H._manchas_fft(rng, n, 1.05)
+    a = np.full((n, n, 3), 0.1, np.float32) * np.array((0.9, 1.25, 0.6), np.float32); k, px = 2600, n / TESELA
+    VER = [(0.25, 0.37, 0.14), (0.19, 0.31, 0.12), (0.31, 0.42, 0.17), (0.16, 0.27, 0.12), (0.36, 0.44, 0.2), (0.22, 0.35, 0.18)]
+    for x, y, r, q in zip(rng.random(k) * n, rng.random(k) * n, (1.5 + 2.4 * rng.random(k) ** 1.6) * px, rng.random((k, 3))):
+        R = int(r * 1.3) + 1; vv, uu = np.mgrid[-R:R + 1, -R:R + 1].astype(np.float32); ang = np.arctan2(vv, uu)
+        caja_ = np.ix_((np.arange(-R, R + 1) + int(y)) % n, (np.arange(-R, R + 1) + int(x)) % n); d = np.hypot(uu, vv) / (r * (0.72 + 0.5 * ramas[caja_] + 0.05 * np.sin(ang * 3 + q[0] * 9)))
+        c = np.array((0.78, 0.62, 0.16) if q[2] > 0.988 else VER[int(q[0] * 997) % len(VER)], np.float32)
+        luz = np.clip(1.0 + 0.34 * (uu * 0.45 + vv * 0.7) / r, 0.58, 1.26) * (0.5 + 0.5 * hoja[caja_] + 0.5 * ramas[caja_]) * (1 - 0.34 * np.clip(d, 0, 1) ** 4); m = np.clip((1 - d) * 5, 0, 1)[..., None]
+        a[caja_] = a[caja_] * (1 - m) + c * luz[..., None] * m
+    return np.clip(a, 0, 1)
+BOSQUE_A = bosque()
+X0_, Z0_, AN_, FO_ = DATOS['zonas']['plano']
+def tex_zona_sur ():
+    """El plano pintado, con lo que le falta a un dibujo: grano, manchas, la selva copa a copa y la bruma de lejos."""
+    a = lee_imagen('rio-plano.webp'); Hh, W = a.shape[:2]; yy, xx = np.mgrid[0:Hh, 0:W].astype(np.float32); X, Z = X0_ + xx / W * AN_, Z0_ + yy / Hh * FO_
+    a *= (0.8 + 0.28 * vn_np(X / 46.0, Z / 46.0) + 0.14 * vn_np(X / 7.0, Z / 7.0) + 0.1 * np.random.default_rng(3).random((Hh, W)))[..., None]
+    k = 8; b = BOSQUE_A.reshape(1024 // k, k, 1024 // k, k, 3).mean((1, 3)); n = b.shape[0]; copas = b[((Z / TESELA) % 1 * n).astype(int) % n, ((X / TESELA) % 1 * n).astype(int) % n] * (0.8 + 0.4 * vn_np(X / 90.0, Z / 90.0))[..., None]
+    verde = np.clip((a[..., 1] - np.maximum(a[..., 0], a[..., 2])) * 14 - 0.1, 0, 1) * (a[..., 1] < 0.46); a = a * (1 - verde[..., None]) + copas * verde[..., None]
+    prado = np.clip((a[..., 1] - np.maximum(a[..., 0], a[..., 2])) * 9 - 0.3, 0, 1)[..., None] * (1 - verde[..., None]); a = a * (1 - prado) + np.array((0.37, 0.45, 0.24), np.float32) * (a.mean(2, keepdims=True) / 0.42) * prado
+    return guardar('zona-sur', np.clip(a * 0.96, 0, 1), 84)
+def tex_orla ():
+    """La orilla de lejos: arena mojada, la rompiente y el agua verde que se va al azul."""
+    n = 128; yy, xx = np.mgrid[0:n, 0:512].astype(np.float32); v = 1 - yy / n; a = np.zeros((n, 512, 3), np.float32); par = [(0.0, (0.90, 0.83, 0.66)), (0.12, (0.72, 0.66, 0.52)), (0.2, (0.50, 0.74, 0.72)), (0.5, (0.24, 0.56, 0.64)), (1.0, (0.13, 0.40, 0.60))]
+    for k in range(3): a[..., k] = np.interp(v, [p[0] for p in par], [p[1][k] for p in par])
+    for c, g in ((0.17, 0.05), (0.33, 0.03), (0.47, 0.018)):
+        e = np.clip(1 - np.abs(v - c - 0.05 * (vn_np(xx / 30.0 + c * 90, v * 0) - 0.5) * 2) / g, 0, 1) * np.clip(vn_np(xx / 11.0, v * 9 + c * 50) * 2.2 - 0.5, 0, 1); a = a * (1 - e[..., None]) + np.array((0.96, 0.97, 0.96)) * e[..., None]
+    return guardar('orla', np.clip(a, 0, 1), 88)
+def tex_laguna (): return guardar('laguna', np.clip(lienzo(64, 64, (0.17, 0.42, 0.47)), 0, 1), 84)
 def tex_mar ():
     n = 256
-    a = lienzo(n, n, (0.13, 0.4, 0.6)) * (0.9 + 0.2 * nube(n, n, 5, 5))[..., None]
+    a = lienzo(n, n, (0.09, 0.35, 0.57)) * (0.9 + 0.2 * nube(n, n, 5, 5))[..., None]
     a *= (0.97 + 0.06 * E.rng.random((n, n)).astype(np.float32))[..., None]
     return guardar('mar', np.clip(a, 0, 1), 86)
 
@@ -193,7 +222,10 @@ ESTEATITA = material('esteatita', tex_esteatita(), rug=0.7)
 ROCA = material('roca', de_polyhaven('rock_face_03', 512, 0x74706a, 0.6), rug=1.0)
 BANDERA = material('bandera', tex_bandera(), rug=0.9)
 TREN = material('tren', tex_tren(), rug=0.5)
-CIUDAD_S = material('ciudad-suelo', tex_ciudad(), rug=1.0)
+ZONA_SUR = material('zona-sur', tex_zona_sur(), rug=1.0)
+ORLA = material('orla-playa', tex_orla(), rug=0.5)
+BOSQUE = material('bosque-rio', guardar('bosque-rio', BOSQUE_A, 84), rug=1.0)
+PENON = material('penon', de_polyhaven('rock_face_03', 512, 0x8d8478, 0.55), rug=1.0)
 MAR = material('mar', tex_mar(), rug=0.2)
 # OJO: los colores lisos van en LINEAL.
 PIEDRA_C = material('esteatita-lisa', color=(0.5, 0.52, 0.46), rug=0.7)
@@ -202,7 +234,7 @@ HIERRO = material('hierro', color=(0.03, 0.035, 0.03), rug=0.6)
 FAROL = material('farol', color=(0.9, 0.86, 0.72), rug=0.3)
 BRONCE = material('bronce', color=(0.08, 0.07, 0.04), rug=0.5)
 VERDE = material('brillo-verde', color=(0.25, 1.0, 0.45), emite=2.2)
-SELVA = [material(f'selva-{i}', color=c, rug=1.0) for i, c in enumerate([(0.03, 0.1, 0.03), (0.04, 0.13, 0.04), (0.06, 0.16, 0.05)])]
+SELVA = [material(f'selva-{i}', color=c, rug=1.0) for i, c in enumerate([(0.055, 0.14, 0.035), (0.085, 0.185, 0.045), (0.13, 0.235, 0.055), (0.18, 0.26, 0.075)])]
 IPE = material('ipe', color=(0.85, 0.6, 0.03), rug=1.0)                              # el ipê amarillo, en flor
 TRONCO = material('tronco', color=(0.07, 0.05, 0.04))
 MADERA = material('madera', color=(0.16, 0.1, 0.05), rug=0.9)
@@ -216,13 +248,11 @@ PLUMA = {k: material(f'pluma-{k}', color=c, rug=0.8) for k, c in
 MONTE_S = material('monte-selva', color=(0.05, 0.14, 0.06), rug=1.0)
 MONTE_R = material('monte-roca', color=(0.3, 0.28, 0.26), rug=1.0)
 MONTE_L = material('monte-lejos', color=(0.22, 0.32, 0.4), rug=1.0)
-LAGUNA = material('laguna', color=(0.14, 0.34, 0.44), rug=0.1)
-ARENA = material('arena-playa', color=(0.86, 0.8, 0.62), rug=1.0)
-BOSQUE = material('bosque-llano', color=(0.06, 0.17, 0.07), rug=1.0)
-CIUDAD = [material(f'ciudad-{i}', color=c, rug=0.9) for i, c in enumerate([(0.42, 0.4, 0.37), (0.34, 0.34, 0.35), (0.44, 0.37, 0.3), (0.28, 0.3, 0.34), (0.5, 0.48, 0.44)])]   # apagados: claros y en fila parecían lápidas
+LAGUNA = material('laguna', tex_laguna(), rug=0.1)
+CIUDAD = [material(f'ciudad-{i}', tex_crema(f'rio-{i}', c, balcon=b), rug=0.9) for i, (c, b) in enumerate([((0.90, 0.88, 0.83), 0.5), ((0.80, 0.77, 0.72), 0.7), ((0.86, 0.78, 0.68), 0.4)])] + [material('ciudad-of', tex_oficina('rio-of', (0.78, 0.76, 0.72), (0.3, 0.38, 0.44)))]
+AZOTEA_L = material('azotea-lisa', color=(0.56, 0.53, 0.48), rug=1.0)
 FAVELA = [material(f'favela-{i}', color=c, rug=0.9) for i, c in enumerate([(0.6, 0.3, 0.2), (0.7, 0.55, 0.3), (0.3, 0.45, 0.6), (0.65, 0.62, 0.55), (0.5, 0.25, 0.3), (0.3, 0.5, 0.35)])]
 ALA = [material(f'ala-{i}', color=c, rug=0.8) for i, c in enumerate([(0.9, 0.2, 0.05), (0.95, 0.8, 0.05)])]
-NUBE = material('nube', color=(0.9, 0.92, 0.95), rug=1.0)
 CIELO = material('cielo', tex_cielo(
     [(0.0, (0.82, 0.9, 0.96)), (0.07, (0.66, 0.84, 0.98)), (0.25, (0.4, 0.68, 0.96)), (0.6, (0.2, 0.48, 0.9)), (1.0, (0.1, 0.34, 0.8))],
     (SOL[0], SOL[2]), 0.42, (0.3, 0.26, 0.16), ((1.0, 1.0, 1.0), (0.92, 0.94, 0.98)), cuanta_nube=0.16), emite=1.0)
@@ -356,11 +386,8 @@ comprobar_paso(('E', 'EP', 'P', 'EV', 'K'))
 contorno = [(-(BORDE + 0.4), Z_ATRAS), (BORDE + 0.4, Z_ATRAS), (BORDE + 0.4, Z_FIN - 0.4), (-(BORDE + 0.4), Z_FIN - 0.4)]
 prisma('FV', ROCA, contorno, -44.0, -0.02, baldosa=5.0)
 prisma('FV', ROCA, [(-7.0, Z_FIN - 0.3), (7.0, Z_FIN - 0.3), (7.0, Z_FIN - 6.4), (-7.0, Z_FIN - 6.4)], -44.0, Y_PLAZA - 0.3, baldosa=5.0)
-monte('FV', MONTE_R, 0.0, -10.0, 190.0, -26.0 - ABAJO, y0=ABAJO, seg=16, anillos=6, pico=1.0)
-monte('FV', MONTE_R, 0.0, -98.0, 150.0, -30.0 - ABAJO, y0=ABAJO, seg=16, anillos=6, pico=1.0)
-monte('FV', MONTE_S, -30.0, -120.0, 760.0, 150.0, y0=ABAJO, seg=18, anillos=5, pico=0.9)
-for cx, cz, radio, alto in ((-330.0, 180.0, 380.0, 170.0), (260.0, 330.0, 420.0, 190.0), (-520.0, -160.0, 360.0, 130.0), (520.0, 60.0, 380.0, 150.0), (-160.0, 620.0, 460.0, 210.0)):
-    monte('FV', MONTE_S, cx, cz, radio, alto, y0=ABAJO, seg=18, anillos=5, pico=0.9)     # el macizo de Tijuca
+monte('FV', MONTE_R, 0.0, -10.0, 120.0, 190.0, y0=-216.0, seg=16, anillos=6, pico=1.0)
+monte('FV', MONTE_R, 0.0, -98.0, 100.0, 186.0, y0=-216.0, seg=16, anillos=6, pico=1.0)
 def fuera_de_todo (x, z, margen=1.5):
     if abs(x) < BORDE + margen and Z_FIN - margen < z < Z_ATRAS + margen:
         return False
@@ -381,79 +408,136 @@ for _ in range(900):                                                            
     if d > 46 or random.random() < d / 60:
         continue
     y = -4.5 - d * 0.75 - random.uniform(0, 3) + (Y_PLAZA if z < Z_FIN else 0.0)
-    copa('FV', IPE if random.random() < 0.05 else random.choice(SELVA), x, z, y, r, r * random.uniform(0.6, 0.85), sub=1)
+    m_, ry_ = IPE if random.random() < 0.05 else random.choice(SELVA), r * random.uniform(0.6, 0.85)
+    if d < 22: follaje_suelto('FV', m_, x, z, y, r, ry_, fino=2, n=26, largo=1.15)
+    else: copa('FV', m_, x, z, y, r, ry_, sub=2)
     n_copas += 1
 for x, z, alto, y in ((-12.4, -6.0, 9.0, -6.0), (-13.5, 4.0, 10.0, -7.0), (12.2, -12.0, 8.0, -6.5), (13.0, -64.0, 9.0, -7.0), (-12.0, -74.0, 9.0, -8.0), (12.6, 6.0, 9.5, -7.0), (-17.5, -40.0, 9.0, -9.0)):
     palmera('FV', TRONCO, SELVA[1:], x, z, alto=alto, y=y)
 print('COPAS', n_copas)
 
-# El mar, y la zona sur al frente: la ciudad entre los morros, la laguna y las playas.
-rect('FP', MAR, -7600.0, 7600.0, -7600.0, 7600.0, ABAJO, 700.0)
-rect('FP', BOSQUE, -2600.0, 2600.0, -1000.0, 2600.0, ABAJO + 3.0, 300.0)               # Tijuca, a la espalda y al pie
-def costa (x):
-    return -2560.0 - 110.0 * math.cos(x / 330.0) - 70.0 * math.sin(x / 140.0 + 1.0)
-xs_c = list(np.arange(-2600.0, 2601.0, 100.0))
-for x0, x1 in zip(xs_c, xs_c[1:]):
-    cara('FP', CIUDAD_S if abs(x0 + 50) < 1500 else BOSQUE, [P(x0, -1000.0, ABAJO + 4.0), P(x1, -1000.0, ABAJO + 4.0), P(x1, costa(x1), ABAJO + 4.0), P(x0, costa(x0), ABAJO + 4.0)], hacia=ARRIBA, baldosa=480.0)
-    cara('FP', ARENA, [P(x0, costa(x0) + 6.0, ABAJO + 6.0), P(x1, costa(x1) + 6.0, ABAJO + 6.0), P(x1, costa(x1) - 34.0, ABAJO + 6.0), P(x0, costa(x0) - 34.0, ABAJO + 6.0)], hacia=ARRIBA)
-lx, lz = polar(-6.5, 2330.0)                                                         # la laguna Rodrigo de Freitas
-cara('FP', LAGUNA, [P(lx + 230 * math.cos(a) * (1 + 0.12 * math.sin(3 * a)), lz + 130 * math.sin(a), ABAJO + 8.0) for a in np.linspace(0, 2 * math.pi, 22)[:-1]], hacia=ARRIBA)
-morros = []
-for grados, d, radio, alto, mat, pico in (
-        (-10.4, 2640.0, 120.0, 200.0, MONTE_R, 0.55), (-8.9, 2570.0, 105.0, 150.0, MONTE_R, 0.6),      # Dois Irmãos
-        (10.2, 2300.0, 170.0, 150.0, MONTE_S, 0.7), (3.4, 2380.0, 140.0, 100.0, MONTE_S, 0.7), (-2.6, 2470.0, 120.0, 90.0, MONTE_S, 0.7),
-        (-17.0, 2200.0, 260.0, 190.0, MONTE_S, 0.8), (17.0, 2100.0, 260.0, 170.0, MONTE_S, 0.8), (150.0 / 20, 700.0, 130.0, 95.0, MONTE_S, 0.7)):
-    x, z = polar(grados, d)
-    morros.append((x, z, radio, monte('FV', mat, x, z, radio, alto, y0=ABAJO, seg=14, anillos=6, pico=pico)))
-# El Pan de Azúcar y el morro de Urca, en la boca de la bahía, sobre su lengua de tierra.
-px, pz = polar(6.6, 3300.0)
-ux, uz = polar(4.3, 3080.0)
-monte('FV', MONTE_R, px, pz, 115.0, 205.0, y0=ABAJO, seg=14, anillos=8, pico=0.4)
-monte('FV', MONTE_R, ux, uz, 110.0, 95.0, y0=ABAJO, seg=14, anillos=5, pico=0.5)
-cara('FP', BOSQUE, [P(ux - 150, costa(ux) + 10, ABAJO + 4.0), P(ux + 260, costa(ux) + 10, ABAJO + 4.0), P(px + 150, pz - 120, ABAJO + 4.0), P(px - 60, pz - 150, ABAJO + 4.0), P(ux - 170, uz - 60, ABAJO + 4.0)], hacia=ARRIBA)
-barra('FV', HIERRO, P(ux, uz, ABAJO + 98.0), P(px, pz, ABAJO + 207.0), 0.8)            # el cable del bondinho
-cubo('FV', AMARILLO, P((ux + px) / 2, (uz + pz) / 2, ABAJO + 148.0), (7.0, 7.0, 5.0))
-def en_un_morro (x, z, margen=0.0):
-    return any(math.hypot(x - mx, z - mz) < r + margen for mx, mz, r, _ in morros)
-n_ed = 0
-for gx in np.arange(-1500.0, 1500.0, 60.0):
-    for gz in np.arange(-2640.0, -1040.0, 60.0):
-        x, z = gx + 30.0, gz + 30.0
-        orilla = z < costa(x) + 260.0
-        if z < costa(x) + 30.0 or en_un_morro(x, z) or math.hypot((x - lx) / 250.0, (z - lz) / 150.0) < 1.0 or random.random() > (0.8 if orilla else 0.3):
-            continue
-        a = random.uniform(11.0, 17.0)
-        alto = random.uniform(24.0, 46.0) if orilla else random.uniform(8.0, 24.0)
-        cubo('FV', random.choice(CIUDAD), P(x + random.uniform(-16, 16), z + random.uniform(-16, 16), ABAJO + 4.0 + alto / 2), (a, a * random.uniform(0.7, 1.5), alto), random.choice((0.0, 0.0, 0.5)))
-        n_ed += 1
-# Las favelas, subiendo por la falda de dos morros.
+# --- EL RELIEVE, de los picos y de la máscara (rojo: monte · verde: roca · azul: agua) ------------
+MASC = lee_imagen('rio-mascara.png'); MX0, MZ0, MAN, MFO = DATOS['zonas']['mascara']; NG_ = 256; kk = MASC.shape[0] // NG_
+TROZO = MASC.reshape(NG_, kk, NG_, kk, 3).mean((1, 3)); gx, gz = np.meshgrid(MX0 + (np.arange(NG_) + 0.5) / NG_ * MAN, MZ0 + (np.arange(NG_) + 0.5) / NG_ * MFO)
+def mira (m, X, Z):
+    """El valor de una rejilla (interpolado) en esos puntos."""
+    u, v = np.clip((X - MX0) / MAN * NG_ - 0.5, 0, NG_ - 1.001), np.clip((Z - MZ0) / MFO * NG_ - 0.5, 0, NG_ - 1.001); i, j = v.astype(int), u.astype(int); a, b = v - i, u - j
+    return m[i, j] * (1 - a) * (1 - b) + m[i, j + 1] * (1 - a) * b + m[i + 1, j] * a * (1 - b) + m[i + 1, j + 1] * a * b
+def lejania (m):
+    """A cuántos metros está cada celda de la más cercana que cumpla `m`."""
+    q = np.pad(m, 1, mode="edge"); dentro = q[:-2, 1:-1] & q[2:, 1:-1] & q[1:-1, :-2] & q[1:-1, 2:]; b = m & ~dentro      # solo su borde, que son cuatro celdas
+    f = np.stack([gx[b], gz[b]], 1).astype(np.float32); d = np.empty(gx.shape, np.float32)
+    for i in range(NG_): d[i] = np.sqrt(np.min((gx[i][:, None] - f[:, 0]) ** 2 + (gz[i][:, None] - f[:, 1]) ** 2, axis=1))
+    return np.where(m, 0.0, d)
+D_LLANO, D_AGUA, ROCA_ = lejania(TROZO[..., 0] < 0.5), lejania(TROZO[..., 2] > 0.5), TROZO[..., 1]
+liso = lambda v, a, b: (lambda q: q * q * (3 - 2 * q))(np.clip((v - a) / (b - a), 0, 1))
+PICOS = []
+for x, z, h, nombre in DATOS['picos']:
+    if not (MX0 < x < MX0 + MAN and MZ0 < z < MZ0 + MFO): continue
+    domo = float(np.max(mira(ROCA_, x + np.array((0, 50, -50, 0, 0.0)), z + np.array((0, 0, 0, 50, -50.0))))) > 0.3 or nombre in ('Pão de Açúcar', 'Irmão Maior', 'Irmão Menor', 'Pedra da Gávea')
+    d = float(mira(D_LLANO, np.array(x), np.array(z))); PICOS.append((x, z, h, min(max(1.05 * d, 0.62 * h), 1.7 * h) if domo else min(max(1.3 * d, 1.0 * h), 2.5 * h), domo))
+def alturas (X, Z):
+    """Metros sobre el mar: el pico que mande en cada punto (domo de granito o loma de selva) y, entre medias, la falda."""
+    dl, da = mira(D_LLANO, X, Z), mira(D_AGUA, X, Z); tx, tz = X + 34.0 * (vn_np(X / 70.0, Z / 70.0) - 0.5), Z + 34.0 * (vn_np(X / 70.0 + 9, Z / 70.0) - 0.5)
+    h = 0.42 * np.minimum(dl, 330.0) * (0.55 + 0.9 * vn_np(X / 160.0, Z / 160.0))
+    for x, z, a, r, domo in PICOS:
+        t_ = np.hypot(tx - x, tz - z) / r; c = a * (np.clip(1 - t_ ** 2.3, 0, 1) ** 0.85 if domo else 0.5 + 0.5 * np.cos(math.pi * np.clip(t_, 0, 1)))
+        k = 9.0; d_ = np.abs(h - c); h = np.maximum(h, c) + np.where(c > 1.0, k * np.log1p(np.exp(-d_ / k)) * np.clip(np.minimum(h, c) / 30.0, 0, 1), 0.0)
+    h = h * (1 + 0.24 * (vn_np(X / 44.0, Z / 44.0) - 0.5) + 0.12 * (vn_np(X / 17.0, Z / 17.0) - 0.5))
+    # Al pie del mirador baja a pico: por encima de eso solo están la peña y sus árboles.
+    cerca_ = np.hypot(np.maximum(np.abs(X) - 15.0, 0), np.maximum(np.maximum(-Z - 116.0, Z - Z_ATRAS), 0)); h = np.minimum(h, -ABAJO - 34.0 - 0.85 * cerca_ + 7.0 * np.maximum(0, cerca_ - 170.0) + 10.0 * (vn_np(X / 20.0, Z / 20.0) - 0.5))
+    return h * liso(da, 2.0, 40.0)
+ang_ = np.radians(np.concatenate([np.arange(-118, -42, 4.0), np.arange(-42, 42, 0.62), np.arange(42, 119, 4.0)])); rad_ = [26.0]
+while rad_[-1] < 6400.0: r_ = rad_[-1]; rad_.append(r_ + (max(9.0, 0.058 * r_) if r_ < 1000 else 46.0 if r_ < 3300 else 92.0))
+# Los montes de lejos llevan UNA imagen pintada desde donde se miran (azimut por altura de la
+# vista): la roca y la selva se reparten punto a punto, por la cuesta, y no cara a cara, que
+# dejaba el borde en dientes de sierra. Como están a más de medio kilómetro, moverse unos
+# metros por la terraza no la descoloca.
+OJO = (4.0, 32.0, 0.0); AZ, E0_, E1_ = math.radians(44.0), math.radians(-34.0), math.radians(4.0)
+def tex_montes (W=2048, Hh=1024):
+    az = np.linspace(-AZ, AZ, W // 2); rs = np.geomspace(330.0, 6600.0, 460); A_, R_ = np.meshgrid(az, rs, indexing='ij')
+    X, Z = OJO[0] + R_ * np.sin(A_), OJO[2] - R_ * np.cos(A_); h = alturas(X, Z); roc = mira(ROCA_, X, Z)
+    dr = np.gradient(h, axis=1) / np.gradient(rs)[None, :]; da = np.gradient(h, axis=0) / (R_ * (az[1] - az[0])); ny = 1 / np.sqrt(1 + dr ** 2 + da ** 2)
+    el = np.maximum.accumulate(np.arctan2(ABAJO + h - OJO[1], R_), axis=1); filas = E1_ + (E0_ - E1_) * (np.arange(Hh) + 0.5) / Hh; k = np.empty((Hh, W // 2), np.float32)
+    for i in range(W // 2): k[:, i] = np.interp(filas, el[i] + np.arange(len(rs)) * 1e-9, np.arange(len(rs)))   # en qué punto del rayo toca el monte
+    k = np.repeat(k, 2, axis=1); k[:, 1:-1:2] = (k[:, 1:-1:2] + k[:, 2::2]) / 2; ci = np.minimum(np.arange(W) // 2, W // 2 - 1); k0 = np.minimum(k.astype(int), len(rs) - 2); f_ = k - k0
+    saca = lambda m: m[ci[None, :], k0] * (1 - f_) + m[ci[None, :], k0 + 1] * f_
+    X, Z, h, ny, roc, R_ = (saca(m) for m in (X, Z, h, ny, roc, R_)); lado = R_ * np.linspace(-AZ, AZ, W)[None, :]
+    grano = vn_np(X / 60.0, Z / 60.0) * 0.5 + vn_np(lado / 26.0, h / 48.0) * 0.32 + vn_np(lado / 9.0, h / 15.0) * 0.18
+    roca_ = np.clip((roc * 0.5 + (1 - ny) * 1.25 + (grano - 0.5) * 1.0 - 0.56) * 7.0 + 0.5, 0, 1)
+    n = BOSQUE_A.shape[0]; toma = lambda u, v: BOSQUE_A[(v * n).astype(int) % n, (u * n).astype(int) % n]; llano = np.clip((ny - 0.62) * 6, 0, 1)[..., None]
+    selva = toma(X / TESELA, Z / TESELA) * llano + toma(lado / TESELA, -h / TESELA) * (1 - llano); selva = selva * (0.72 + 0.56 * vn_np(X / 120.0, Z / 120.0))[..., None] * 1.06
+    veta = 0.5 * vn_np(lado / 7.0, h / 110.0) + 0.3 * vn_np(lado / 2.6, h / 60.0) + 0.2 * vn_np(lado / 30.0, h / 14.0)     # chorreras de agua en el granito
+    piedra = np.array((0.60, 0.565, 0.52), np.float32) * (0.62 + 0.72 * veta)[..., None]; liquen = np.clip((vn_np(lado / 17.0, h / 40.0) - 0.62) * 5, 0, 1)[..., None]; piedra = piedra * (1 - 0.35 * liquen) + np.array((0.30, 0.33, 0.20), np.float32) * 0.35 * liquen
+    orla_ = np.clip(1 - np.abs(roca_ - 0.35) * 3.2, 0, 1)[..., None]; a = selva * (1 - roca_[..., None]) + piedra * roca_[..., None]
+    return guardar('montes', np.clip(a * (1 - 0.3 * orla_), 0, 1), 86)
+MONTES = material('montes', tex_montes(), rug=1.0)
+def uv_montes (p):
+    dx, dz, dy = p.x - OJO[0], -p.y - OJO[2], p.z - OJO[1]; return (math.atan2(dx, -dz) + AZ) / (2 * AZ), (math.atan2(dy, math.hypot(dx, dz)) - E0_) / (E1_ - E0_)
+RR, AA = np.meshgrid(np.array(rad_), ang_, indexing='ij'); RX, RZ = RR * np.sin(AA), ZC - RR * np.cos(AA); RH = alturas(RX, RZ); ROC = mira(ROCA_, RX, RZ); n_t = [0, 0, 0]
+for i in range(RX.shape[0] - 1):
+    for j in range(RX.shape[1] - 1):
+        e = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]; hs = [float(RH[c]) for c in e]
+        if max(hs) < 5.0 or (RR[i, j] > 1500 and abs(math.degrees(AA[i, j])) > 50): continue
+        pts = [P(float(RX[c]), float(RZ[c]), ABAJO + (h - 2.0 if h < 5.0 else h)) for c, h in zip(e, hs)]; nrm = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized(); cuesta = abs(nrm.z)
+        roca_ = cuesta < 0.62 and (np.mean([ROC[c] for c in e]) > 0.25 or cuesta < 0.42) or np.mean([ROC[c] for c in e]) > 0.72
+        if RR[i, j] > 520 and abs(math.degrees(AA[i, j])) < 41:
+            q = [uv_montes(p) for p in pts]
+            if all(0 < u < 1 and 0 < v < 1 for u, v in q): cara('FV', MONTES, pts, uvs=q, hacia=ARRIBA).smooth = True; n_t[2] += 1; continue
+        u0, v0 = math.floor(pts[0].x / TESELA), math.floor(pts[0].y / TESELA); uvs = [(p.x / TESELA - u0, p.y / TESELA - v0) for p in pts]
+        if roca_ or cuesta < 0.66:
+            u_ = V((-nrm.y, nrm.x, 0)).normalized() if cuesta < 0.999 else V((1, 0, 0)); v_ = nrm.cross(u_); T_ = 95.0 if roca_ else TESELA; uvs = [((p - pts[0]).dot(u_) / T_ + (j * 0.37) % 1, (p - pts[0]).dot(v_) / T_ + (i * 0.61) % 1) for p in pts]
+        cara('FV', PENON if roca_ else BOSQUE, pts, uvs=uvs, hacia=ARRIBA).smooth = True; n_t[int(roca_)] += 1
+print('RELIEVE', n_t, round(time.time() - H.E.t0, 1), 's')
+def alto_en (x, z): return float(alturas(np.array([[float(x)]]), np.array([[float(z)]]))[0, 0])
+# --- EL LLANO, recortado por la costa; la laguna; la orla de las playas; y el mar ----------------
+ORILLA = [tuple(q) for q in DATOS['orilla']]
+TIERRA = ORILLA + [(-1651.0, 3000.0), (6100.0, 3000.0)]
+def de_llano (x0, x1, z0, z1):
+    if X0_ <= x0 and x1 <= X0_ + AN_ and Z0_ <= z0 and z1 <= Z0_ + FO_: return ZONA_SUR, lambda x, z: ((x - X0_) / AN_, 1 - (z - Z0_) / FO_)
+    return BOSQUE, lambda x, z: (x / TESELA, -z / TESELA)
+terreno_plano('FP', TIERRA, (-3000.0, X0_, -800.0, -100.0, 600.0, X0_ + AN_, 3000.0), (-5200.0, Z0_, -2300.0, -1300.0, Z0_ + FO_, 800.0), de_llano, y=ABAJO + 3.0)
+for l in DATOS['laguna']:
+    if len(l) < 40: continue
+    for t_ in tessellate_polygon([[P(*q) for q in l]]): cara('FP', LAGUNA, [P(*l[i], ABAJO + 5.0) for i in t_], hacia=ARRIBA, baldosa=90.0)
+s_ = 0.0; no = []
+for i, (x, z) in enumerate(ORILLA):
+    a, b = ORILLA[max(0, i - 1)], ORILLA[min(len(ORILLA) - 1, i + 1)]; l_ = max(1e-3, math.hypot(b[0] - a[0], b[1] - a[1])); no.append(((b[1] - a[1]) / l_, -(b[0] - a[0]) / l_))
+m_ = (ORILLA[400][0] + no[400][0] * 6, ORILLA[400][1] + no[400][1] * 6); SG = -1.0 if dentro_de(TIERRA, *m_) else 1.0
+for (a, na), (b, nb_) in zip(zip(ORILLA, no), zip(ORILLA[1:], no[1:])):
+    if math.hypot(a[0], a[1] - ZC) > 3600 or a[1] > -300: continue
+    l_ = math.hypot(b[0] - a[0], b[1] - a[1]) / 150.0; f = lambda q, n_, d: P(q[0] + n_[0] * d * SG, q[1] + n_[1] * d * SG, ABAJO + (4.0 if d < 0 else 1.6))
+    cara('FP', ORLA, [f(a, na, -3.0), f(b, nb_, -3.0), f(b, nb_, 30.0), f(a, na, 30.0)], uvs=[(s_, 0.0), (s_ + l_, 0.0), (s_ + l_, 1.0), (s_, 1.0)], hacia=ARRIBA); s_ = (s_ + l_) % 64
+rect('FP', MAR, -7600.0, 7600.0, -7600.0, 1500.0, ABAJO, 420.0)
+# --- LA CIUDAD: los edificios de cuatro plantas para arriba, con su altura; los bajos van pintados ---
+n_ed = 0; PIES = alturas(np.array([[c[0] for c in DATOS['casas']]]), np.array([[c[1] for c in DATOS['casas']]]))[0]
+for (x, z, w, d, g, h), pie in zip(DATOS['casas'], PIES):
+    y = ABAJO + 3.0 + max(0.0, float(pie) - 3.0); c, s = math.cos(g), math.sin(g); mat = CIUDAD[3] if h > 24 and w * d > 260 else random.choice(CIUDAD[:3]); n_ed += 1
+    e = [(x + a * w / 2 * c - b * d / 2 * s, z + a * w / 2 * s + b * d / 2 * c) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; u0, v0 = random.randint(0, 3) / 4, random.randint(0, 3) / 4
+    for (p, q, l_) in ((e[0], e[1], w), (e[1], e[2], d), (e[2], e[3], w), (e[3], e[0], d)):
+        f = V(((p[0] + q[0]) / 2 - x, -((p[1] + q[1]) / 2 - z), 0))
+        if f.dot(P(0, 0) - P(x, z)) < 0: continue                                       # las que dan la espalda no se ven nunca
+        l_, k_ = max(1, round(l_ / 1.7)) / 4, max(1, round(h / 1.6)) / 4; cara('FV', mat, [P(*p, y - 4.0), P(*q, y - 4.0), P(*q, y + h), P(*p, y + h)], uvs=[(u0, v0), (u0 + l_, v0), (u0 + l_, v0 + k_), (u0, v0 + k_)], hacia=f)
+    cara('FV', AZOTEA_L, [P(*q, y + h) for q in e], hacia=ARRIBA)
+# Las favelas, trepando por las faldas de Rocinha y de Vidigal.
 n_fav = 0
-for mx, mz, radio, altura in (morros[2], morros[7]):
-    for _ in range(90):
-        a, d = random.uniform(0.2, 2.9), random.uniform(0.45, 0.95) * radio                # la cara que mira a la cámara
-        x, z = mx + d * math.cos(a), mz + d * math.sin(a)
-        y = altura(x, z)
-        if y is None:
-            continue
-        t = random.uniform(6.0, 10.0)
-        cubo('FV', random.choice(FAVELA), P(x, z, y + t * 0.3), (t, t, t * 0.8), random.uniform(0, 1.5))
-        n_fav += 1
-print('EDIFICIOS', n_ed, 'FAVELA', n_fav)
-# Las islas de fuera, y las sierras del otro lado de la bahía cerrando el horizonte.
-for grados, d, radio, alto in ((-4.0, 4000.0, 100.0, 60.0), (-0.8, 4300.0, 80.0, 45.0), (2.6, 4500.0, 110.0, 70.0), (-13.0, 3900.0, 120.0, 60.0)):
-    x, z = polar(grados, d)
-    monte('FV', MONTE_L, x, z, radio, alto, y0=ABAJO, seg=12, anillos=4, pico=0.7)
-for g0, d0, g1, d1, alto in ((-42.0, 5200.0, -9.0, 5600.0, 330.0), (-13.0, 5900.0, 14.0, 5700.0, 360.0), (10.0, 5500.0, 44.0, 5200.0, 340.0), (-80.0, 4200.0, -40.0, 5000.0, 300.0), (40.0, 5000.0, 80.0, 4200.0, 300.0)):
-    (x0, z0), (x1, z1) = polar(g0, d0), polar(g1, d1)
-    sierra('FV', MONTE_L, x0, z0, x1, z1, 520.0, alto, y0=ABAJO)
-monte('FV', MONTE_L, -600.0, 3000.0, 1500.0, 400.0, y0=ABAJO, seg=18, anillos=5, pico=0.9)
-for _ in range(16):                                                                  # jirones de nube por debajo de la terraza
-    x, z = random.uniform(-900.0, 900.0), random.uniform(-1400.0, 500.0)
-    if math.hypot(x, z + 20.0) < 160.0 or (abs(x) < 260.0 and z < 0.0):
-        continue
-    y = random.uniform(-170.0, -70.0)
-    for _ in range(5):
-        elipsoide('FV', NUBE, en(x + random.uniform(-40, 40), z + random.uniform(-30, 30), y + random.uniform(-6, 6)), (random.uniform(30, 60), random.uniform(24, 44), random.uniform(8, 14)))
+rumbo = lambda g, d: (d * math.sin(math.radians(g - 208.0)), ZC - d * math.cos(math.radians(g - 208.0)))
+for (cx, cz), rx, rz, n_ in ((rumbo(221.5, 2400.0), 110.0, 130.0, 240), (rumbo(209.6, 2690.0), 120.0, 80.0, 170)):
+    for _ in range(n_):
+        a_, d_ = random.uniform(0, 6.283), math.sqrt(random.random()); x, z = cx + rx * d_ * math.cos(a_), cz + rz * d_ * math.sin(a_); t_ = random.uniform(4.0, 7.0)
+        cubo('FV', random.choice(FAVELA), P(x, z, ABAJO + 2.0 + alto_en(x, z) + t_ * 0.3), (t_, t_ * random.uniform(0.8, 1.4), t_ * 0.9), random.uniform(0, 1.5)); n_fav += 1
+print('EDIFICIOS', n_ed, 'FAVELA', n_fav, round(time.time() - H.E.t0, 1), 's')
+# Las islas Cagarras, mar adentro, y los veleros de la laguna y de la playa.
+for l in DATOS['islas']:
+    x, z = np.mean([q[0] for q in l]), np.mean([q[1] for q in l]); r_ = max(20.0, 0.5 * max(max(q[0] for q in l) - min(q[0] for q in l), max(q[1] for q in l) - min(q[1] for q in l)))
+    if math.hypot(x, z) < 6800 and z < -1500: monte('FV', MONTE_L, x, z, r_, r_ * 0.42, y0=ABAJO, seg=12, anillos=4, pico=0.7)
+LAG = [tuple(q) for q in max(DATOS['laguna'], key=len)]
+VELA = material('vela', color=(0.9, 0.9, 0.88), rug=0.8)
+for _ in range(34):
+    x, z = random.uniform(-900, 500), random.uniform(-3600, -500); en_l = dentro_de(LAG, x, z)
+    if not (en_l and random.random() < 0.6 or z < -2100 - 0.6 * (x + 600)): continue
+    if not en_l and float(mira(D_AGUA, np.array(x), np.array(z))) > 1: continue
+    a_, h_ = random.uniform(0, 3), random.uniform(5, 9); q = lambda u_, v_: P(x + u_ * math.cos(a_), z + u_ * math.sin(a_), ABAJO + 5.5 + v_); cara('FV', VELA, [q(0, 0.6), q(h_ * 0.45, 0.8), q(0, h_)]); cara('FV', VELA, [q(-0.6, 0.6), q(-h_ * 0.3, 0.8), q(-0.4, h_ * 0.8)])
 # Dos alas delta, planeando sobre la selva.
 for (x, z, y, giro, mat) in ((-52.0, -150.0, -12.0, 0.5, ALA[0]), (70.0, -230.0, -30.0, -0.7, ALA[1])):
     c, s = math.cos(giro), math.sin(giro)
